@@ -1558,6 +1558,40 @@ clamp_yr_stage1 <- function(n_years, yr_stage1, default_yr = 3L) {
   yr
 }
 
+#' Equity value of an explicit FCFF path.
+#' `wacc_seq` is one decimal WACC per year (a single rate is recycled).
+#' Gordon TV uses the last rate. Equity = EV + cash − debt − other_claims.
+#' Same bridge as Run DCF (`dcf_ev_to_equity`). Unknown claims stay NA.
+dcf_fcff_path_equity <- function(fcff, wacc_seq, g, cash = 0, debt = 0, other_claims = 0) {
+  fcff <- suppressWarnings(as.numeric(fcff))
+  n <- length(fcff)
+  w <- suppressWarnings(as.numeric(wacc_seq))
+  if (n < 1L) return(NA_real_)
+  if (length(w) == 1L) w <- rep(w, n)
+  if (length(w) != n) return(NA_real_)
+  if (any(!is.finite(fcff)) || any(!is.finite(w))) return(NA_real_)
+  g <- suppressWarnings(as.numeric(g)[1])
+  r_n <- w[n]
+  if (!is.finite(g) || !is.finite(r_n) || r_n <= g) return(NA_real_)
+  dfs <- cumprod(1 + w)
+  tv <- dcf_gordon_tv(fcff[n], g, r_n)
+  if (!is.finite(tv) || any(!is.finite(dfs)) || abs(dfs[n]) < 1e-15) return(NA_real_)
+  ev <- sum(fcff / dfs) + tv / dfs[n]
+  dcf_ev_to_equity(ev, cash = cash, debt = debt, other_claims = other_claims)
+}
+
+#' Decimal WACC by forecast year: stage-1 for `yr_stage1` years, then stage-2.
+#' A stage length outside (0, n) returns all NA. Callers do not guess a split.
+dcf_fcff_wacc_seq <- function(n, wacc_stage1, wacc_stage2, yr_stage1) {
+  n <- suppressWarnings(as.integer(round(as.numeric(n)[1])))
+  if (!is.finite(n) || n < 1L) return(numeric(0))
+  r1 <- suppressWarnings(as.numeric(wacc_stage1)[1])
+  r2 <- suppressWarnings(as.numeric(wacc_stage2)[1])
+  yr1 <- clamp_yr_stage1(n, yr_stage1)
+  if (!is.finite(yr1) || !is.finite(r1) || !is.finite(r2)) return(rep(NA_real_, n))
+  c(rep(r1, yr1), rep(r2, n - yr1))
+}
+
 
 # ==========================================
 # 永續成長率 g 估計方法（DDM / DCF / RI 共用）

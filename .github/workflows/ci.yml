@@ -51,6 +51,7 @@ jobs:
         run: |
           Rscript app_28.0/tests/test_formal_wacc_apply.R
           Rscript app_28.0/tests/test_two_stage_wacc_other_equity.R
+          Rscript app_28.0/tests/test_dcf_heatmap_bridge.R
       # setup-pandoc occasionally fails with HTTP 504 from the Pandoc release CDN.
       # Retry the action, then fall back to apt pandoc so tip-ship CI is not blocked.
       - id: pandoc1
