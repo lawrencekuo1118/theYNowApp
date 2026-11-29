@@ -23,7 +23,9 @@ for event in push pull_request; do
   echo "$block" | grep -Fq 'app_28.0/**' || fail "$event paths missing app_28.0/**"
   echo "$block" | grep -Fq 'scripts/**' || fail "$event paths missing scripts/**"
   echo "$block" | grep -Fq '.github/workflows/**' || fail "$event paths missing .github/workflows/**"
-  ok "$event paths include app_28.0/**, scripts/**, .github/workflows/**"
+  echo "$block" | grep -Fq '.cursor/**' || fail "$event paths missing .cursor/**"
+  echo "$block" | grep -Fq '.gitignore' || fail "$event paths missing .gitignore"
+  ok "$event paths include app_28.0/**, scripts/**, .github/workflows/**, .cursor/**, .gitignore"
 done
 
 grep -Fq 'workflow_dispatch:' "$CI_YML" || fail "workflow_dispatch missing"
