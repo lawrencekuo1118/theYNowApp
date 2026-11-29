@@ -98,6 +98,7 @@ jobs:
           Rscript app_28.0/tests/test_parameter_completeness.R
           Rscript app_28.0/tests/test_model_fiscal_integrity.R
           Rscript app_28.0/tests/test_statement_post_fetch_cleaning.R
+          Rscript app_28.0/tests/test_statement_medium_gates.R
           Rscript app_28.0/tests/test_lite_valuation_pipeline.R
           Rscript app_28.0/tests/test_tw_search_session.R
           Rscript app_28.0/tests/test_tw_otc_kpi_summary.R
@@ -111,6 +112,7 @@ jobs:
           Rscript app_28.0/tests/test_dcf_two_stage_tab_gate.R
           python3 app_28.0/tests/test_summary_deadline.py
           python3 app_28.0/tests/test_tw_statement_currency.py
+          python3 app_28.0/tests/test_tpex_missing_nonop_pretax.py
       - name: Lab clustering + Beta grouping (offline)
         env:
           YNOW_DEBUG_SKIP_PY: "1"

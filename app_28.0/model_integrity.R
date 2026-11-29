@@ -292,11 +292,27 @@ ynow_recover_model_inputs <- function(sources,periods,providers,configs=list(),c
  }
  list(sources=sources,before=before,after=ynow_audit_model_years(sources,models,periods,configs,context),attempts=attempts)
 }
+# A non-annual TPEx balance sheet still publishes a calendar year-end stock
+# next to the interim column. Valuation history keeps that year-end. An
+# annual source keeps its own fiscal year-end, including a non-December close.
+ynow_valuation_history_period <- function(sources, table, period, all_periods) {
+  key <- ynow_fiscal_key(period)[1]
+  year_end <- isTRUE(grepl("-12-31$", key))
+  for (source in sources) {
+    if (!length(ynow_period_columns(source, table, period, all_periods))) next
+    if (ynow_source_is_annual(source, table)) return(TRUE)
+    if (identical(table, "Balance Sheet") && year_end) return(TRUE)
+  }
+  FALSE
+}
+
 # Multi-year series for KPI YoY growth, profile history, and charts.
 # Model bindings still use ynow_fiscal_frame(..., allow_interim=FALSE).
 # KPI / sheet display may pass allow_interim=TRUE so TPEx YTD summary IS
 # (marked non-annual via tpex_filled) still surfaces numeric KPIs without
 # treating those rows as annual valuation facts.
+# Valuation history (allow_interim=FALSE) omits a TPEx interim column so
+# stock readers and YoY use the year-end stock beside annual IS/CF.
 ynow_fiscal_history_frame <- function(sources, table, context = list(), periods = NULL,
                                       allow_interim = FALSE) {
   if (is.null(periods)) periods <- ynow_fiscal_periods(sources)
@@ -305,6 +321,14 @@ ynow_fiscal_history_frame <- function(sources, table, context = list(), periods 
     attr(out, "financialCurrency") <- context$financial_currency %||% ""
     attr(out, "money_ccy") <- context$financial_currency %||% ""
     out
+  }
+  if (!length(periods)) return(empty())
+  if (!isTRUE(allow_interim)) {
+    all_periods <- periods
+    keep <- vapply(periods, function(p) {
+      isTRUE(ynow_valuation_history_period(sources, table, p, all_periods))
+    }, logical(1))
+    periods <- periods[keep]
   }
   if (!length(periods)) return(empty())
   frames <- lapply(periods, function(p) {
