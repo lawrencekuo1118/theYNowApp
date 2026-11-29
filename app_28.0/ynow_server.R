@@ -15925,6 +15925,18 @@ server <- function(input, output, session) {
     "DCF"
   })
 
+  # Same missing-rate fallback as Run DCF (`.execute_dcf_calc`): blank or
+  # non-positive stage WACC uses calculated WACC, else the Gordon default.
+  .fcff_stage_wacc_pct <- function() {
+    w_c <- suppressWarnings(as.numeric(tryCatch(calculated_wacc(), error = function(e) NA_real_))[1])
+    w_fb <- if (is.finite(w_c) && w_c > 0) w_c * 100 else APP_DEFAULTS$wacc_gordon
+    w1 <- suppressWarnings(as.numeric(input$wacc_stage1)[1])
+    w2 <- suppressWarnings(as.numeric(input$wacc_stage2)[1])
+    if (!is.finite(w1) || w1 <= 0) w1 <- w_fb
+    if (!is.finite(w2) || w2 <= 0) w2 <- w_fb
+    list(stage1 = w1, stage2 = w2)
+  }
+
   .build_dcf_sensitivity_matrix <- function(base_wacc, base_g) {
     df_fcf <- fcf_results$df_fcf()
     n_years <- as.numeric(input$years)
@@ -15932,13 +15944,14 @@ server <- function(input, output, session) {
       return(NULL)
     }
     future_fcfs <- extract_fcff_series(df_fcf)
-    fcf_n <- tail(future_fcfs, 1)
 
     sb_bridge <- .shared_bridge()
     latest_cash <- sb_bridge$cash
     total_debt <- sb_bridge$debt
     if (!is.finite(latest_cash) || latest_cash < 0) latest_cash <- 0
     if (!is.finite(total_debt) || total_debt < 0) total_debt <- 0
+    other_claims <- suppressWarnings(as.numeric(sb_bridge$other_claims)[1])
+    if (!is.finite(other_claims) || other_claims < 0) other_claims <- NA_real_
 
     shares <- sb_bridge$shares
     if (!is.finite(shares) || shares <= 0) {
@@ -15949,9 +15962,18 @@ server <- function(input, output, session) {
     }
     if (is.na(shares) || shares <= 0) return(NULL)
 
+    claim <- as.character(input$dcf_claim %||% "fcff")[1]
+    # FCFF two-stage: axis center is stage-2 WACC (the Gordon TV rate). The
+    # unshocked path is stage-1 then stage-2, and each row adds one delta to
+    # every year. FCFE keeps a flat Ke axis.
+    stage_rates <- NULL
+    if (!identical(claim, "fcfe") && !identical(input$dcf_mode, "gordon")) {
+      stage_rates <- .fcff_stage_wacc_pct()
+      base_wacc <- stage_rates$stage2
+    }
+
     wacc_range <- seq(base_wacc + 2, base_wacc - 2, length.out = 5)
     g_range <- seq(base_g - 1, base_g + 1, length.out = 5)
-    claim <- as.character(input$dcf_claim %||% "fcff")[1]
     # Row labels use WACC／Ke; table corner column stays "Rate (%)" for FCFF.
     rate_lab <- if (identical(claim, "fcfe")) "Ke " else "WACC "
 
@@ -15963,12 +15985,12 @@ server <- function(input, output, session) {
       )
     )
 
-    base_wacc_seq <- if (identical(input$dcf_mode, "gordon")) {
+    base_wacc_seq <- if (is.null(stage_rates)) {
       rep(base_wacc / 100, n_years)
     } else {
-      s1 <- as.numeric(input$yr_stage1)
-      # 敏感度以「目前 WACC」為軸心：Stage1／Stage2 皆相對目前 WACC 平移
-      c(rep(base_wacc / 100, min(s1, n_years)), rep(base_wacc / 100, max(n_years - s1, 0)))
+      dcf_fcff_wacc_seq(
+        n_years, stage_rates$stage1 / 100, stage_rates$stage2 / 100, input$yr_stage1
+      )
     }
 
     for (i in 1:5) {
@@ -15993,12 +16015,10 @@ server <- function(input, output, session) {
             tv <- tail(cfs, 1) * (1 + g_val) / (w_val - g_val)
             equity_val <- pv + tv / dfs[n_years]
           } else {
-            discount_factors <- cumprod(1 + scenario_w_seq)
-            pv_fcf <- sum(future_fcfs / discount_factors)
-            tv <- (fcf_n * (1 + g_val)) / (terminal_wacc - g_val)
-            pv_tv <- tv / discount_factors[n_years]
-            ev <- pv_fcf + pv_tv
-            equity_val <- ev + latest_cash - total_debt
+            equity_val <- dcf_fcff_path_equity(
+              future_fcfs, scenario_w_seq, g_val,
+              cash = latest_cash, debt = total_debt, other_claims = other_claims
+            )
           }
           if (!is.na(shares) && shares > 0) {
             sens_matrix[i, j] <- .dcf_per_share(
@@ -16165,6 +16185,10 @@ server <- function(input, output, session) {
 
     # DCF：與 Dashboard／基礎設定同一套「目前 WACC」
     base_wacc <- tryCatch(.current_wacc_pct(), error = function(e) NA_real_)
+    if (identical(as.character(input$dcf_mode)[1], "two_stage")) {
+      stage2 <- tryCatch(.fcff_stage_wacc_pct()$stage2, error = function(e) NA_real_)
+      if (is.finite(stage2)) base_wacc <- stage2
+    }
     if (is.null(base_wacc) || !is.finite(base_wacc)) base_wacc <- APP_DEFAULTS$wacc_gordon
     req(fcf_results$df_fcf())
     built <- .build_dcf_sensitivity_matrix(base_wacc, base_g)

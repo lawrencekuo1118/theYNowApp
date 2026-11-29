@@ -19,8 +19,6 @@ check <- function(label, cond) {
 check("dcf_fcff_path_equity exists", exists("dcf_fcff_path_equity", mode = "function"))
 check("dcf_fcff_wacc_seq exists", exists("dcf_fcff_wacc_seq", mode = "function"))
 
-# Server wiring is checked even before the helpers exist, so the first run
-# shows the old bridge still in the heatmap.
 srv <- paste(readLines(file.path(app, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"),
              collapse = "\n")
 start <- regexpr(".build_dcf_sensitivity_matrix <- function", srv, fixed = TRUE)[1]
