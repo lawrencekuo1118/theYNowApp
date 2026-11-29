@@ -55,6 +55,8 @@ ynow_param_audit_pdf_pages <- function() {
       "param_audit_pdf_page_rel_earn", "valuation", "param_audit_pdf_cat_valuation", "FALSE"),
     c("rel_mult_rev", "rel_mult_rev", "", "rel_mult_rev",
       "param_audit_pdf_page_rel_rev", "valuation", "param_audit_pdf_cat_valuation", "FALSE"),
+    c("rel_mult_book", "rel_mult_book", "", "rel_mult_book",
+      "param_audit_pdf_page_rel_book", "valuation", "param_audit_pdf_cat_valuation", "FALSE"),
     c("sotp_calculator", "sotp_calculator", "", "sotp_calculator",
       "param_audit_pdf_page_sotp", "valuation", "param_audit_pdf_cat_valuation", "FALSE"),
     # ---- Snapshot ----
@@ -249,6 +251,8 @@ ynow_tracked_param_registry <- function() {
     c("mod_rel-ev_ebitda_multiple", "Multiples", "EV/EBITDA", "rel_mult_ev", "numeric", "TRUE", "App/industry EV/EBITDA assumption"),
     c("mod_rel-ev_sales_multiple", "Multiples", "EV/Sales", "rel_mult_rev", "numeric", "TRUE", "App/industry EV/Sales assumption"),
     c("mod_rel-ev_arr_multiple", "Multiples", "EV/ARR", "rel_mult_rev", "numeric", "TRUE", "App/industry EV/ARR assumption"),
+    c("mod_rel-bvps", "Multiples", "BVPS", "rel_mult_book", "numeric", "TRUE", "Quote-currency book value per share"),
+    c("mod_rel-pb_multiple", "Multiples", "P/B", "rel_mult_book", "numeric", "TRUE", "App/industry P/B assumption → Implied Price"),
     # ---- SOTP (Meta-Framework) ----
     c("mod_sotp-default_ev_sales", "SOTP", "Default EV/Sales", "sotp_calculator", "numeric", "TRUE", "Default segment EV/Sales when row multiple missing"),
     c("mod_sotp-nonop", "SOTP", "Non-operating value", "sotp_calculator", "numeric", "TRUE", "Added to Σ(seg Rev × EV/Sales) before equity bridge"),

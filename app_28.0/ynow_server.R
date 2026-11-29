@@ -4977,6 +4977,9 @@ server <- function(input, output, session) {
       },
       rel_mult_rev = function() {
         relative_multiples_bodies_ui("mod_rel")$rel_mult_rev
+      },
+      rel_mult_book = function() {
+        relative_multiples_bodies_ui("mod_rel")$rel_mult_book
       }
       ),
       .ynow_wave2_builders()
@@ -5186,7 +5189,7 @@ server <- function(input, output, session) {
     "dashboard", "smart_analysis", "company_advance", "financial_narrative",
     "dcf_calculator", "ddm_calculator", "pb_calculator", "nav_calculator",
     "ri_calculator", "sotp_calculator", "rel_mult_ev", "rel_multiples_calculator",
-    "rel_mult_rev", "hfv", "decision_checklist", "lab_notes", "get_started"
+    "rel_mult_rev", "rel_mult_book", "hfv", "decision_checklist", "lab_notes", "get_started"
   )
   .ynow_cancel_other_tab_work <- function(keep) {
     plan <- ynow_logo_cancel_plan(keep, .ynow_ticker_refresh_tabs)
@@ -8162,6 +8165,7 @@ server <- function(input, output, session) {
       as.character(fam %||% ""),
       enterprise = "rel_mult_ev",
       revenue = "rel_mult_rev",
+      book = "rel_mult_book",
       "rel_multiples_calculator"
     )
     payload <- list(
@@ -8178,6 +8182,7 @@ server <- function(input, output, session) {
       rel_mult_ev = list(role = if (identical(mult_tab, "rel_mult_ev")) role_of("multiples") else ""),
       rel_multiples_calculator = list(role = if (identical(mult_tab, "rel_multiples_calculator")) role_of("multiples") else ""),
       rel_mult_rev = list(role = if (identical(mult_tab, "rel_mult_rev")) role_of("multiples") else ""),
+      rel_mult_book = list(role = if (identical(mult_tab, "rel_mult_book")) role_of("multiples") else ""),
       sotp_calculator = list(role = role_of("sotp"))
     )
     session$sendCustomMessage("ynowSidebarBadges", payload)
@@ -8231,6 +8236,7 @@ server <- function(input, output, session) {
         multiples = "rel_multiples_calculator",
         enterprise = "rel_mult_ev",
         revenue = "rel_mult_rev",
+        book = "rel_mult_book",
         sotp = "sotp_calculator",
         NULL
       )
@@ -8511,7 +8517,7 @@ server <- function(input, output, session) {
             fam_id,
             enterprise = "rel_mult_ev",
             revenue = "rel_mult_rev",
-            book = "pb_calculator",
+            book = "rel_mult_book",
             "rel_multiples_calculator"
           )
           make_card(
@@ -11414,6 +11420,7 @@ server <- function(input, output, session) {
       "rel_mult_ev" = "multiples",
       "rel_multiples_calculator" = "multiples",
       "rel_mult_rev" = "multiples",
+      "rel_mult_book" = "multiples",
       "sotp_calculator" = "sotp",
       NA_character_
     )
@@ -12045,22 +12052,24 @@ server <- function(input, output, session) {
     )
   })
   output$ddm_ke_source_chip <- renderUI({
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
     tags$span(
       style = "color:#555;font-size:13px;",
-      if (isTRUE(input$use_estimated_re)) "來源：CAPM 估算" else "來源：手動／rₑ 覆寫"
+      ui_str(if (isTRUE(input$use_estimated_re)) "ddm_ke_source_capm" else "ddm_ke_source_manual", loc)
     )
   })
   output$ddm_ke_tab_note <- renderUI({
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
     tags$div(
       style = "background:#f5f5f5; border-left:4px solid #222222; padding:10px 12px; margin-bottom:12px; font-size:13px;",
-      tags$b("DDM："),
-      "本頁折現率為 Ke（CAPM 股權成本）。版面節奏對齊 DCF→WACC：上列估算、下列 CAPM；β 來源見右側 Beta (β) 分頁。"
+      ui_str("ddm_ke_tab_note", loc)
     )
   })
   output$ibx_ddm_ke <- renderInfoBox({
     ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
     if (!is.finite(ke)) ke <- APP_DEFAULTS$ddm_ke
-    infoBox("股權成本 (Ke)", h3(paste0(round(ke, 2), " %")), icon = icon("percent"), color = "teal", fill = TRUE)
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    infoBox(ui_str("ibx_ddm_ke_title", loc), h3(paste0(round(ke, 2), " %")), icon = icon("percent"), color = "teal", fill = TRUE)
   })
   output$ibx_ddm_beta <- renderInfoBox({
     b <- suppressWarnings(as.numeric(input$capm_beta)[1])
@@ -13425,7 +13434,10 @@ server <- function(input, output, session) {
       estimated_g_meta$source <- NULL
       estimated_g_meta$raw_g <- NULL
       if (!is.null(prev_g_na)) {
-        updateSelectInput(session, "g_growth_method", label = "預估營收成長率 (資料不足)")
+        updateSelectInput(
+          session, "g_growth_method",
+          label = ui_str("fcf_g_method_insufficient", ui_locale())
+        )
       }
       return()
     }
@@ -13439,8 +13451,10 @@ server <- function(input, output, session) {
     estimated_g_meta$source <- source_lab
     changed <- !identical(prev_g, val) || !identical(prev_method, method)
     if (isTRUE(changed)) {
-      updateSelectInput(session, "g_growth_method",
-                        label = paste0("預估營收成長率 ➔ ", val, " %"))
+      updateSelectInput(
+        session, "g_growth_method",
+        label = sprintf(ui_str("fcf_g_method_with_value", ui_locale()), format(val, nsmall = 2))
+      )
     }
 
     if (!is.na(val)) {
@@ -13508,20 +13522,22 @@ server <- function(input, output, session) {
   output$ibx_estimated_g <- renderInfoBox({
     val_g <- if (!is.null(estimated_g())) estimated_g() else "N/A"
     method <- input$g_growth_method %||% "fundamental"
-    method_lab <- switch(
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    method_key <- switch(
       as.character(method),
-      "fundamental" = "基本面 RR×ROIC",
-      "cagr" = "營收 CAGR",
-      "mean" = "營收平均",
-      "median" = "營收中位",
-      "last_year" = "營收最近一年",
-      "custom" = "自訂營收",
-      method
+      "fundamental" = "fcf_g_fundamental",
+      "cagr" = "fcf_g_cagr",
+      "mean" = "fcf_g_mean",
+      "median" = "fcf_g_median",
+      "last_year" = "fcf_g_last",
+      "custom" = "fcf_g_custom",
+      "fcf_g_fundamental"
     )
+    method_lab <- ui_str(method_key, loc)
     # Hosted on FCF Projection; tone-2 CSS supplies the graduated model accent.
     # width=NULL: bare .info-box inside column tone host.
     infoBox(
-      paste0("預估營收成長率 (", method_lab, ")"),
+      sprintf(ui_str("fcf_g_kpi_title", loc), method_lab),
       paste0(val_g, " %"),
       icon = icon("chart-line"),
       color = "aqua",
@@ -14108,6 +14124,17 @@ server <- function(input, output, session) {
     .auto_recalc_capm_wacc(notify = TRUE, wacc_too = TRUE)
   })
 
+  output$wacc_result <- renderUI({
+    w <- calculated_wacc()
+    if (is.null(w) || !is.finite(suppressWarnings(as.numeric(w)[1]))) return(NULL)
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    pct <- sprintf("%.2f", as.numeric(w) * 100)
+    HTML(sprintf(
+      "<div style='padding:8px;border-left:4px solid #222222;background:#f5f5f5;font-size:13px;'>%s</div>",
+      htmltools::htmlEscape(sprintf(ui_str("wacc_result_line", loc), pct))
+    ))
+  })
+
   # 查詢新股票／財報更新後：自動帶入相關數值並重估 WACC
   observeEvent(list(scraped_financials(), summary_data()), {
     req(scraped_financials(), summary_data())
@@ -14130,7 +14157,7 @@ server <- function(input, output, session) {
     if (isTRUE(input$use_estimated_re) && !is.null(estimated_re())) val_re <- estimated_re() * 100
     # Hosted on WACC tab; tone-2 CSS (avoid neon AdminLTE lime).
     infoBox(
-      "股權成本 (rₑ)",
+      ui_str("ibx_re_title", tryCatch(ui_locale(), error = function(e) "en")),
       h3(paste0(round(val_re, 2), " %")),
       icon = icon("chart-line"),
       color = "aqua",
@@ -14144,7 +14171,7 @@ server <- function(input, output, session) {
     disp <- if (is.finite(val_rd)) paste0(round(val_rd, 2), " %") else "N/A"
     # Hosted on WACC tab; tone-2 CSS — never AdminLTE lime (neon green).
     infoBox(
-      "負債成本 (rᵈ)",
+      ui_str("ibx_rd_title", tryCatch(ui_locale(), error = function(e) "en")),
       h3(disp),
       icon = icon("university"),
       color = "aqua",

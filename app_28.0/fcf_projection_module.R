@@ -817,6 +817,7 @@ fcf_projection_module_server <- function(
     # --- 渲染成長率細節 (同步顯示主程式傳來的數字) ---
     output$g_result_display <- renderUI({
       g_val <- final_sim_g()
+      loc <- tryCatch(ui_locale(), error = function(e) "en")
       
       # 為了保留天花板警告的連動
       res <- fcf_estimator_results()
@@ -825,12 +826,25 @@ fcf_projection_module_server <- function(
       status_msg <- ""
       # 如果主程式傳來的數值剛好是基本面推估值，才顯示防呆警告
       if (g_val == res$g && hit && res$ceiling_on) {
-        status_msg <- "<div style='color: #d9534f; font-weight: bold; font-size: 12px; margin-top: 5px;'>實際模型輸出: 已強制封頂於 25%</div>"
+        status_msg <- paste0(
+          "<div style='color: #d9534f; font-weight: bold; font-size: 12px; margin-top: 5px;'>",
+          htmltools::htmlEscape(ui_str("fcf_g_capped", loc)),
+          "</div>"
+        )
       } else if (g_val == res$raw_g && hit && !res$ceiling_on) {
-        status_msg <- "<div style='color: #8e44ad; font-weight: bold; font-size: 12px; margin-top: 5px;'>實際模型輸出: 已解除天花板限制</div>"
+        status_msg <- paste0(
+          "<div style='color: #8e44ad; font-weight: bold; font-size: 12px; margin-top: 5px;'>",
+          htmltools::htmlEscape(ui_str("fcf_g_ceiling_off", loc)),
+          "</div>"
+        )
       }
-      
-      HTML(paste0("<div style='font-size: 15px; color: #2c3e50;'>目前模型代入成長率: <b style='color: #d35400; font-size: 18px;'>", g_val, " %</b></div>", status_msg))
+      g_txt <- if (is.finite(g_val)) sprintf("%.2f", g_val) else "N/A"
+      HTML(paste0(
+        "<div style='font-size: 15px; color: #2c3e50;'>",
+        htmltools::htmlEscape(sprintf(ui_str("fcf_g_applied", loc), g_txt)),
+        "</div>",
+        status_msg
+      ))
     })
     
     # ==========================================

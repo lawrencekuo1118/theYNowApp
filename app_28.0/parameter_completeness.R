@@ -129,7 +129,7 @@ ynow_missing_params_notify_tabs <- function() {
     "get_started",
     "nav_calculator", "pb_calculator",
     "dcf_calculator", "ddm_calculator", "ri_calculator",
-    "rel_mult_ev", "rel_multiples_calculator", "rel_mult_rev",
+    "rel_mult_ev", "rel_multiples_calculator", "rel_mult_rev", "rel_mult_book",
     "sotp_calculator",
     "hfv",
     "lab_notes"

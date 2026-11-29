@@ -5066,7 +5066,7 @@ ui <- dashboardPage(
                ),
                menuSubItem(
                  text = tags$span(id = "ynow_menu_rel_book", "Book multiples"),
-                 tabName = "pb_calculator",
+                 tabName = "rel_mult_book",
                  icon = icon("percentage")
                )
              ),
@@ -6812,6 +6812,7 @@ ui <- dashboardPage(
         "input.sidebar_tabs == 'rel_mult_ev' ||",
         "input.sidebar_tabs == 'rel_multiples_calculator' ||",
         "input.sidebar_tabs == 'rel_mult_rev' ||",
+        "input.sidebar_tabs == 'rel_mult_book' ||",
         "input.sidebar_tabs == 'sotp_calculator' ||",
         "input.sidebar_tabs == 'ri_calculator' ||",
         "input.sidebar_tabs == 'nav_calculator'"
