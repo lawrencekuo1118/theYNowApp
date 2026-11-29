@@ -32,6 +32,69 @@ collect_fraud_warnings <- function(d_cf, d_is, d_bs, industry_key = NULL) {
   unique(out)
 }
 
+# Period labels → fiscal keys. First column wins when two labels share a key.
+.fscore_period_map <- function(df) {
+  empty <- stats::setNames(character(), character())
+  if (!is.data.frame(df) || ncol(df) < 2L) return(empty)
+  if (!exists("ynow_fiscal_key", mode = "function")) return(empty)
+  cols <- colnames(df)[-1]
+  cols <- cols[!grepl("^ttm$", cols, ignore.case = TRUE)]
+  if (!length(cols)) return(empty)
+  keys <- ynow_fiscal_key(cols)
+  ok <- !is.na(keys) & nzchar(keys)
+  cols <- cols[ok]
+  keys <- keys[ok]
+  if (!length(keys)) return(empty)
+  keep <- !duplicated(keys)
+  stats::setNames(cols[keep], keys[keep])
+}
+
+# Two newest fiscal dates shared by IS and CF. BS is read on those dates.
+# An interim column that only the balance sheet has is not a Piotroski year.
+# NULL means the flows share no fiscal date, so a column-order score would be wrong.
+.fscore_align_frames <- function(d_is, d_bs, d_cf) {
+  if (!exists("ynow_fiscal_key", mode = "function")) return(list(d_is, d_bs, d_cf))
+  maps <- list(
+    is = .fscore_period_map(d_is),
+    bs = .fscore_period_map(d_bs),
+    cf = .fscore_period_map(d_cf)
+  )
+  # Y1 / Y2 and other unlabeled columns are not fiscal dates. Keep column order.
+  n_period <- function(df) {
+    if (!is.data.frame(df) || ncol(df) < 2L) return(0L)
+    cols <- colnames(df)[-1]
+    sum(!grepl("^ttm$", cols, ignore.case = TRUE))
+  }
+  unlabeled <- function(df, m) n_period(df) > 0L && !length(m)
+  if (unlabeled(d_is, maps$is) || unlabeled(d_bs, maps$bs) || unlabeled(d_cf, maps$cf)) {
+    return(list(d_is, d_bs, d_cf))
+  }
+  key_names <- function(m) names(m)
+  head2 <- function(k) utils::head(k, 2L)
+  if (length(maps$is) &&
+      identical(head2(key_names(maps$is)), head2(key_names(maps$bs))) &&
+      identical(head2(key_names(maps$is)), head2(key_names(maps$cf)))) {
+    return(list(d_is, d_bs, d_cf))
+  }
+  shared <- intersect(key_names(maps$is), key_names(maps$cf))
+  if (!length(shared)) return(NULL)
+  shared <- utils::head(shared[order(shared, decreasing = TRUE)], 2L)
+  take <- function(df, m) {
+    label <- colnames(df)[1]
+    out <- df[, label, drop = FALSE]
+    for (p in shared) {
+      src <- unname(m[p])
+      if (length(src) == 1L && !is.na(src) && nzchar(src) && src %in% colnames(df)) {
+        out[[src]] <- df[[src]]
+      } else {
+        out[[p]] <- NA_character_
+      }
+    }
+    out
+  }
+  list(take(d_is, maps$is), take(d_bs, maps$bs), take(d_cf, maps$cf))
+}
+
 # Piotroski F-Score（與決策看板 checklist 一致；供 PDF 報告）
 compute_report_f_score <- function(d_is, d_bs, d_cf) {
   empty <- list(
@@ -49,6 +112,11 @@ compute_report_f_score <- function(d_is, d_bs, d_cf) {
       nrow(d_is) == 0 || nrow(d_bs) == 0 || nrow(d_cf) == 0) {
     return(empty)
   }
+  aligned <- .fscore_align_frames(d_is, d_bs, d_cf)
+  if (is.null(aligned)) return(empty)
+  d_is <- aligned[[1]]
+  d_bs <- aligned[[2]]
+  d_cf <- aligned[[3]]
   get_row2 <- function(df, label) {
     res <- select_clean_metric_row(df, label, include_ttm = FALSE)
     if (length(res) < 2) return(c(NA_real_, NA_real_))
