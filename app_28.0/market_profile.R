@@ -308,6 +308,7 @@ ynow_valuation_model_tabs <- function() {
     "rel_mult_ev",
     "rel_multiples_calculator",
     "rel_mult_rev",
+    "rel_mult_book",
     "sotp_calculator",
     "hfv",
     "decision_checklist"

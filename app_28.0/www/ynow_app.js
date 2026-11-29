@@ -9,6 +9,7 @@
             rel_mult_ev: 'ynow_menu_cat_relative',
             rel_multiples_calculator: 'ynow_menu_cat_relative',
             rel_mult_rev: 'ynow_menu_cat_relative',
+            rel_mult_book: 'ynow_menu_cat_relative',
             sotp_calculator: 'ynow_menu_cat_meta'
           };
           var LAST_BADGE_MAP = null;
@@ -115,7 +116,7 @@
           function applySidebarBadges(map) {
             LAST_BADGE_MAP = map || null;
             var labels = (map && map.labels) || {};
-            var tabs = ['dcf_calculator', 'ddm_calculator', 'pb_calculator', 'rel_mult_ev', 'rel_multiples_calculator', 'rel_mult_rev', 'sotp_calculator', 'ri_calculator', 'nav_calculator'];
+            var tabs = ['dcf_calculator', 'ddm_calculator', 'pb_calculator', 'rel_mult_ev', 'rel_multiples_calculator', 'rel_mult_rev', 'rel_mult_book', 'sotp_calculator', 'ri_calculator', 'nav_calculator'];
             tabs.forEach(function (t) {
               var role = (map && map[t] && map[t].role) ? String(map[t].role) : '';
               if (!role && map && map[t] && map[t].on) role = 'primary';
@@ -1336,10 +1337,11 @@
               get_started: s.menu_get_started,
               dcf_calculator: s.menu_dcf,
               ddm_calculator: s.menu_ddm,
-              pb_calculator: s.menu_pb || s.menu_rel_book,
+              pb_calculator: s.menu_pb,
               rel_mult_ev: s.menu_rel_ev,
               rel_multiples_calculator: s.menu_rel_earn || s.menu_rel_multiples,
               rel_mult_rev: s.menu_rel_rev,
+              rel_mult_book: s.menu_rel_book,
               sotp_calculator: s.menu_sotp,
               ri_calculator: s.menu_ri,
               nav_calculator: s.menu_nav,
@@ -1609,6 +1611,9 @@
             setBtText('ynow_rel_formula_earnings', 'rel_formula_earnings');
             setBtText('ynow_rel_formula_enterprise', 'rel_formula_enterprise');
             setBtText('ynow_rel_formula_ps', 'rel_formula_ps');
+            setBtText('ynow_rel_formula_book', 'rel_formula_book');
+            setBtText('ynow_rel_book_box', 'menu_rel_book');
+            setBtText('ynow_rel_settings_book_note', 'rel_settings_book_note');
             setBtText('ynow_rel_settings_pe_note', 'rel_settings_pe_note');
             setBtText('ynow_rel_settings_peg_note', 'rel_settings_peg_note');
             setBtText('ynow_rel_settings_ev_note', 'rel_settings_ev_note');
@@ -4858,6 +4863,7 @@
                 rel_mult_ev: 'multiples',
                 rel_multiples_calculator: 'multiples',
                 rel_mult_rev: 'multiples',
+                rel_mult_book: 'multiples',
                 sotp_calculator: 'sotp'
               };
               var key = map[tab] || null;
@@ -5482,7 +5488,7 @@
               FULL_ONLY_TABS = [
                 'get_started', 'nav_calculator', 'dcf_calculator', 'ddm_calculator',
                 'ri_calculator', 'pb_calculator', 'rel_mult_ev', 'rel_multiples_calculator',
-                'rel_mult_rev', 'sotp_calculator', 'hfv',
+                'rel_mult_rev', 'rel_mult_book', 'sotp_calculator', 'hfv',
                 'decision_checklist', 'mos_assumptions', 'lab_notes', 'price_alerts', 'testing', 'company_advance',
                 'asset_transmission', 'global_prediction', 'account_admin', 'account_points', 'settings'
               ];
@@ -5515,7 +5521,7 @@
               dashboard: 1, smart_analysis: 1, company_advance: 1, financial_narrative: 1,
               dcf_calculator: 1, ddm_calculator: 1, pb_calculator: 1,
               nav_calculator: 1, ri_calculator: 1, sotp_calculator: 1,
-              rel_mult_ev: 1, rel_multiples_calculator: 1, rel_mult_rev: 1,
+              rel_mult_ev: 1, rel_multiples_calculator: 1, rel_mult_rev: 1, rel_mult_book: 1,
               hfv: 1, decision_checklist: 1, lab_notes: 1, get_started: 1
             };
             function ynowStatementTab(tab) {
@@ -5960,7 +5966,7 @@
             /* Lite: FINANCIAL REPORT shows Board / CB only (ownership under CB dilution). */
             function ensureLiteCorpEventsTab() {
               if (!document.body.classList.contains('ynow-lite')) return;
-              var active = document.querySelector('#dashboard_fin_report > .nav-tabs li.active a');
+              var active = document.querySelector('#dashboard_fin_report li.active a');
               var dv = active && active.getAttribute('data-value');
               if (dv === 'corp_events') return;
               var a = document.querySelector('#dashboard_fin_report a[data-value="corp_events"]');

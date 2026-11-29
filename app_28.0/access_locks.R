@@ -140,6 +140,7 @@ ynow_access_catalog <- function() {
     c("tab:rel_mult_ev", "tab", "Enterprise value", "企業價值"),
     c("tab:rel_multiples_calculator", "tab", "Earnings", "盈餘倍數"),
     c("tab:rel_mult_rev", "tab", "Revenue", "營收倍數"),
+    c("tab:rel_mult_book", "tab", "Book multiples", "淨值相對倍數"),
     c("tab:sotp_calculator", "tab", "SOTP", "SOTP"),
     c("tab:hfv", "tab", "Hist. FV Validation", "歷史公允價值驗證"),
     # Shared labels with membership sidebar_tab rows

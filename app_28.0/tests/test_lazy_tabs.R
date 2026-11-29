@@ -44,7 +44,8 @@ testthat::test_that("UI shells use lazy hosts for heavy tabs", {
     "ynow_lazy_host_dashboard",
     "ynow_lazy_host_rel_mult_ev",
     "ynow_lazy_host_rel_multiples_calculator",
-    "ynow_lazy_host_rel_mult_rev"
+    "ynow_lazy_host_rel_mult_rev",
+    "ynow_lazy_host_rel_mult_book"
   )) {
     testthat::expect_true(grepl(sprintf('uiOutput("%s")', host), ui_txt, fixed = TRUE), info = host)
   }
@@ -153,7 +154,8 @@ testthat::test_that("shared-input panes stay eager in UI source", {
     "dashboard = function",
     "rel_mult_ev = function",
     "rel_multiples_calculator = function",
-    "rel_mult_rev = function"
+    "rel_mult_rev = function",
+    "rel_mult_book = function"
   )) {
     testthat::expect_true(grepl(nm, srv_txt, fixed = TRUE), info = nm)
   }

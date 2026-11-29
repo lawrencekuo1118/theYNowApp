@@ -365,7 +365,7 @@ check(
     grepl('.sync_once_on_bind("ps_multiple")', mod_src, fixed = TRUE)
 )
 source("auth_account.R", local = TRUE)
-check("lite hides relative families via the shared catalog", all(c("rel_multiples_calculator", "rel_mult_ev", "rel_mult_rev") %in% ynow_sidebar_lite_omit_tabs()))
+check("lite hides relative families via the shared catalog", all(c("rel_multiples_calculator", "rel_mult_ev", "rel_mult_rev", "rel_mult_book") %in% ynow_sidebar_lite_omit_tabs()))
 check("lite hides SOTP via the shared catalog", "sotp_calculator" %in% ynow_sidebar_lite_omit_tabs())
 check("applyUiLocale mode help", grepl("ynow_rel_mode_help", js_src, fixed = TRUE))
 check("applyUiLocale equity tab", grepl("ynow_rel_multiples_tab_equity", js_src, fixed = TRUE))

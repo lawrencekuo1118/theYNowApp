@@ -46,6 +46,29 @@ calc_pe_implied_price <- function(eps, pe_multiple) {
   )
 }
 
+#' Relative book multiple: Implied Price = BVPS × P/B.
+#' Selected P/B is an assumption. This is not Justified P/B.
+calc_pb_implied_price <- function(bvps, pb_multiple) {
+  bv <- suppressWarnings(as.numeric(bvps)[1])
+  pb <- suppressWarnings(as.numeric(pb_multiple)[1])
+  if (!is.finite(bv) || bv <= 0) {
+    return(list(
+      status = "unavailable", reason = "bvps_nonpositive",
+      implied_price = NA_real_, bvps = bv, pb_multiple = pb
+    ))
+  }
+  if (!is.finite(pb) || pb <= 0) {
+    return(list(
+      status = "unavailable", reason = "pb_invalid",
+      implied_price = NA_real_, bvps = bv, pb_multiple = pb
+    ))
+  }
+  list(
+    status = "ok", reason = NA_character_,
+    implied_price = bv * pb, bvps = bv, pb_multiple = pb
+  )
+}
+
 #' @deprecated Do not use for valuation sync — inverts market price into EPS (回推).
 #' Kept only for offline regression of the pure math; Multiples sync must not call this.
 calc_forward_eps_from_price_pe <- function(price, forward_pe) {
@@ -92,6 +115,10 @@ calc_forward_eps_from_price_pe <- function(price, forward_pe) {
     ev_arr_multiple = {
       v <- suppressWarnings(as.numeric(d$rel_ev_arr_multiple %||% 10)[1])
       if (is.finite(v) && v > 0) v else 10
+    },
+    pb_multiple = {
+      v <- suppressWarnings(as.numeric(d$pb_mid %||% d$rel_pb_multiple %||% 1.4)[1])
+      if (is.finite(v) && v > 0) v else 1.4
     }
   )
 }
@@ -114,7 +141,7 @@ calc_forward_eps_from_price_pe <- function(price, forward_pe) {
 #' Normalize legacy radio values: earnings／ps → equity; enterprise unchanged.
 .rel_normalize_mode <- function(mode = "equity") {
   m <- tolower(trimws(as.character(mode %||% "equity")[1]))
-  if (m %in% c("enterprise", "revenue", "equity")) m else "equity"
+  if (m %in% c("enterprise", "revenue", "equity", "book")) m else "equity"
 }
 
 #' Which of the four relative families a method key belongs to.
@@ -135,6 +162,7 @@ calc_forward_eps_from_price_pe <- function(price, forward_pe) {
     .rel_normalize_mode(mode),
     "enterprise" = c("ev_fcf", "ev_ebit", "ev_ebitda", "ev_sales", "ev_arr"),
     "revenue" = c("ps", "ev_sales", "ev_arr"),
+    "book" = "pb",
     # equity (default): PEG has no Implied Price
     c("pe", "forward_pe", "ps")
   )
@@ -171,6 +199,7 @@ calc_forward_eps_from_price_pe <- function(price, forward_pe) {
     "ev_sales" = "EV/Sales",
     "ev_arr" = "EV/ARR",
     "ps" = "P/S",
+    "pb" = "P/B",
     NA_character_
   )
   if (is.null(out) || is.na(out) || !nzchar(out)) NA_character_ else out
@@ -535,7 +564,8 @@ sotp_merge_segment_multiples <- function(new_segs, prior_segs = NULL, default_mu
 # UI
 # ==========================================
 
-# Four sidebar pages (enterprise / earnings / revenue). Book value stays pb_asset_module.
+# Four sidebar pages: enterprise, earnings, revenue, and book (BVPS × P/B).
+# Justified P/B stays on pb_asset_module and must not share this tab.
 # Page chrome matches P/B: Overview (KPI row, formula bar, Run / Reset) + Settings.
 # input['mod_rel-rel_mode'] remains so a hidden mode radio can steer the active Implied Price.
 .rel_formula_banner <- function(id, text) {
@@ -583,7 +613,8 @@ relative_multiples_module_ui <- function(id) {
       tabName = "rel_multiples_calculator",
       uiOutput("ynow_lazy_host_rel_multiples_calculator")
     ),
-    tabItem(tabName = "rel_mult_rev", uiOutput("ynow_lazy_host_rel_mult_rev"))
+    tabItem(tabName = "rel_mult_rev", uiOutput("ynow_lazy_host_rel_mult_rev")),
+    tabItem(tabName = "rel_mult_book", uiOutput("ynow_lazy_host_rel_mult_book"))
   )
 }
 
@@ -767,6 +798,50 @@ tabBox(
           tags$p(id = "ynow_rel_multiples_arr_help", class = "help-block", "ARR is not in core statements — enter manually or leave blank (N/A). Cash / Debt / Shares are on the enterprise-value Settings page.")
         )
       )
+    ),
+    rel_mult_book = tagList(
+      tabBox(
+        title = tags$span(id = "ynow_rel_book_box", "Book multiples"),
+        width = "auto",
+        tabPanel(
+          title = tags$span(id = "ynow_rel_book_tab_overview", "Overview"),
+          icon = icon("percentage"),
+          fluidRow(
+            class = "ynow-model-kpi-row",
+            column(
+              12, class = "ynow-model-kpi-result",
+              `data-ynow-lock` = "output:rel_pb_implied",
+              valueBoxOutput(ns("vbx_pb"), width = 12)
+            )
+          ),
+          .rel_formula_banner(
+            "ynow_rel_formula_book",
+            "Implied Price = BVPS × P/B"
+          ),
+          .rel_run_row(ns, "btn_calc_rel_book", "btn_reset_rel_book", "btn_sync_rel_book")
+        ),
+        tabPanel(
+          "Settings",
+          icon = icon("cogs"),
+          h4(tags$b(id = "ynow_rel_multiples_pb_heading", "P/B")),
+          .rel_settings_note(
+            "ynow_rel_settings_book_note",
+            "Implied Price = BVPS × selected P/B. The multiple is an App / industry assumption, not Justified P/B and not price ÷ book."
+          ),
+          fluidRow(
+            column(4, numericInput(ns("bvps"), tags$span(id = "ynow_rel_lbl_bvps", "BVPS"), value = NA, step = 0.01)),
+            column(4, numericInput(
+              ns("pb_multiple"),
+              tags$span(id = "ynow_rel_lbl_pb_mult", "P/B"),
+              value = APP_DEFAULTS$pb_mid %||% 1.4, min = 0.01, step = 0.1
+            ))
+          ),
+          tags$p(
+            id = "ynow_rel_multiples_pb_help", class = "help-block",
+            "Fill from statements writes quote-currency BVPS. Justified P/B (ROE, Ke, SGR) stays on Appr. Asset-based."
+          )
+        )
+      )
     )
   )
 }
@@ -889,6 +964,24 @@ relative_multiples_module_server <- function(id,
       # ARR: never invent — leave NA (Missing ≠ 0)
       updateNumericInput(session, "arr", value = NA)
 
+      bvps <- NA_real_
+      if (exists("common_stock_equity", mode = "function") && is.data.frame(d_bs)) {
+        eq <- tryCatch(common_stock_equity(d_bs), error = function(e) NA_real_)
+        if (exists("per_share_in_quote", mode = "function")) {
+          bvps <- tryCatch(
+            per_share_in_quote(
+              eq, shares,
+              equity_ccy = f_ccy0, to_ccy = q_ccy0,
+              share_method = adopted$method, statement_ccy = f_ccy0
+            ),
+            error = function(e) NA_real_
+          )
+        }
+      }
+      pb_def <- round(.rel_app_default_multiples()$pb_multiple, 2)
+
+      updateNumericInput(session, "bvps", value = if (is.finite(bvps)) round(bvps, 2) else NA)
+      updateNumericInput(session, "pb_multiple", value = pb_def)
       updateNumericInput(session, "fcff", value = if (is.finite(fcff)) round(fcff, 2) else NA)
       updateNumericInput(session, "ebit", value = if (is.finite(ebit)) round(ebit, 2) else NA)
       updateNumericInput(session, "ebitda", value = if (is.finite(ebitda)) round(ebitda, 2) else NA)
@@ -914,7 +1007,9 @@ relative_multiples_module_server <- function(id,
         cash = if (is.finite(cash)) round(cash, 2) else NA_real_,
         debt = if (is.finite(debt)) round(debt, 2) else NA_real_,
         shares = if (is.finite(shares)) round(shares, 0) else NA_real_,
-        arr = NA_real_
+        arr = NA_real_,
+        bvps = if (is.finite(bvps)) round(bvps, 2) else NA_real_,
+        pb_multiple = pb_def
       )
     }
 
@@ -940,6 +1035,7 @@ relative_multiples_module_server <- function(id,
     .sync_once_on_bind("ebitda", "ev_ebitda_multiple")
     .sync_once_on_bind("pe_multiple")
     .sync_once_on_bind("ps_multiple")
+    .sync_once_on_bind("pb_multiple")
     observeEvent(input$btn_sync_rel, {
       sync_from_statements()
       showNotification(.str("rel_multiples_synced"), type = "message")
@@ -949,6 +1045,10 @@ relative_multiples_module_server <- function(id,
       showNotification(.str("rel_multiples_synced"), type = "message")
     })
     observeEvent(input$btn_sync_rel_rev, {
+      sync_from_statements()
+      showNotification(.str("rel_multiples_synced"), type = "message")
+    })
+    observeEvent(input$btn_sync_rel_book, {
       sync_from_statements()
       showNotification(.str("rel_multiples_synced"), type = "message")
     })
@@ -972,6 +1072,7 @@ relative_multiples_module_server <- function(id,
       updateNumericInput(session, "ev_sales_multiple", value = APP_DEFAULTS$rel_ev_sales_multiple %||% 3)
       updateNumericInput(session, "ps_multiple", value = APP_DEFAULTS$rel_ps_multiple %||% 3)
       updateNumericInput(session, "ev_arr_multiple", value = APP_DEFAULTS$rel_ev_arr_multiple %||% 10)
+      updateNumericInput(session, "pb_multiple", value = .rel_app_default_multiples()$pb_multiple)
       updateSelectInput(session, "peg_growth_src", selected = "sgr")
       sync_from_statements()
       family_mode_rv(NULL)
@@ -981,6 +1082,7 @@ relative_multiples_module_server <- function(id,
     observeEvent(input$btn_reset_rel, { .reset_rel_inputs() })
     observeEvent(input$btn_reset_rel_ev, { .reset_rel_inputs() })
     observeEvent(input$btn_reset_rel_rev, { .reset_rel_inputs() })
+    observeEvent(input$btn_reset_rel_book, { .reset_rel_inputs() })
 
     run_calc <- function(snap = NULL) {
       .num <- function(key, fallback = NA_real_) {
@@ -1040,6 +1142,9 @@ relative_multiples_module_server <- function(id,
       ps <- calc_ps_implied_price(to_quote(ps_rev), ps_m, shares)
       evarr <- calc_ev_metric_implied_price(to_quote(.num("arr")), ev_arr_m, cash, debt, shares, "ARR", other_claims = other)
       if (identical(evarr$reason, "metric_nonpositive")) evarr$reason <- "arr_unavailable"
+      pb_m <- .num("pb_multiple")
+      if (!is.finite(pb_m) || pb_m <= 0) pb_m <- .rel_app_default_multiples()$pb_multiple
+      pb <- calc_pb_implied_price(.num("bvps"), pb_m)
       # Each formula is independently gated by the common fiscal snapshot. A
       # complete P/E must not make an incomplete EV/FCF or P/S look usable.
       gated <- list(pe=pe,forward_pe=fpe,peg=peg,ev_fcf=evf,ev_ebit=eve,
@@ -1055,20 +1160,23 @@ relative_multiples_module_server <- function(id,
         pe = gated$pe, forward_pe = gated$forward_pe, peg = gated$peg,
         ev_fcf = gated$ev_fcf, ev_ebit = gated$ev_ebit,
         ev_ebitda = gated$ev_ebitda, ev_sales = gated$ev_sales,
-        ps = gated$ps, ev_arr = gated$ev_arr, ran_at = Sys.time()
+        ps = gated$ps, ev_arr = gated$ev_arr, pb = pb, ran_at = Sys.time()
       )
     }
 
     .run_family <- function(mode) {
       mode <- .rel_normalize_mode(mode)
       family_mode_rv(mode)
-      updateRadioButtons(session, "rel_mode", selected = mode)
+      if (!identical(mode, "book")) {
+        updateRadioButtons(session, "rel_mode", selected = mode)
+      }
       last_result(run_calc())
       calc_token(as.integer(calc_token()) + 1L)
     }
     observeEvent(input$btn_calc_rel, { .run_family("equity") })
     observeEvent(input$btn_calc_rel_ev, { .run_family("enterprise") })
     observeEvent(input$btn_calc_rel_rev, { .run_family("revenue") })
+    observeEvent(input$btn_calc_rel_book, { .run_family("book") })
     observeEvent(auto_calc_pulse(), {
       pulse <- suppressWarnings(as.numeric(auto_calc_pulse())[1])
       # Pulse reset (ticker clear) must drop stale Implied Price so Composite
@@ -1117,6 +1225,7 @@ relative_multiples_module_server <- function(id,
     output$vbx_evebitda <- .vbx("ev_ebitda", "rel_multiples_vbx_evebitda", "fuchsia", "cubes")
     output$vbx_evsales <- .vbx("ev_sales", "rel_multiples_vbx_evsales", "navy", "shopping-cart")
     output$vbx_ps <- .vbx("ps", "rel_multiples_vbx_ps", "olive", "tag", is_result = TRUE)
+    output$vbx_pb <- .vbx("pb", "rel_multiples_vbx_pb", "blue", "percentage", is_result = TRUE)
     output$vbx_evarr <- .vbx("ev_arr", "rel_multiples_vbx_evarr", "maroon", "cloud")
 
     .st_label <- function(node, special = NULL) {

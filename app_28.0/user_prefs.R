@@ -92,7 +92,7 @@ ynow_sidebar_pinnable_tabs <- function() {
     "home", "macro_market", "asset_transmission", "bluechip", "dashboard",
     "company_advance", "financial_narrative", "sensitivity", "smart_analysis", "get_started",
     "nav_calculator", "pb_calculator", "dcf_calculator", "ddm_calculator",
-    "ri_calculator", "rel_mult_ev", "rel_multiples_calculator", "rel_mult_rev",
+    "ri_calculator", "rel_mult_ev", "rel_multiples_calculator", "rel_mult_rev", "rel_mult_book",
     "sotp_calculator", "hfv", "lab_notes", "decision_checklist", "mos_assumptions",
     "price_alerts", "about", "settings", "snapshot", "feedback", "account_admin",
     "account_points"
@@ -121,6 +121,7 @@ ynow_sidebar_pin_meta <- function(tab) {
     rel_mult_ev = list(locale = "menu_rel_ev", icon = "building", short_en = "EV", short_zh = "EV"),
     rel_multiples_calculator = list(locale = "menu_rel_earn", icon = "chart-line", short_en = "Earn", short_zh = "盈餘"),
     rel_mult_rev = list(locale = "menu_rel_rev", icon = "shopping-cart", short_en = "Rev", short_zh = "營收"),
+    rel_mult_book = list(locale = "menu_rel_book", icon = "percentage", short_en = "Book", short_zh = "淨值"),
     sotp_calculator = list(locale = "menu_sotp", icon = "puzzle-piece", short_en = "SOTP", short_zh = "SOTP"),
     hfv = list(locale = "menu_hfv", icon = "balance-scale", short_en = "HFV", short_zh = "HFV"),
     lab_notes = list(locale = "menu_backtest", icon = "flask", short_en = "Lab", short_zh = "回測"),

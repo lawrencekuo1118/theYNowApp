@@ -2990,27 +2990,27 @@
         }
 
         /* Dashboard 損益表／現金流量表：圖標與選取頂條對齊 logo 金 */
-        #dashboard_fin_report > .nav-tabs > li > a[data-value="Income Statement"] > .fa,
-        #dashboard_fin_report > .nav-tabs > li > a[data-value="Income Statement"] > .fas,
-        #dashboard_fin_report > .nav-tabs > li > a[data-value="Cash Flow"] > .fa,
-        #dashboard_fin_report > .nav-tabs > li > a[data-value="Cash Flow"] > .fas {
+        #dashboard_fin_report.nav-tabs > li > a[data-value="Income Statement"] > .fa,
+        #dashboard_fin_report.nav-tabs > li > a[data-value="Income Statement"] > .fas,
+        #dashboard_fin_report.nav-tabs > li > a[data-value="Cash Flow"] > .fa,
+        #dashboard_fin_report.nav-tabs > li > a[data-value="Cash Flow"] > .fas {
           color: var(--ynow-gold-deep) !important;
         }
-        #dashboard_fin_report > .nav-tabs > li.active > a[data-value="Income Statement"] > .fa,
-        #dashboard_fin_report > .nav-tabs > li.active > a[data-value="Income Statement"] > .fas,
-        #dashboard_fin_report > .nav-tabs > li.active > a[data-value="Cash Flow"] > .fa,
-        #dashboard_fin_report > .nav-tabs > li.active > a[data-value="Cash Flow"] > .fas {
+        #dashboard_fin_report.nav-tabs > li.active > a[data-value="Income Statement"] > .fa,
+        #dashboard_fin_report.nav-tabs > li.active > a[data-value="Income Statement"] > .fas,
+        #dashboard_fin_report.nav-tabs > li.active > a[data-value="Cash Flow"] > .fa,
+        #dashboard_fin_report.nav-tabs > li.active > a[data-value="Cash Flow"] > .fas {
           color: var(--ynow-gold) !important;
         }
-        #dashboard_fin_report > .nav-tabs > li.active:has(> a[data-value="Income Statement"]),
-        #dashboard_fin_report > .nav-tabs > li.active:has(> a[data-value="Cash Flow"]) {
+        #dashboard_fin_report.nav-tabs > li.active:has(> a[data-value="Income Statement"]),
+        #dashboard_fin_report.nav-tabs > li.active:has(> a[data-value="Cash Flow"]) {
           border-top-color: var(--ynow-gold) !important;
         }
         @media (max-width: 767px) {
-          #dashboard_fin_report > .nav-tabs > li > a[data-value="Income Statement"] > .fa,
-          #dashboard_fin_report > .nav-tabs > li > a[data-value="Income Statement"] > .fas,
-          #dashboard_fin_report > .nav-tabs > li > a[data-value="Cash Flow"] > .fa,
-          #dashboard_fin_report > .nav-tabs > li > a[data-value="Cash Flow"] > .fas {
+          #dashboard_fin_report.nav-tabs > li > a[data-value="Income Statement"] > .fa,
+          #dashboard_fin_report.nav-tabs > li > a[data-value="Income Statement"] > .fas,
+          #dashboard_fin_report.nav-tabs > li > a[data-value="Cash Flow"] > .fa,
+          #dashboard_fin_report.nav-tabs > li > a[data-value="Cash Flow"] > .fas {
             font-size: 13px;
           }
         }
@@ -4105,23 +4105,23 @@
         body.ynow-lite #ynow_macro_index_hint {
           display: none !important;
         }
-        /* Prefer data-value: locale applyTabLabels may strip title span ids */
-        body.ynow-lite #dashboard_fin_report .nav-tabs > li:has(#ynow_dash_annotation_tab),
-        body.ynow-lite #dashboard_fin_report .nav-tabs > li:has(> a[data-value="Annotation"]) {
+        /* Prefer data-value: locale applyTabLabels may strip title span ids.
+           shinydashboard tabBox puts id on the ul.nav-tabs; .tab-content is its sibling. */
+        body.ynow-lite #dashboard_fin_report.nav-tabs > li:has(#ynow_dash_annotation_tab),
+        body.ynow-lite #dashboard_fin_report.nav-tabs > li:has(> a[data-value="Annotation"]) {
           display: none !important;
         }
         /* Lite: keep Board / CB (Ownership Structure Analysis under CB dilution); hide Full-only FS tabs */
-        body.ynow-lite #dashboard_fin_report > .nav-tabs > li:not(:has(> a[data-value="corp_events"])) {
+        body.ynow-lite #dashboard_fin_report.nav-tabs > li:not(:has(> a[data-value="corp_events"])) {
           display: none !important;
         }
-        body.ynow-lite #dashboard_fin_report > .tab-content > .tab-pane {
+        body.ynow-lite #dashboard_fin_report.nav-tabs + .tab-content > .tab-pane {
           display: none !important;
         }
-        body.ynow-lite #dashboard_fin_report > .tab-content > .tab-pane#shiny-tab-corp_events,
-        body.ynow-lite #dashboard_fin_report > .tab-content > .tab-pane[data-value="corp_events"] {
+        body.ynow-lite #dashboard_fin_report.nav-tabs + .tab-content > .tab-pane[data-value="corp_events"] {
           display: block !important;
         }
-        body.ynow-lite #dashboard_fin_report > .nav-tabs > li:has(> a[data-value="corp_events"]) {
+        body.ynow-lite #dashboard_fin_report.nav-tabs > li:has(> a[data-value="corp_events"]) {
           display: list-item !important;
         }
         /* Lite foot: Snapshot + Feedback only. Sys. Admin + BBLab chrome stay Full-only.
