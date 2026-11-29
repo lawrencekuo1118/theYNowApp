@@ -35,7 +35,8 @@ nav_module_shell_ui <- function(id) {
           ui_i18n("nav_formula"),
           style = paste(
             "font-size:16px; font-weight:bold; color:#2C3E50; text-align:center;",
-            "margin-bottom:15px; padding:10px; background-color:#F2F4F4; border-radius:8px;"
+            "margin-bottom:15px; padding:10px; background-color:#F2F4F4; border-radius:8px;",
+            "white-space:pre-line; line-height:1.45;"
           )
         )
       ),

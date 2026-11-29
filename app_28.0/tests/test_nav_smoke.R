@@ -95,6 +95,35 @@ src <- paste(readLines("nav_module.R", warn = FALSE, encoding = "UTF-8"), collap
 check("module uses .nav_formula_p for band", grepl(".nav_formula_p(", src, fixed = TRUE))
 check("module syncs via extract_nav_components", grepl("extract_nav_components(", src, fixed = TRUE))
 check("module tab is nav_calculator", grepl('"nav_calculator"', src, fixed = TRUE))
+check("formula banner preserves newlines", grepl("white-space:pre-line", src, fixed = TRUE))
+
+source("ui_locale.R", local = FALSE, encoding = "UTF-8")
+nav_en <- ui_str("nav_formula", "en")
+nav_zh <- ui_str("nav_formula", "zh-TW")
+nav_en_lines <- strsplit(nav_en, "\n", fixed = TRUE)[[1]]
+nav_zh_lines <- strsplit(nav_zh, "\n", fixed = TRUE)[[1]]
+check("en NAV formula is two lines", length(nav_en_lines) == 2L)
+check("en NAV formula line 1 Fair Price", identical(
+  nav_en_lines[[1]],
+  "Fair Price = NAVPS × NAV multiple"
+))
+check("en NAV formula line 2 NAV identity", identical(
+  nav_en_lines[[2]],
+  "NAV = equity − holding-company discount × investments"
+))
+check("en NAV formula has no pipe", !grepl("|", nav_en, fixed = TRUE) &&
+  !grepl("｜", nav_en, fixed = TRUE))
+check("zh-TW NAV formula is two lines", length(nav_zh_lines) == 2L)
+check("zh-TW NAV formula line 1 Fair Price", identical(
+  nav_zh_lines[[1]],
+  "Fair Price = NAVPS × NAV 倍數"
+))
+check("zh-TW NAV formula line 2 NAV identity", identical(
+  nav_zh_lines[[2]],
+  "NAV = 股東權益 − 控股折價 × 投資科目"
+))
+check("zh-TW NAV formula has no pipe", !grepl("|", nav_zh, fixed = TRUE) &&
+  !grepl("｜", nav_zh, fixed = TRUE))
 
 if (fail > 0L) {
   cat("FAILED ", fail, " checks\n", sep = "")
