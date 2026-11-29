@@ -11045,6 +11045,7 @@ server <- function(input, output, session) {
         input$yr_stage1
       }
       yr1 <- clamp_yr_stage1(n_years, yr1_src, APP_DEFAULTS$yr_stage1)
+      if (dcf_yr_stage1_invalid(yr1, n_years)) return(empty)
       wacc_sequence <- c(rep(r1, min(yr1, n_years)), rep(r2, max(0, n_years - yr1)))
       discount_factors <- cumprod(1 + wacc_sequence)
     }
@@ -13660,7 +13661,8 @@ server <- function(input, output, session) {
       } else {
         .dcf_formula_ev(
           n = n, r1 = r1, r2 = r2, g_term = g_term, g_near = g_near,
-          yr_stage1 = yr1, g_stage2 = g2, f0 = f0
+          yr_stage1 = yr1, yr_stage2 = dcf_explicit_yr_stage2(n, yr1),
+          g_stage2 = g2, f0 = f0
         )
       }
     }
@@ -13847,6 +13849,7 @@ server <- function(input, output, session) {
       .fcff <- function(nm = nopat_m0, dm = depre_m0, cm = capex_m0, nwm = nwc_m0) {
         .dcf_unit_fcff_path(
           n = n0, g_near = gn_stage, g_stage2 = g2_0, yr_stage1 = yr1_0,
+          yr_stage2 = dcf_explicit_yr_stage2(n0, yr1_0),
           nopat_m = nm, depre_m = dm, capex_m = cm, nwc_m = nwm,
           two_stage = !gordon
         )
@@ -13856,7 +13859,8 @@ server <- function(input, output, session) {
           .dcf_formula_ev_from_fcff(.fcff(...), r1 = r1_0, g_term = gt0)
         } else {
           .dcf_formula_ev_from_fcff(
-            .fcff(...), r1 = r1_0, r2 = r2_0, g_term = gt0, yr_stage1 = yr1_0
+            .fcff(...), r1 = r1_0, r2 = r2_0, g_term = gt0,
+            yr_stage1 = yr1_0, yr_stage2 = dcf_explicit_yr_stage2(n0, yr1_0)
           )
         }
       }
@@ -14492,7 +14496,7 @@ server <- function(input, output, session) {
       }
 
       yr1 <- clamp_yr_stage1(n, input$yr_stage1, APP_DEFAULTS$yr_stage1)
-      if (yr1 <= 0 || yr1 >= n) {
+      if (dcf_yr_stage1_invalid(yr1, n)) {
         if (!silent) showNotification(.ui_msg("notif_yr1_invalid"), type = "error")
         return(NULL)
       }

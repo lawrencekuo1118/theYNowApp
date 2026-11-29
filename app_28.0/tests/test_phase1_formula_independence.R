@@ -148,7 +148,7 @@ check(
   approx_eq(e_conv[2], h_conv$FCFE[2], 1e-10),
   mk_finding(
     "DCF-FCFF-FCFE-CONV", "DCF", "P1",
-    "FCFE_t = FCFF_t − IAT + g_t×BegDebt; BegDebt_{t+1}=BegDebt_t+NetBorrowing_t.",
+    "FCFE_t = FCFF_t − coupon×BegDebt + g_t×BegDebt; coupon = year-0 interest / opening debt.",
     "oracle_fcff_to_fcfe",
     e_conv[2], h_conv$FCFE[2],
     error_cases = "Wrong debt roll → year-2 FCFE drift",

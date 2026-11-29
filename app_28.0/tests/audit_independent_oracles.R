@@ -61,7 +61,7 @@ oracle_dcf_two_rate <- function(cf, r1, r2, g, yr_stage1, cash = 0, debt = 0, sh
   )
 }
 
-#' Unit growth path EV: F1=f0, Ft grows at g_near then optional g_stage2; TV at g_term/r2.
+#' Unit growth path EV: year 1 grows from f0; TV at g_term/r2.
 oracle_dcf_unit_gordon <- function(n, r1, g_term, g_near = 0, f0 = 1, r2 = NULL,
                                    yr_stage1 = NULL, g_stage2 = NULL) {
   n <- as.integer(n)[1]
@@ -76,20 +76,17 @@ oracle_dcf_unit_gordon <- function(n, r1, g_term, g_near = 0, f0 = 1, r2 = NULL,
     y1 <- as.integer(yr_stage1)[1]
     rs <- c(rep(r1, min(y1, n)), rep(r2, max(0L, n - y1)))
     g2 <- as.numeric(g_stage2)[1]
-    gs <- c(rep(g_near, max(0L, y1 - 1L)), rep(g2, max(0L, n - y1)))
-    if (length(gs) < n - 1L) {
-      pad <- if (length(gs) == 0L) g_near else gs[length(gs)]
-      gs <- c(gs, rep(pad, n - 1L - length(gs)))
-    }
-    gs <- gs[seq_len(max(0L, n - 1L))]
+    gs <- c(rep(g_near, y1), rep(g2, max(0L, n - y1)))
+    gs <- gs[seq_len(n)]
   } else {
     rs <- rep(r1, n)
-    gs <- rep(g_near, max(0L, n - 1L))
+    gs <- rep(g_near, n)
   }
   f <- numeric(n)
-  f[1] <- f0
-  if (n >= 2L && length(gs) >= 1L) {
-    for (t in seq_len(n - 1L)) f[t + 1L] <- f[t] * (1 + gs[t])
+  level <- f0
+  for (t in seq_len(n)) {
+    level <- level * (1 + gs[t])
+    f[t] <- level
   }
   disc <- cumprod(1 + rs)
   pv <- sum(f / disc)
@@ -97,7 +94,8 @@ oracle_dcf_unit_gordon <- function(n, r1, g_term, g_near = 0, f0 = 1, r2 = NULL,
   list(f = f, rs = rs, disc = disc, pv = pv, tv = tv, enterprise = pv + tv / disc[n])
 }
 
-#' FCFF → FCFE: FCFE_t = FCFF_t − IAT + g_t × beginning_debt; debt rolls with net borrowing.
+#' FCFF → FCFE: FCFE_t = FCFF_t − coupon×BegDebt + g_t×BegDebt.
+#' coupon = year-0 interest / opening debt. Zero opening debt keeps the scalar interest.
 oracle_fcff_to_fcfe <- function(fcff, interest_after_tax = 0, debt0 = 0, g_path = 0) {
   fcff <- as.numeric(fcff)
   n <- length(fcff)
@@ -112,13 +110,16 @@ oracle_fcff_to_fcfe <- function(fcff, interest_after_tax = 0, debt0 = 0, g_path 
   fcfe <- numeric(n)
   beg <- numeric(n)
   nb <- numeric(n)
+  iat_series <- rep(iat, n)
+  coupon <- if (is.finite(debt) && debt > 0 && is.finite(iat)) iat / debt else NA_real_
   for (i in seq_len(n)) {
     beg[i] <- debt
     nb[i] <- gp[i] * debt
-    fcfe[i] <- fcff[i] - iat + nb[i]
-    debt <- debt + nb[i]
+    if (is.finite(coupon) && is.finite(beg[i])) iat_series[i] <- coupon * beg[i]
+    fcfe[i] <- fcff[i] - iat_series[i] + nb[i]
+    debt <- if (is.finite(debt) && is.finite(nb[i])) debt + nb[i] else NA_real_
   }
-  list(FCFE = fcfe, BeginningDebt = beg, NetBorrowing = nb, InterestAfterTax = rep(iat, n))
+  list(FCFE = fcfe, BeginningDebt = beg, NetBorrowing = nb, InterestAfterTax = iat_series)
 }
 
 oracle_gordon_tv <- function(last_cf, g, r) {

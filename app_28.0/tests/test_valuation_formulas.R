@@ -78,7 +78,7 @@ check("multiples mode skips justified", !is.finite(tgt_m$justified) && approx_eq
 # FCFE conversion: FCFE = FCFF − Int(1−T) + g×debt (debt then compounds)
 fcfe_path <- fcff_to_fcfe(c(100, 110), interest_after_tax = 10, debt0 = 200, g_path = 0.05)
 check("FCFE y1", approx_eq(fcfe_path[1], 100 - 10 + 0.05 * 200))
-check("FCFE y2", approx_eq(fcfe_path[2], 110 - 10 + 0.05 * 210))
+check("FCFE y2", approx_eq(fcfe_path[2], 110 - 10 * 210 / 200 + 0.05 * 210))
 comp <- fcff_to_fcfe_components(c(100, 110), interest_after_tax = 10, debt0 = 200, g_path = 0.05)
 check("FCFE components match path", approx_eq(comp$FCFE[1], fcfe_path[1]) && approx_eq(comp$FCFE[2], fcfe_path[2]))
 # Year-0 after-tax interest must follow beginning debt. Coupon = 10/200.
