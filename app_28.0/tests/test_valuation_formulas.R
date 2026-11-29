@@ -81,6 +81,11 @@ check("FCFE y1", approx_eq(fcfe_path[1], 100 - 10 + 0.05 * 200))
 check("FCFE y2", approx_eq(fcfe_path[2], 110 - 10 + 0.05 * 210))
 comp <- fcff_to_fcfe_components(c(100, 110), interest_after_tax = 10, debt0 = 200, g_path = 0.05)
 check("FCFE components match path", approx_eq(comp$FCFE[1], fcfe_path[1]) && approx_eq(comp$FCFE[2], fcfe_path[2]))
+# Year-0 after-tax interest must follow beginning debt. Coupon = 10/200.
+check("FCFE y2 interest tracks rolled debt", {
+  approx_eq(comp$InterestAfterTax[2], 10 * 210 / 200) &&
+    approx_eq(comp$FCFE[2], 110 - 10 * 210 / 200 + 0.05 * 210)
+})
 check("dcf_cf_tag fcff", identical(dcf_cf_tag("fcff"), "FCFF") && identical(dcf_disc_tag("fcff"), "WACC"))
 check("dcf_cf_tag fcfe", identical(dcf_cf_tag("fcfe"), "FCFE") && identical(dcf_disc_tag("fcfe"), "Ke"))
 check("dcf_yearly_pv_label", {
@@ -284,6 +289,52 @@ d_is_neg <- data.frame(
 rec_ri <- recommend_valuation_models(d_cf_neg, d_is = d_is_neg, d_bs = d_bs_ri)
 check("NI>0 FCFF<0 recommends RI", identical(rec_ri$primary, "ri"))
 check("NI>0 FCFF<0 keeps DCF secondary", identical(rec_ri$secondary, "dcf"))
+
+# Near-term g: formula EV grows year 1 from the trailing base, same as the priced FCFF path.
+priced_fcff <- .dcf_unit_fcff_path(
+  n = 5, g_near = 0.10, nopat_m = 1, depre_m = 0, capex_m = 0, nwc_m = 0
+)
+ev_priced <- .dcf_formula_ev_from_fcff(priced_fcff, r1 = 0.09, g_term = 0.03)
+ev_formula <- .dcf_formula_ev(n = 5, r1 = 0.09, g_term = 0.03, g_near = 0.10, f0 = 1)
+check(
+  "formula EV matches priced year-1 growth",
+  approx_eq(priced_fcff[1], 1.10) && approx_eq(ev_formula, ev_priced, 1e-8)
+)
+y2 <- if (exists("dcf_explicit_yr_stage2", mode = "function")) dcf_explicit_yr_stage2(10, 5) else NA_integer_
+path_2s <- .dcf_unit_fcff_path(
+  n = 10, g_near = 0.12, g_stage2 = 0.03, yr_stage1 = 5, yr_stage2 = 5,
+  nopat_m = 1, depre_m = 0, capex_m = 0, nwc_m = 0, two_stage = TRUE
+)
+ev_2s_path <- .dcf_formula_ev_from_fcff(
+  path_2s, r1 = 0.10, g_term = 0.03, r2 = 0.08, yr_stage1 = 5, yr_stage2 = 5
+)
+ev_2s <- .dcf_formula_ev(
+  n = 10, r1 = 0.10, r2 = 0.08, g_term = 0.03, g_near = 0.12,
+  yr_stage1 = 5, yr_stage2 = y2, g_stage2 = 0.03, f0 = 1
+)
+check(
+  "two-stage formula EV uses explicit stage-2 years and priced growth",
+  is.finite(y2) && y2 == 5L && is.finite(ev_2s) && approx_eq(ev_2s, ev_2s_path, 1e-8)
+)
+srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE), collapse = "\n")
+hit <- regexpr("output$dcf_param_sensitivity_table", srv, fixed = TRUE)
+sens <- if (hit > 0L) substr(srv, hit, hit + 8000L) else ""
+check(
+  "elasticity table passes yr_stage2",
+  grepl("dcf_explicit_yr_stage2", sens, fixed = TRUE) &&
+    grepl("yr_stage2", sens, fixed = TRUE)
+)
+check("blank stage-1 years is invalid without if(NA)", {
+  exists("dcf_yr_stage1_invalid", mode = "function") &&
+    isTRUE(dcf_yr_stage1_invalid(clamp_yr_stage1(10, NA_real_, 3), 10)) &&
+    isTRUE(dcf_yr_stage1_invalid(clamp_yr_stage1(10, 0, 3), 10)) &&
+    isTRUE(dcf_yr_stage1_invalid(clamp_yr_stage1(10, 10, 3), 10)) &&
+    !isTRUE(dcf_yr_stage1_invalid(clamp_yr_stage1(10, 3, 3), 10))
+})
+check("Run DCF stops on the stage-1 invalid gate", {
+  grepl("dcf_yr_stage1_invalid", srv, fixed = TRUE) &&
+    grepl("notif_yr1_invalid", srv, fixed = TRUE)
+})
 
 if (fail > 0L) {
   cat(fail, " formula check(s) failed.\n", sep = "")
