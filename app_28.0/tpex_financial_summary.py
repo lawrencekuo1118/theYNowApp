@@ -484,9 +484,10 @@ def rows_to_yahoo_shaped_statements(payload: Dict[str, Any], par_value: float = 
     def pretax(r):
         op = r.get("op_income")
         nonop = r.get("nonop")
-        if op is None and nonop is None:
+        # A missing 營業外收支 is not a published zero.
+        if op is None or nonop is None:
             return None
-        return float(op or 0.0) + float(nonop or 0.0)
+        return float(op) + float(nonop)
 
     is_rows = [
         ["Total Revenue"] + col_vals(lambda r: _k_to_ntd(r.get("revenue"))),

@@ -118,7 +118,15 @@ normalize_all_financials <- function(res) {
   if (is.null(res)) return(res)
   meta <- res[["_meta"]]
   stmts <- if ("_meta" %in% names(res)) res[names(res) != "_meta"] else res
-  out <- lapply(stmts, normalize_financial_statement)
+  # Dividends (and any other non-statement payload) is a data.frame.
+  # The statement cleaner only understands collapsed/expanded shells.
+  statement_keys <- c("Income Statement", "Balance Sheet", "Cash Flow")
+  nms <- names(stmts)
+  if (is.null(nms)) nms <- rep("", length(stmts))
+  out <- lapply(seq_along(stmts), function(i) {
+    if (nms[i] %in% statement_keys) normalize_financial_statement(stmts[[i]]) else stmts[[i]]
+  })
+  names(out) <- nms
   q_ccy <- NULL
   f_ccy <- NULL
   if (is.list(meta)) {
@@ -166,7 +174,10 @@ normalize_all_financials <- function(res) {
 #' 單張財報是否可視為空（無科目列或無期間欄）
 financial_df_is_empty <- function(df) {
   df <- coerce_financial_df(df)
-  is.null(df) || !is.data.frame(df) || nrow(df) < 1L || ncol(df) < 2L
+  if (is.null(df) || !is.data.frame(df) || nrow(df) < 1L || ncol(df) < 2L) return(TRUE)
+  vals <- unlist(df[, -1L, drop = FALSE], use.names = FALSE)
+  nums <- parse_financial_number(vals)
+  !any(is.finite(nums))
 }
 
 #' scraped_financials 結構：IS／BS／CF 是否皆空
