@@ -1970,9 +1970,12 @@ def _stmt_to_payload(df):
 def scrape_all_financials_yf(ticker="AMZN", quote_currency=None, financial_currency=None):
     """Cloud-safe financials via Yahoo Finance API (no Chrome).
 
-    ``quote_currency`` / ``financial_currency`` skip the expensive ``stock.info``
-    lookup when Ranking already has them from ``get_ranking_summary_batch``.
-    Suffix heuristics cover TW when both are omitted.
+    ``quote_currency`` / ``financial_currency`` skip ``stock.info`` when both
+    are already known (Ranking batch or the caller). A ``.TW`` / ``.TWO``
+    suffix is the quote venue, not the reporting currency. Yahoo
+    ``financialCurrency`` is read whenever it is still unknown. TWD is used
+    only after that lookup misses, and ``_meta['financial_currency_source']``
+    is ``suffix_fallback`` in that case.
     """
     _dbg(f"📊 使用 yfinance 獲取 {ticker} 財報（app_11.0）...")
     _yahoo_gate_acquire()
@@ -2001,19 +2004,23 @@ def scrape_all_financials_yf(ticker="AMZN", quote_currency=None, financial_curre
     tk_u = str(ticker or "").strip().upper()
     quote_ccy = str(quote_currency or "").strip().upper()
     fin_ccy = str(financial_currency or "").strip().upper()
+    fin_source = "argument" if fin_ccy else ""
     if (not quote_ccy or not fin_ccy) and tk_u in _RANKING_CCY_HINTS:
         hint_q, hint_f = _RANKING_CCY_HINTS.get(tk_u) or (None, None)
         if not quote_ccy and hint_q:
             quote_ccy = str(hint_q).strip().upper()
         if not fin_ccy and hint_f:
             fin_ccy = str(hint_f).strip().upper()
+            if fin_ccy:
+                fin_source = "ranking_hint"
 
-    # Avoid stock.info (full quoteSummary) only when both quote and reporting
-    # currencies are known, or TW suffix implies TWD. Quote-only is not enough:
-    # ADRs often list in USD while books use another financialCurrency, and the
-    # 24h statement cache would otherwise lose that distinction for Search/FX.
+    # Quote-only is not a reporting currency. ADRs list in USD on other books,
+    # and .TW/.TWO names (KY / foreign issuers) can report in USD while the
+    # quote is TWD. Read Yahoo whenever financialCurrency is still unknown so
+    # the statement cache does not bind those magnitudes as TWD. A suffix
+    # fallback runs only after that lookup misses.
     is_tw = tk_u.endswith((".TW", ".TWO"))
-    need_info = (not is_tw) and (not quote_ccy or not fin_ccy)
+    need_info = (not fin_ccy) or ((not is_tw) and (not quote_ccy))
     if need_info:
         info = {}
         try:
@@ -2032,19 +2039,23 @@ def scrape_all_financials_yf(ticker="AMZN", quote_currency=None, financial_curre
             quote_ccy = _ccy_info("currency")
         if not fin_ccy:
             fin_ccy = _ccy_info("financialCurrency")
+            if fin_ccy:
+                fin_source = "yahoo"
 
-    if not quote_ccy and tk_u.endswith((".TW", ".TWO")):
+    if not quote_ccy and is_tw:
         quote_ccy = "TWD"
-    if not fin_ccy and tk_u.endswith((".TW", ".TWO")):
+    if not fin_ccy and is_tw:
+        # Unknown after Yahoo. TWD is a labeled guess, not a reported currency.
         fin_ccy = "TWD"
+        fin_source = "suffix_fallback"
     if not quote_ccy:
         quote_ccy = "USD"
-    # Leave fin_ccy empty when unknown — R must not assume quote == statement.
+    # Leave fin_ccy empty when unknown outside TW — R must not assume quote == statement.
 
     _dbg(
         f"✅ financials income_rows={len(income_p['data'])} "
         f"bs_rows={len(balance_p['data'])} cf_rows={len(cash_p['data'])} "
-        f"ccy={quote_ccy}/{fin_ccy or 'NA'}"
+        f"ccy={quote_ccy}/{fin_ccy or 'NA'} source={fin_source or 'NA'}"
     )
 
     # UI expects collapsed/expanded; API provides one granularity → reuse payload
@@ -2057,6 +2068,7 @@ def scrape_all_financials_yf(ticker="AMZN", quote_currency=None, financial_curre
             "financialCurrency": fin_ccy,
             "quote_currency": quote_ccy,
             "financial_currency": fin_ccy,
+            "financial_currency_source": fin_source,
         },
     }
 
