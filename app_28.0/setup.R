@@ -634,7 +634,8 @@ PARAM_SENSITIVITY_SHOCK <- 0.01
 }
 
 #' Canonical DCF enterprise value from formula parameters only (unit starting FCFF).
-#' F_t = F0 × product of explicit-period growth; TV = F_n(1+g)/(r2−g).
+#' F_t = F0 × (1+g_1)×…×(1+g_t). Year 1 grows from the trailing base, the same
+#' step `.dcf_unit_fcff_path` uses. TV = F_n(1+g)/(r2−g).
 #' Independent of ticker cash, debt, shares, market price, and FCFF dollar level.
 #' Rates are decimals (e.g. 0.08 not 8).
 .dcf_formula_ev <- function(n, r1, g_term, g_near = 0, r2 = NULL,
@@ -660,23 +661,18 @@ PARAM_SENSITIVITY_SHOCK <- 0.01
     y1 <- st$yr_stage1
     rs <- c(rep(r1, min(y1, n)), rep(r2, max(0L, n - y1)))
     g2 <- as.numeric(g_stage2)[1]
-    gs <- c(rep(g_near, max(0L, y1 - 1L)), rep(g2, max(0L, n - y1)))
-    if (length(gs) < n - 1L) {
-      pad <- if (length(gs) == 0L) g_near else gs[length(gs)]
-      gs <- c(gs, rep(pad, n - 1L - length(gs)))
-    }
-    gs <- gs[seq_len(max(0L, n - 1L))]
+    gs <- c(rep(g_near, y1), rep(g2, max(0L, n - y1)))
+    gs <- gs[seq_len(n)]
   } else {
     rs <- rep(r1, n)
-    gs <- rep(g_near, max(0L, n - 1L))
+    gs <- rep(g_near, n)
   }
 
   f <- numeric(n)
-  f[1] <- f0
-  if (n >= 2L && length(gs) >= 1L) {
-    for (t in seq_len(n - 1L)) {
-      f[t + 1L] <- f[t] * (1 + gs[t])
-    }
+  level <- f0
+  for (t in seq_len(n)) {
+    level <- level * (1 + gs[t])
+    f[t] <- level
   }
   disc <- cumprod(1 + rs)
   if (any(!is.finite(disc)) || any(abs(disc) < 1e-15)) return(NA_real_)
@@ -1090,8 +1086,13 @@ dcf_ev_to_equity <- function(ev, cash = 0, debt = 0, other_claims = 0) {
 }
 
 #' Convert FCFF path to FCFE with conversion components.
-#' FCFE_t = FCFF_t − Interest(1−T) + Net borrowing_t.
-#' Net borrowing grows starting debt with g_path (constant-leverage approximation).
+#' FCFE_t = FCFF_t − Interest_t + Net borrowing_t.
+#' Net borrowing_t = g_path_t × beginning debt. Callers choose g_path.
+#' Live Run DCF, scenarios, the WACC/g heatmap, and the projection table pass
+#' terminal SGR (constant leverage at the perpetual rate), not each year's
+#' FCFF growth. After-tax interest uses that beginning debt: the coupon is
+#' year-0 interest / opening debt, so Rd stays on the rolled balance.
+#' Opening debt of 0 keeps the supplied interest (no balance to scale).
 fcff_to_fcfe_components <- function(fcff, interest_after_tax = 0, debt0 = 0, g_path = 0) {
   fcff <- suppressWarnings(as.numeric(fcff))
   n <- length(fcff)
@@ -1111,17 +1112,24 @@ fcff_to_fcfe_components <- function(fcff, interest_after_tax = 0, debt0 = 0, g_p
   gp[!is.finite(gp)] <- NA_real_
   nb <- numeric(n)
   beg <- numeric(n)
+  iat_series <- rep(iat, n)
   out <- numeric(n)
+  coupon <- if (is.finite(debt) && debt > 0 && is.finite(iat)) iat / debt else NA_real_
   for (i in seq_len(n)) {
     beg[i] <- debt
     nb[i] <- gp[i] * debt
+    if (is.finite(coupon) && is.finite(beg[i])) iat_series[i] <- coupon * beg[i]
     cf <- fcff[i]
-    out[i] <- if (is.finite(cf)) cf - iat + nb[i] else NA_real_
-    debt <- debt + nb[i]
+    out[i] <- if (is.finite(cf) && is.finite(iat_series[i]) && is.finite(nb[i])) {
+      cf - iat_series[i] + nb[i]
+    } else {
+      NA_real_
+    }
+    debt <- if (is.finite(debt) && is.finite(nb[i])) debt + nb[i] else NA_real_
   }
   data.frame(
     FCFF = fcff,
-    InterestAfterTax = rep(iat, n),
+    InterestAfterTax = iat_series,
     NetBorrowing = nb,
     BeginningDebt = beg,
     FCFE = out,
@@ -1541,6 +1549,21 @@ revenue_growth_pct_for_year <- function(year_idx, mode, g_est, g_stage1, g_stage
   }
   if (is.finite(g_est)) return(g_est)
   NA_real_
+}
+
+# Explicit stage-2 length. validate_stage_years does not infer a missing remainder.
+dcf_explicit_yr_stage2 <- function(n_years, yr_stage1) {
+  n <- suppressWarnings(as.integer(round(as.numeric(n_years)[1])))
+  y1 <- suppressWarnings(as.integer(round(as.numeric(yr_stage1)[1])))
+  if (!is.finite(n) || !is.finite(y1) || y1 < 1L || y1 >= n) return(NA_integer_)
+  as.integer(n - y1)
+}
+
+# TRUE when stage-1 years are blank or outside (0, n). The result is never NA.
+dcf_yr_stage1_invalid <- function(yr_stage1, n_years) {
+  y <- suppressWarnings(as.numeric(yr_stage1)[1])
+  n <- suppressWarnings(as.numeric(n_years)[1])
+  !is.finite(y) || !is.finite(n) || y <= 0 || y >= n
 }
 
 # Stage 1 years must already satisfy 0 < yr_stage1 < n.

@@ -409,7 +409,7 @@ check(
 cat("\n== E. FCFE conversion identity ==\n")
 
 fcfe_h1 <- 100 - 10 + 0.05 * 200
-fcfe_h2 <- 110 - 10 + 0.05 * 210
+fcfe_h2 <- 110 - 10 * 210 / 200 + 0.05 * 210
 fcfe_path <- fcff_to_fcfe(c(100, 110), interest_after_tax = 10, debt0 = 200, g_path = 0.05)
 check("FCFE y1 hand", approx_eq(fcfe_path[1], fcfe_h1, 1e-10))
 check("FCFE y2 hand", approx_eq(fcfe_path[2], fcfe_h2, 1e-10))
