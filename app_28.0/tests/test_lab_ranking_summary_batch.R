@@ -235,8 +235,10 @@ check("get_ranking_summary_batch defined", grepl("def get_ranking_summary_batch\
 check("yf http session is reused", grepl("_YF_HTTP_SESSION", py, fixed = TRUE))
 check("statement path can skip stock.info", grepl("_RANKING_CCY_HINTS", py, fixed = TRUE))
 check(
-  "need_info requires financial_currency for non-TW",
-  grepl("not quote_ccy or not fin_ccy", py, fixed = TRUE)
+  "TW statement scrape reads financialCurrency before any TWD fallback",
+  grepl("financial_currency_source", py, fixed = TRUE) &&
+    grepl("suffix_fallback", py, fixed = TRUE) &&
+    !grepl("need_info = (not is_tw) and", py, fixed = TRUE)
 )
 pool_src <- paste(readLines(file.path(app_dir, "lab_im_pool.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check(
