@@ -99,6 +99,26 @@ check("index F-Score follows the date-aligned score",
       identical(ix_mixed$f_score, ix_annual$f_score) &&
         identical(ix_mixed$f_score, 6))
 
+# Audit shape: interim assets 40 and only the current year-end 500.
+# Prior-year assets are absent, so ROA growth and turnover must not pass.
+bs_partial <- data.frame(
+  Breakdown = bs_rows,
+  `09/30/2025` = c("40", "20", "20", "8", "100"),
+  `12/31/2024` = c("500", "250", "80", "40", "100"),
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+fs_partial <- compute_report_f_score(is_df, bs_partial, cf_df)
+cat("partial total=", fs_partial$total,
+    " P3=", point(fs_partial, "獲利性 (ROA 成長)"),
+    " P9=", point(fs_partial, "效率 (資產週轉率提升)"), "\n", sep = "")
+check("partial TPEx BS does not score the interim column as a year",
+      is.finite(fs_partial$total) && fs_partial$total < 8 &&
+        identical(point(fs_partial, "獲利性 (ROA 成長)"), "未達標") &&
+        identical(point(fs_partial, "效率 (資產週轉率提升)"), "未達標"))
+check("partial TPEx BS does not clear the Lab quality floor",
+      isFALSE(lab_is_quality_stock(fs_partial$total, fs_partial$quality_flag)))
+
 if (fail > 0L) {
   cat("\n", fail, " failed\n", sep = "")
   quit(status = 1)
