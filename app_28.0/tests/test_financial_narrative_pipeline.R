@@ -40,6 +40,7 @@ source("financial_narrative_cache.R", local = TRUE, encoding = "UTF-8")
 source("financial_narrative_normalize.R", local = TRUE, encoding = "UTF-8")
 source("financial_narrative_lexicon.R", local = TRUE, encoding = "UTF-8")
 source("financial_narrative_associate.R", local = TRUE, encoding = "UTF-8")
+source("financial_narrative_assoc_matrix.R", local = TRUE, encoding = "UTF-8")
 source("financial_narrative_aggregate.R", local = TRUE, encoding = "UTF-8")
 source("financial_narrative_pipeline.R", local = TRUE, encoding = "UTF-8")
 source("financial_narrative_service.R", local = TRUE, encoding = "UTF-8")
@@ -110,11 +111,37 @@ pipe <- ynow_fni_pipeline_run(sample, locale = "zh-TW", period = "2024Q3")
 check("pipeline end-to-end ok", isTRUE(pipe$ok) && is.list(pipe$result))
 check("pipeline board has all stages", {
   nms <- names(pipe$stages)
-  all(c("ingest", "normalize", "segment", "associate", "aggregate") %in% nms)
+  all(c("ingest", "normalize", "segment", "associate", "matrix", "aggregate") %in% nms)
 })
 check("pipeline does not skip segment", {
   identical(pipe$stages$segment$status, "ok") &&
     length(pipe$paragraphs) >= 2L
+})
+
+mx <- pipe$assoc_matrix
+vmx <- ynow_fni_assoc_matrix_validate(mx)
+check("assoc matrix schema valid and ui_hidden", isTRUE(vmx$ok) && isTRUE(mx$meta$ui_hidden))
+check("assoc matrix has edges from co-occurrence", {
+  length(mx$edges %||% list()) >= 1L && identical(pipe$stages$matrix$ui_hidden, TRUE)
+})
+check("probability compare records present (internal)", {
+  is.list(mx$compares) # may be empty if single-candidate abstain paths; still a list
+})
+check("user result does not expose raw matrix", {
+  # Use [[ ]] — `$assoc_matrix` would partial-match `assoc_matrix_ui_hidden` in R.
+  isTRUE(pipe$result[["assoc_matrix_ui_hidden"]]) &&
+    is.null(pipe$result[["assoc_matrix"]])
+})
+probs <- ynow_fni_matrix_softmax(c(2, 1, 0.5))
+check("softmax probabilities sum to 1", {
+  length(probs) == 3L && isTRUE(abs(sum(probs) - 1) < 1e-9)
+})
+cmp <- ynow_fni_matrix_compare(list(
+  list(id = "role:customer", label = "customer", score_raw = 2.0),
+  list(id = "role:upstream", label = "upstream", score_raw = 0.2)
+))
+check("probability compare picks winner with margin", {
+  !isTRUE(cmp$abstain) && identical(cmp$winner, "customer") && is.finite(cmp$margin)
 })
 
 # Traditional analyze_document routes to pipeline

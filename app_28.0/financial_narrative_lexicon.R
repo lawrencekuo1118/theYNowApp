@@ -18,7 +18,7 @@ ynow_fni_lexicon_empty <- function() {
     version = .YNOW_FNI_LEXICON_VERSION,
     schema = c(
       "triggers", "role_cues", "entities", "industry_nouns",
-      "stance", "associations", "traps"
+      "stance", "associations", "assoc_matrix", "traps"
     ),
     triggers = list(),
     role_cues = list(),
@@ -26,6 +26,12 @@ ynow_fni_lexicon_empty <- function() {
     industry_nouns = list(),
     stance = list(),
     associations = list(),
+    # Full vocabulary association matrix lives in pipeline F₂ (UI-hidden).
+    assoc_matrix = list(
+      ui_hidden = TRUE,
+      version = "assoc-matrix-1",
+      note = "Engine-internal; see financial_narrative_assoc_matrix.R"
+    ),
     traps = list(),
     seed_note = "empty"
   )
@@ -145,7 +151,7 @@ ynow_fni_lexicon_validate <- function(lex) {
   if (!is.list(lex)) return(list(ok = FALSE, reason = "not_a_list"))
   need <- c(
     "version", "triggers", "role_cues", "entities",
-    "industry_nouns", "stance", "associations", "traps"
+    "industry_nouns", "stance", "associations", "assoc_matrix", "traps"
   )
   missing <- need[!need %in% names(lex)]
   if (length(missing)) {

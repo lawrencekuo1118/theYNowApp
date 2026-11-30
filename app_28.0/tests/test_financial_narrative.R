@@ -236,7 +236,8 @@ check("global sources FNI stack", {
     grepl("financial_narrative_module.R", glob_src, fixed = TRUE) &&
     grepl("earnings_call_transcript_ingest.R", glob_src, fixed = TRUE) &&
     grepl("financial_narrative_pipeline.R", glob_src, fixed = TRUE) &&
-    grepl("financial_narrative_lexicon.R", glob_src, fixed = TRUE)
+    grepl("financial_narrative_lexicon.R", glob_src, fixed = TRUE) &&
+    grepl("financial_narrative_assoc_matrix.R", glob_src, fixed = TRUE)
 })
 check("sidebar menu + lazy host wired", {
   grepl('tabName = "financial_narrative"', ui_src, fixed = TRUE) &&

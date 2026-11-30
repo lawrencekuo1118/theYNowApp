@@ -20,6 +20,7 @@ ynow_fni_pipeline_stage_board <- function() {
     normalize = list(status = "pending"),
     segment = list(status = "pending"),
     associate = list(status = "pending"),
+    matrix = list(status = "pending", ui_hidden = TRUE),
     aggregate = list(status = "pending")
   )
 }
@@ -102,13 +103,30 @@ ynow_fni_pipeline_run <- function(raw_text,
     lexicon_version = assoc$lexicon_version
   )
 
-  # --- G aggregate ---
+  # --- F₂ association matrix + probability compare (UI-hidden) ---
+  mx <- ynow_fni_stage_matrix_build(
+    assoc,
+    period = period,
+    doc_id = paste(source_label, period, sep = ":")
+  )
+  mx <- ynow_fni_stage_matrix_compare(mx)
+  board$matrix <- list(
+    status = mx$status %||% "ok",
+    version = mx$version %||% .YNOW_FNI_ASSOC_MATRIX_VERSION,
+    ui_hidden = TRUE,
+    node_count = length(mx$nodes %||% list()),
+    edge_count = length(mx$edges %||% list()),
+    compare_count = length(mx$compares %||% list())
+  )
+
+  # --- G aggregate (uses association rows; matrix ranks available for confidence) ---
   agg <- ynow_fni_stage_aggregate(
     assoc,
     normalized_text = norm$normalized_text,
     locale = locale,
     period = period,
-    source_label = source_label
+    source_label = source_label,
+    matrix = mx
   )
   board$aggregate <- list(
     status = agg$status %||% "ok",
@@ -125,6 +143,8 @@ ynow_fni_pipeline_run <- function(raw_text,
     normalized_text = norm$normalized_text,
     paragraphs = seg$paragraphs,
     association = assoc,
+    # Matrix retained on pipeline object for engine/tests — not for default UI.
+    assoc_matrix = mx,
     lexicon_validation = ynow_fni_lexicon_validate(lexicon),
     result = list(
       ok = TRUE,
@@ -134,7 +154,9 @@ ynow_fni_pipeline_run <- function(raw_text,
       mode = "traditional_pipeline",
       model = "rule_based_lexicon",
       prompt_version = .YNOW_FNI_PIPELINE_VERSION,
-      stages = board
+      stages = board,
+      # Keep matrix off the user-facing result surface by default.
+      assoc_matrix_ui_hidden = TRUE
     )
   )
 }

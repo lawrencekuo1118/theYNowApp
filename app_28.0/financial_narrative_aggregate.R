@@ -66,14 +66,29 @@ ynow_fni_category_dimension_matrix <- function() {
   "neutral"
 }
 
+#' Lift finding confidence from internal matrix compare margins (not shown in UI).
+.ynow_fni_ag_confidence_from_matrix <- function(base_conf, matrix) {
+  conf <- suppressWarnings(as.numeric(base_conf)[1])
+  if (!is.finite(conf)) conf <- 0.5
+  if (!is.list(matrix) || !length(matrix$compares %||% list())) return(min(0.85, conf))
+  margins <- vapply(matrix$compares, function(cmp) {
+    if (isTRUE(cmp$abstain)) return(0)
+    v <- suppressWarnings(as.numeric(cmp$margin)[1])
+    if (!is.finite(v) || v < 0) 0 else min(v, 1)
+  }, numeric(1))
+  boost <- mean(margins) * 0.25
+  min(0.9, conf + boost)
+}
+
 #' Build findings from association rows (rule-based).
 ynow_fni_aggregate_association_rows <- function(rows,
                                                normalized_text,
                                                locale = "en",
                                                period = "",
-                                               source_label = "") {
+                                               source_label = "",
+                                               matrix = NULL) {
   locale <- if (identical(as.character(locale)[1], "zh-TW")) "zh-TW" else "en"
-  matrix <- ynow_fni_category_dimension_matrix()
+  dim_matrix <- ynow_fni_category_dimension_matrix()
   findings <- list()
   active <- Filter(function(r) identical(r$status %||% "", "ok"), rows %||% list())
   for (row in active) {
@@ -90,10 +105,11 @@ ynow_fni_aggregate_association_rows <- function(rows,
     }, logical(1)))) {
       conf <- conf + 0.1 # gazetteer bonus (P3)
     }
-    conf <- min(0.85, conf)
+    conf <- .ynow_fni_ag_confidence_from_matrix(conf, matrix)
+    conf <- min(0.9, conf)
     dims_seen <- character(0)
     for (cat in cats) {
-      dims <- matrix[[cat]] %||% "growth_drivers"
+      dims <- dim_matrix[[cat]] %||% "growth_drivers"
       for (dim in dims) {
         key <- paste(dim, cat, sep = "|")
         if (key %in% dims_seen) next
@@ -106,7 +122,7 @@ ynow_fni_aggregate_association_rows <- function(rows,
         f$evidence_source <- .ynow_fni_ag_chr(source_label, "associate")
         f$period <- .ynow_fni_ag_chr(period)
         f$notes <- paste0(
-          "pipeline_associate;",
+          "pipeline_associate+matrix;",
           "cats=", paste(cats, collapse = ","),
           ";entities=", length(row$entities %||% list())
         )
@@ -150,14 +166,16 @@ ynow_fni_stage_aggregate <- function(associate_result,
                                      normalized_text,
                                      locale = "en",
                                      period = "",
-                                     source_label = "") {
+                                     source_label = "",
+                                     matrix = NULL) {
   rows <- if (is.list(associate_result)) associate_result$rows %||% list() else list()
   findings <- ynow_fni_aggregate_association_rows(
     rows,
     normalized_text = normalized_text,
     locale = locale,
     period = period,
-    source_label = source_label
+    source_label = source_label,
+    matrix = matrix
   )
   pack <- ynow_fni_aggregate_order_pack(rows)
   summary <- if (identical(as.character(locale)[1], "zh-TW")) {
