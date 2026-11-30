@@ -585,6 +585,14 @@ ynow_ec_keyword_analyze <- function(text, prior = NULL, meta = NULL) {
 #' Safe attach for fetch builders (no-op if analyzer missing / errors).
 .ynow_ec_finalize_with_keywords <- function(result, text = NULL, prior = NULL) {
   if (!is.list(result)) return(result)
+  # Keep primary body for traditional FNI / slow-cache transcript ingest.
+  txt <- as.character(text %||% "")[1]
+  if (nzchar(trimws(txt))) {
+    result$transcript_text <- txt
+  } else if (!nzchar(as.character(result$transcript_text %||% "")[1])) {
+    body <- as.character(result$`_content` %||% result$text %||% result$body %||% "")[1]
+    if (nzchar(trimws(body))) result$transcript_text <- body
+  }
   if (!exists("ynow_ec_attach_keyword_analysis", mode = "function")) return(result)
   tryCatch(
     ynow_ec_attach_keyword_analysis(result, text = text, prior = prior),

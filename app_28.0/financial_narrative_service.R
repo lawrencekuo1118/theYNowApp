@@ -1,5 +1,5 @@
 # financial_narrative_service.R — FNI pipeline orchestration
-# Import → Docling/plain → chunk → Ollama → evidence recheck → cache → compare.
+# Default: traditional qualitative (keyword / evidence). LLM path gated off.
 # User must trigger analysis; no background LLM/Docling on page load.
 
 ynow_fni_max_concurrent <- function() {
@@ -8,10 +8,41 @@ ynow_fni_max_concurrent <- function() {
   max(1L, min(4L, v))
 }
 
-#' Combined service readiness (Docling + Ollama) for UI banner.
+#' Traditional (non-LLM) mode — product default after 2026-11-30 preference.
+ynow_fni_traditional_mode <- function() {
+  # Explicit AI enable / mock keeps the legacy LLM path for local experiments.
+  mock_on <- exists(".ynow_fni_env_flag", mode = "function") &&
+    isTRUE(.ynow_fni_env_flag("YNOW_AI_QUAL_MOCK", "0"))
+  ai_on <- exists("ynow_fni_ai_enabled", mode = "function") && isTRUE(ynow_fni_ai_enabled())
+  !isTRUE(ai_on) && !isTRUE(mock_on)
+}
+
+#' Combined service readiness for UI banner (traditional default; AI optional).
 ynow_fni_service_status <- function() {
   mock_on <- .ynow_fni_env_flag("YNOW_AI_QUAL_MOCK", "0")
   enabled <- isTRUE(ynow_fni_ai_enabled()) || isTRUE(mock_on)
+  traditional <- isTRUE(ynow_fni_traditional_mode())
+  if (isTRUE(traditional)) {
+    return(list(
+      enabled = FALSE,
+      ready = TRUE,
+      traditional = TRUE,
+      ai_available = FALSE,
+      message = paste(
+        "Traditional qualitative workflow: ingest → normalize → paragraph segment →",
+        "詞庫／關聯庫 → dimension aggregate. LLM narrative is unavailable.",
+        "Earnings-call sources use deterministic fetch + slow-disk cache."
+      ),
+      docling = list(ok = FALSE, status = "unused", message = "Not used in traditional mode."),
+      ollama = list(ok = FALSE, status = "unused", message = "Not used in traditional mode."),
+      model = "rule_based_lexicon",
+      prompt_version = if (exists(".YNOW_FNI_PIPELINE_VERSION")) {
+        .YNOW_FNI_PIPELINE_VERSION
+      } else {
+        "fni-pipeline-1"
+      }
+    ))
+  }
   doc <- ynow_fni_docling_status()
   llm <- ynow_fni_ollama_status()
   model_missing <- identical(llm$status, "reachable_model_missing")
@@ -21,17 +52,19 @@ ynow_fni_service_status <- function() {
     isTRUE(llm$ok) &&
     !isTRUE(model_missing)
   msg <- if (!isTRUE(enabled) && !isTRUE(mock_on)) {
-    "AI service not configured. Set YNOW_AI_QUAL_ENABLED=1 and run Docling Serve + Ollama locally."
+    "AI narrative unavailable. Use traditional qualitative analysis (default)."
   } else if (!isTRUE(doc$ok)) {
-    doc$message %||% "AI service not configured (Docling)."
+    doc$message %||% "AI narrative unavailable (document parse)."
   } else if (isTRUE(model_missing) || !isTRUE(llm$ok)) {
-    llm$message %||% "AI service not configured (Ollama)."
+    llm$message %||% "AI narrative unavailable (LLM)."
   } else {
-    "Ready"
+    "Ready (experimental AI path)"
   }
   list(
     enabled = enabled,
     ready = ready,
+    traditional = FALSE,
+    ai_available = isTRUE(ready),
     message = msg,
     docling = doc,
     ollama = llm,
@@ -102,13 +135,58 @@ ynow_fni_ingest <- function(source = list()) {
   list(doc = doc, provenance = prov, content_hash = h)
 }
 
-#' Run analysis on one ingested document (chunk → analyze → merge → cache).
+#' Traditional path — full pipeline (ingest text → normalize → segment →
+#' 詞庫／關聯庫 → aggregate). Do not collapse stages.
+#' @deprecated Prefer ynow_fni_analyze_traditional_pipeline; kept as alias.
+ynow_fni_analyze_traditional <- function(text,
+                                         locale = "en",
+                                         meta = list(),
+                                         source_label = "") {
+  if (exists("ynow_fni_pipeline_run", mode = "function")) {
+    pipe <- ynow_fni_pipeline_run(
+      text,
+      locale = locale,
+      period = meta$period %||% "",
+      source_label = source_label,
+      industry_key = meta$industry_key %||% ""
+    )
+    if (isTRUE(pipe$ok) && is.list(pipe$result)) return(pipe$result)
+    return(list(
+      ok = FALSE,
+      summary = pipe$message %||% "Pipeline failed.",
+      findings = list(),
+      mode = "traditional_pipeline",
+      model = "rule_based_lexicon",
+      prompt_version = pipe$pipeline_version %||% "fni-pipeline-1",
+      stages = pipe$stages
+    ))
+  }
+  list(
+    ok = FALSE,
+    summary = "Pipeline scaffolding not loaded.",
+    findings = list(),
+    mode = "traditional_pipeline",
+    model = "rule_based_lexicon",
+    prompt_version = "missing"
+  )
+}
+
+#' Run analysis on one ingested document (traditional default; LLM optional).
 #' force=TRUE skips cache read.
 ynow_fni_analyze_document <- function(source = list(),
                                       locale = "en",
                                       force = FALSE,
                                       max_chunks = 8L) {
   locale <- if (identical(as.character(locale)[1], "zh-TW")) "zh-TW" else "en"
+  traditional <- isTRUE(ynow_fni_traditional_mode())
+  if (isTRUE(traditional) &&
+        exists("ynow_fni_analyze_traditional_pipeline", mode = "function")) {
+    return(ynow_fni_analyze_traditional_pipeline(
+      source = source,
+      locale = locale,
+      force = force
+    ))
+  }
   ingested <- ynow_fni_ingest(source)
   doc <- ingested$doc
   if (!isTRUE(doc$ok)) {
@@ -121,12 +199,16 @@ ynow_fni_analyze_document <- function(source = list(),
       cache_hit = FALSE
     ))
   }
-  model <- ynow_fni_ollama_model()
-  if (.ynow_fni_env_flag("YNOW_AI_QUAL_MOCK", "0")) model <- "mock"
+  model <- if (.ynow_fni_env_flag("YNOW_AI_QUAL_MOCK", "0")) {
+    "mock"
+  } else {
+    ynow_fni_ollama_model()
+  }
+  prompt_ver <- .YNOW_FNI_PROMPT_VERSION
   key <- ynow_fni_cache_key(
     content_hash = ingested$content_hash,
     model = model,
-    prompt_version = .YNOW_FNI_PROMPT_VERSION,
+    prompt_version = prompt_ver,
     locale = locale,
     ticker = source$ticker %||% "",
     period = source$period %||% ""
@@ -331,6 +413,27 @@ ynow_fni_fetch_catalog_source <- function(ticker,
   if (!nzchar(ticker)) {
     return(list(ok = FALSE, error = "empty_ticker", message = "Ticker required.", sources = list()))
   }
+  # Prefer stable transcript ingest when no specific catalog row is selected.
+  ids <- as.character(unlist(selected_ids %||% character(0)))
+  ids <- trimws(ids)
+  ids <- ids[nzchar(ids)]
+  if (!length(ids) && exists("ynow_ec_transcript_ingest", mode = "function")) {
+    pkg <- tryCatch(ynow_ec_transcript_ingest(ticker), error = function(e) NULL)
+    if (is.list(pkg) && isTRUE(pkg$ok)) {
+      srcs <- ynow_ec_transcript_to_fni_sources(pkg, period = period, language = language)
+      if (length(srcs)) {
+        return(list(
+          ok = TRUE,
+          error = "",
+          message = "",
+          catalog = NULL,
+          fetched = pkg$fetched,
+          ingest = pkg,
+          sources = srcs
+        ))
+      }
+    }
+  }
   if (!exists("ynow_earnings_call_catalog", mode = "function") ||
       !exists("ynow_ec_fetch_selected", mode = "function")) {
     return(list(
@@ -354,11 +457,17 @@ ynow_fni_fetch_catalog_source <- function(ticker,
     ynow_ec_fetch_selected(ticker, cat, selected_ids = selected_ids),
     error = function(e) NULL
   )
-  # Build a readable text blob from known disclosure fields.
+  # Build a readable text blob from known disclosure fields (+ transcript_text).
   text_parts <- character()
   if (is.list(fetched)) {
-    for (nm in c("excerpt", "outlook_notes", "order_notes", "supply_chain_notes",
-                 "themes", "raw_text", "text", "transcript")) {
+    if (exists("ynow_ec_transcript_text_from_result", mode = "function")) {
+      blob <- ynow_ec_transcript_text_from_result(fetched)
+      if (nzchar(trimws(blob))) text_parts <- c(text_parts, blob)
+    }
+    for (nm in c(
+      "transcript_text", "excerpt", "outlook_notes", "order_notes", "supply_chain_notes",
+      "themes", "raw_text", "text", "transcript", "_content"
+    )) {
       v <- fetched[[nm]]
       if (is.character(v) && any(nzchar(v))) {
         text_parts <- c(text_parts, paste(v[nzchar(v)], collapse = "\n"))
@@ -367,7 +476,7 @@ ynow_fni_fetch_catalog_source <- function(ticker,
       }
     }
     if (is.list(fetched$primary) && length(fetched$primary)) {
-      for (nm in c("excerpt", "text", "raw_text", "outlook_notes")) {
+      for (nm in c("transcript_text", "excerpt", "text", "raw_text", "outlook_notes")) {
         v <- fetched$primary[[nm]]
         if (is.character(v) && any(nzchar(v))) {
           text_parts <- c(text_parts, paste(v[nzchar(v)], collapse = "\n"))
