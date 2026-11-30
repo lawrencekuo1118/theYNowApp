@@ -4330,13 +4330,14 @@ locale_for_market <- function(mode = get_market_mode()) {
     fni_kicker = "Financial Narrative Analysis",
     fni_page_title = "Financial Narrative Analysis",
     fni_page_sub = paste0(
-      "Upload or select filings, transcripts, or decks; run grounded qualitative analysis ",
-      "across six dimensions with evidence quotes. Free on Lite and Full when Docling + Ollama ",
-      "are configured on this machine. Does not auto-overwrite WACC, Ke, g, or price."
+      "Crawl/ingest earnings-call or 法說 text, then run the traditional qualitative workflow: ",
+      "normalize → paragraph segment → 詞庫／關聯庫 → dimension aggregate (no LLM). ",
+      "Free on Lite and Full. Does not auto-overwrite WACC, Ke, g, or price."
     ),
     fni_sources_title = "Sources",
     fni_sources_help = paste0(
-      "Paste text, upload a file, and/or pull from the earnings-call catalog. ",
+      "Paste text, upload a file (TXT/MD preferred), and/or pull from the earnings-call catalog ",
+      "(US: licensed API / SEC; TW: Fugle / FinmoConf→MOPS PDF; slow-disk cache). ",
       "Analysis starts only when you press Run."
     ),
     fni_period_label = "Period",
@@ -4359,8 +4360,10 @@ locale_for_market <- function(mode = get_market_mode()) {
     fni_evidence_title = "Evidence drill-down",
     fni_dl_csv_label = "Download CSV",
     fni_dl_json_label = "Download JSON",
-    fni_service_ready = "AI services ready",
-    fni_service_not_configured = "AI service not configured",
+    fni_service_ready = "Experimental AI path ready",
+    fni_service_not_configured = "LLM narrative unavailable",
+    fni_service_traditional = "Traditional qualitative analysis",
+    fni_ai_unavailable_short = "unavailable",
     fni_no_sources = "Add paste text, an upload, or a catalog selection before running.",
     fni_empty_results = "No results yet. Configure sources and press Run analysis.",
     fni_empty_findings = "No grounded findings (evidence quotes must appear in the extracted text).",
@@ -9409,12 +9412,16 @@ locale_for_market <- function(mode = get_market_mode()) {
     fni_kicker = "財務質性分析",
     fni_page_title = "財務質性分析",
     fni_page_sub = paste0(
-      "上傳或選取財報、法說會逐字稿或簡報，依六個維度產出有證據句的質性分析。",
-      "Lite 與完整版皆免費開放；需本機設定 Docling 與 Ollama。",
-      "不會自動覆寫 WACC、Ke、永續成長率 g 或股價。"
+      "先擷取法說會／earnings-call 文字，再走完整傳統質性流程：",
+      "正規化 → 段落切割 → 詞庫／關聯庫 → 維度彙總（不使用 LLM）。",
+      "Lite 與完整版皆免費開放。不會自動覆寫 WACC、Ke、永續成長率 g 或股價。"
     ),
     fni_sources_title = "資料來源",
-    fni_sources_help = "可貼上文字、上傳檔案，或自法說會目錄擷取。僅在您按下「執行分析」後才會啟動。",
+    fni_sources_help = paste0(
+      "可貼上文字、上傳檔案（建議 TXT／MD），或自法說會目錄擷取",
+      "（美股：授權 API／SEC；台股：Fugle／FinmoConf→公開資訊觀測站 PDF；慢速磁碟快取）。",
+      "僅在您按下「執行分析」後才會啟動。"
+    ),
     fni_period_label = "期間",
     fni_period_b_label = "比較期間（選填）",
     fni_lang_label = "文件語言",
@@ -9435,8 +9442,10 @@ locale_for_market <- function(mode = get_market_mode()) {
     fni_evidence_title = "證據明細",
     fni_dl_csv_label = "下載 CSV",
     fni_dl_json_label = "下載 JSON",
-    fni_service_ready = "AI 服務就緒",
-    fni_service_not_configured = "尚未設定 AI 服務",
+    fni_service_ready = "實驗性 AI 路徑就緒",
+    fni_service_not_configured = "LLM 敘事分析無法使用",
+    fni_service_traditional = "傳統質性分析",
+    fni_ai_unavailable_short = "無法使用",
     fni_no_sources = "執行前請先貼上文字、上傳檔案，或選取目錄列。",
     fni_empty_results = "尚無結果。請設定來源後按下「執行分析」。",
     fni_empty_findings = "沒有可驗證的發現（證據句必須出現在擷取文字中）。",

@@ -1,5 +1,6 @@
 # financial_narrative_module.R — Shiny UI/server for Financial Narrative Analysis
 # Tab id: financial_narrative — Lite + Full free (no lock / no ynow-full-only).
+# Default: traditional qualitative (keyword / evidence). LLM path gated / unavailable.
 # Analysis runs only when the user presses Run (no LLM/Docling on page load).
 
 .fni_ui <- function(key, locale = "en") {
@@ -47,9 +48,9 @@ financial_narrative_ui <- function(id = "fni") {
         id = "ynow_fni_page_sub",
         class = "ynow-fni__deck",
         paste0(
-          "Upload or select filings, transcripts, or decks; run grounded qualitative analysis ",
-          "across six dimensions with evidence quotes. Free on Lite and Full when Docling + Ollama ",
-          "are configured on this machine. Does not auto-overwrite WACC, Ke, g, or price."
+          "Crawl/ingest earnings-call or 法說 text, then run the traditional qualitative workflow: ",
+          "normalize → paragraph segment → 詞庫／關聯庫 → dimension aggregate (no LLM). ",
+          "Free on Lite and Full. Does not auto-overwrite WACC, Ke, g, or price."
         )
       )
     ),
@@ -206,30 +207,43 @@ financial_narrative_server <- function(id = "fni",
 
     output$service_banner <- renderUI({
       st <- tryCatch(ynow_fni_service_status(), error = function(e) {
-        list(ready = FALSE, message = "AI service not configured")
+        list(ready = TRUE, traditional = TRUE, message = "Traditional qualitative analysis.")
       })
-      cls <- if (isTRUE(st$ready)) "ynow-fni__banner ynow-fni__banner--ok" else "ynow-fni__banner ynow-fni__banner--warn"
-      title <- if (isTRUE(st$ready)) {
+      traditional <- isTRUE(st$traditional) ||
+        (exists("ynow_fni_traditional_mode", mode = "function") && isTRUE(ynow_fni_traditional_mode()))
+      cls <- if (isTRUE(st$ready)) {
+        "ynow-fni__banner ynow-fni__banner--ok"
+      } else {
+        "ynow-fni__banner ynow-fni__banner--warn"
+      }
+      title <- if (isTRUE(traditional)) {
+        .fni_ui("fni_service_traditional", loc())
+      } else if (isTRUE(st$ready)) {
         .fni_ui("fni_service_ready", loc())
       } else {
         .fni_ui("fni_service_not_configured", loc())
+      }
+      meta_line <- if (isTRUE(traditional)) {
+        sprintf(
+          "mode=traditional · plan=%s · LLM=%s",
+          st$prompt_version %||% "traditional-1",
+          .fni_ui("fni_ai_unavailable_short", loc())
+        )
+      } else {
+        sprintf(
+          "model=%s · prompt=%s · docling=%s · ollama=%s",
+          st$model %||% "",
+          st$prompt_version %||% "",
+          st$docling$status %||% "",
+          st$ollama$status %||% ""
+        )
       }
       tags$div(
         class = cls,
         role = "status",
         tags$strong(title),
         tags$p(class = "ynow-fni__meta", style = "margin:4px 0 0 0;", st$message %||% ""),
-        tags$p(
-          class = "ynow-fni__meta",
-          style = "margin:4px 0 0 0;",
-          sprintf(
-            "model=%s · prompt=%s · docling=%s · ollama=%s",
-            st$model %||% "",
-            st$prompt_version %||% "",
-            st$docling$status %||% "",
-            st$ollama$status %||% ""
-          )
-        )
+        tags$p(class = "ynow-fni__meta", style = "margin:4px 0 0 0;", meta_line)
       )
     })
 
@@ -440,13 +454,15 @@ financial_narrative_server <- function(id = "fni",
         ))
         return()
       }
-      # Block until services (and model) are ready, unless mock mode.
+      # Traditional mode is always runnable; LLM path still needs readiness / mock.
       st <- tryCatch(ynow_fni_service_status(), error = function(e) {
-        list(ready = FALSE, message = "AI service not configured")
+        list(ready = FALSE, traditional = FALSE, message = "Service unavailable")
       })
+      traditional <- isTRUE(st$traditional) ||
+        (exists("ynow_fni_traditional_mode", mode = "function") && isTRUE(ynow_fni_traditional_mode()))
       mock_on <- exists(".ynow_fni_env_flag", mode = "function") &&
         isTRUE(.ynow_fni_env_flag("YNOW_AI_QUAL_MOCK", "0"))
-      if (!isTRUE(st$ready) && !isTRUE(mock_on)) {
+      if (!isTRUE(traditional) && !isTRUE(st$ready) && !isTRUE(mock_on)) {
         result_rv(list(
           ok = FALSE,
           error = "ai_service_not_configured",

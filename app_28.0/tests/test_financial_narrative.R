@@ -128,13 +128,13 @@ check("compare never uses resolved status", {
   !any(grepl("resolved", statuses, ignore.case = TRUE))
 })
 
-# Offline services (master off, mock off) → honest message
+# Master off + mock off → traditional workflow ready; LLM unavailable (no AI framing).
 Sys.setenv(YNOW_AI_QUAL_MOCK = "0", YNOW_AI_QUAL_ENABLED = "0")
 st_off <- ynow_fni_service_status()
-check("offline services not ready", !isTRUE(st_off$ready))
-check("offline message mentions not configured", {
-  grepl("not configured", st_off$message %||% "", ignore.case = TRUE) ||
-    grepl("unreachable", st_off$message %||% "", ignore.case = TRUE)
+check("traditional offline path ready", isTRUE(st_off$ready) && isTRUE(st_off$traditional))
+check("traditional offline message names workflow / LLM unavailable", {
+  grepl("traditional|詞庫|lexicon|LLM|unavailable|pipeline|workflow",
+        st_off$message %||% "", ignore.case = TRUE, perl = TRUE)
 })
 
 # reachable_model_missing must not green-banner / ready=TRUE
@@ -233,7 +233,10 @@ doc_path <- file.path(app_dir, "..", "docs", "financial-narrative-free-api-integ
 
 check("global sources FNI stack", {
   grepl("financial_narrative_schema.R", glob_src, fixed = TRUE) &&
-    grepl("financial_narrative_module.R", glob_src, fixed = TRUE)
+    grepl("financial_narrative_module.R", glob_src, fixed = TRUE) &&
+    grepl("earnings_call_transcript_ingest.R", glob_src, fixed = TRUE) &&
+    grepl("financial_narrative_pipeline.R", glob_src, fixed = TRUE) &&
+    grepl("financial_narrative_lexicon.R", glob_src, fixed = TRUE)
 })
 check("sidebar menu + lazy host wired", {
   grepl('tabName = "financial_narrative"', ui_src, fixed = TRUE) &&
