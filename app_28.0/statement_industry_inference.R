@@ -25,32 +25,137 @@
   rev_to_eq_shell = 0.20
 )
 
-#' Product-nature tag → display label
+#' Resolve a stmt_ind_* UI string for the given locale (never rely on ui_str default en).
+.stmt_ind_ui_str <- function(key, locale = "zh-TW", fallback_en = "", fallback_zh = "") {
+  loc <- as.character(locale %||% "zh-TW")[1]
+  en <- identical(loc, "en") || identical(loc, "en-US")
+  if (exists("ui_str", mode = "function")) {
+    s <- tryCatch(ui_str(key, locale = loc), error = function(e) "")
+    if (nzchar(as.character(s %||% "")[1]) && !identical(s, key)) {
+      return(as.character(s)[1])
+    }
+  }
+  if (en) {
+    as.character(fallback_en %||% key)[1]
+  } else {
+    as.character(fallback_zh %||% fallback_en %||% key)[1]
+  }
+}
+
+#' Product-nature tag → display label (prefer ui_locale)
 .stmt_ind_product_tag_label <- function(tag, locale = "zh-TW") {
   id <- as.character(tag %||% "")[1]
-  zh <- c(
-    subscription_like = "訂閱／遞延收入取向",
-    rd_intensive = "研發密集",
-    inventory_heavy = "庫存密集",
-    capex_heavy = "資本支出密集",
-    intangibles_heavy = "無形資產偏高",
-    financial_book_like = "金融／帳面取向",
-    holding_shell = "控股／資產殼"
-  )
-  en <- c(
-    subscription_like = "Subscription / deferred-revenue lean",
-    rd_intensive = "R&D-intensive",
-    inventory_heavy = "Inventory-heavy",
-    capex_heavy = "CapEx-heavy",
-    intangibles_heavy = "Intangibles-heavy",
-    financial_book_like = "Financial / book-leaning",
-    holding_shell = "Holding / asset shell"
-  )
   loc <- as.character(locale %||% "zh-TW")[1]
-  if (identical(loc, "en") || identical(loc, "en-US")) {
-    return(unname(en[[id]] %||% id))
+  .stmt_ind_ui_str(
+    paste0("stmt_ind_tag_", id), locale = loc,
+    fallback_en = c(
+      subscription_like = "Subscription / deferred-revenue lean",
+      rd_intensive = "R&D-intensive",
+      inventory_heavy = "Inventory-heavy",
+      capex_heavy = "CapEx-heavy",
+      intangibles_heavy = "Intangibles-heavy",
+      financial_book_like = "Financial / book-leaning",
+      holding_shell = "Holding / asset shell"
+    )[[id]] %||% id,
+    fallback_zh = c(
+      subscription_like = "訂閱／遞延收入取向",
+      rd_intensive = "研發密集",
+      inventory_heavy = "庫存密集",
+      capex_heavy = "資本支出密集",
+      intangibles_heavy = "無形資產偏高",
+      financial_book_like = "金融／帳面取向",
+      holding_shell = "控股／資產殼"
+    )[[id]] %||% id
+  )
+}
+
+#' How this product tag was judged (quantitative IS/BS/CF only)
+.stmt_ind_product_tag_how <- function(tag, locale = "zh-TW", signals = NULL) {
+  id <- as.character(tag %||% "")[1]
+  loc <- as.character(locale %||% "zh-TW")[1]
+  base <- .stmt_ind_ui_str(
+    paste0("stmt_ind_tag_how_", id), locale = loc,
+    fallback_en = c(
+      subscription_like = "Deferred Revenue/Assets ≥ 2% + GPM ≥ 55% + CapEx/Rev ≤ 4%",
+      rd_intensive = "R&D/Revenue ≥ 4% (stronger ≥ 8%)",
+      inventory_heavy = "Inventory/Assets ≥ 8% (stronger ≥ 15%)",
+      capex_heavy = "CapEx/Revenue ≥ 8% (stronger ≥ 12%)",
+      intangibles_heavy = "Intangibles+Goodwill/Assets ≥ 20%",
+      financial_book_like = "Asset turnover < 0.35 + Debt/Assets ≥ 35%",
+      holding_shell = "Revenue/Equity < 0.20 + FCF not positive"
+    )[[id]] %||% "",
+    fallback_zh = c(
+      subscription_like = "遞延收入／Assets ≥ 2%＋GPM ≥ 55%＋CapEx／營收 ≤ 4%",
+      rd_intensive = "R&D／營收 ≥ 4%（強訊號 ≥ 8%）",
+      inventory_heavy = "Inventory／Assets ≥ 8%（強訊號 ≥ 15%）",
+      capex_heavy = "CapEx／營收 ≥ 8%（強訊號 ≥ 12%）",
+      intangibles_heavy = "Intangibles＋Goodwill／Assets ≥ 20%",
+      financial_book_like = "Asset turnover < 0.35＋Debt／Assets ≥ 35%",
+      holding_shell = "Revenue／Equity < 0.20＋FCF 非正"
+    )[[id]] %||% ""
+  )
+  # Append live ratios when finite (keeps annotation concrete).
+  sig <- signals
+  fmt_pct <- function(x, digits = 0) {
+    v <- suppressWarnings(as.numeric(x)[1])
+    if (!is.finite(v)) return(NA_character_)
+    paste0(format(round(100 * v, digits), nsmall = digits), "%")
   }
-  unname(zh[[id]] %||% id)
+  fmt_num <- function(x, digits = 1) {
+    v <- suppressWarnings(as.numeric(x)[1])
+    if (!is.finite(v)) return(NA_character_)
+    format(round(v, digits), nsmall = digits)
+  }
+  live <- switch(
+    id,
+    subscription_like = {
+      parts <- c(
+        if (!is.null(sig$deferred_assets)) paste0("DefRev/A=", fmt_pct(sig$deferred_assets, 1)),
+        if (!is.null(sig$gpm)) paste0("GPM=", fmt_num(sig$gpm, 0), "%"),
+        if (!is.null(sig$capex_rev)) paste0("CapEx/Rev=", fmt_pct(sig$capex_rev, 1))
+      )
+      paste(parts[!is.na(parts)], collapse = " · ")
+    },
+    rd_intensive = {
+      p <- if (!is.null(sig$rd_rev)) paste0("R&D/Rev=", fmt_pct(sig$rd_rev, 1)) else NA_character_
+      if (is.na(p)) "" else p
+    },
+    inventory_heavy = {
+      p <- if (!is.null(sig$inv_assets)) paste0("Inv/A=", fmt_pct(sig$inv_assets, 1)) else NA_character_
+      if (is.na(p)) "" else p
+    },
+    capex_heavy = {
+      parts <- c(
+        if (!is.null(sig$capex_rev)) paste0("CapEx/Rev=", fmt_pct(sig$capex_rev, 1)),
+        if (!is.null(sig$asset_turnover)) paste0("AT=", fmt_num(sig$asset_turnover, 2))
+      )
+      paste(parts[!is.na(parts)], collapse = " · ")
+    },
+    intangibles_heavy = {
+      p <- if (!is.null(sig$intang_assets)) paste0("Intang/A=", fmt_pct(sig$intang_assets, 1)) else NA_character_
+      if (is.na(p)) "" else p
+    },
+    financial_book_like = {
+      parts <- c(
+        if (!is.null(sig$asset_turnover)) paste0("AT=", fmt_num(sig$asset_turnover, 2)),
+        if (!is.null(sig$debt_to_assets)) paste0("D/A=", fmt_pct(sig$debt_to_assets, 0))
+      )
+      paste(parts[!is.na(parts)], collapse = " · ")
+    },
+    holding_shell = {
+      parts <- c(
+        if (!is.null(sig$rev_to_eq)) paste0("Rev/Eq=", fmt_num(sig$rev_to_eq, 2)),
+        if (!is.null(sig$fcf_pos)) paste0("FCF+", if (isTRUE(sig$fcf_pos)) "Y" else "N")
+      )
+      paste(parts[!is.na(parts)], collapse = " · ")
+    },
+    ""
+  )
+  if (nzchar(as.character(live %||% "")[1])) {
+    paste0(base, " · ", live)
+  } else {
+    base
+  }
 }
 
 #' @return numeric or NA
@@ -471,6 +576,7 @@ infer_industry_candidates_from_statements <- function(d_cf = NULL,
 }
 
 #' Dashboard UI fragment for statement-inferred industry candidates.
+#' Shows concise quantitative 註解 under each chip/tag (how the signal was judged).
 #' @param inference list from infer_industry_candidates_from_statements
 #' @param locale en / zh-TW
 #' @param current_key selected industry_choice
@@ -484,71 +590,51 @@ stmt_industry_inference_ui <- function(inference,
   loc <- as.character(locale %||% "zh-TW")[1]
   en <- identical(loc, "en") || identical(loc, "en-US")
   cur <- trimws(as.character(current_key %||% "")[1])
+  sig <- inference$signals
 
-  title <- if (exists("ui_str", mode = "function")) {
-    tryCatch(
-      ui_str("stmt_ind_hint_title"),
-      error = function(e) if (en) "From statements (heuristic)" else "財報推知（啟發式）"
-    )
-  } else if (en) {
-    "From statements (heuristic)"
-  } else {
-    "財報推知（啟發式）"
-  }
-
-  apply_lab <- if (exists("ui_str", mode = "function")) {
-    tryCatch(ui_str("stmt_ind_apply"), error = function(e) if (en) "Apply" else "套用")
-  } else if (en) {
-    "Apply"
-  } else {
-    "套用"
-  }
+  title <- .stmt_ind_ui_str(
+    "stmt_ind_hint_title", locale = loc,
+    fallback_en = "From statements (heuristic)",
+    fallback_zh = "財報推知（啟發式）"
+  )
+  apply_lab <- .stmt_ind_ui_str(
+    "stmt_ind_apply", locale = loc,
+    fallback_en = "Apply",
+    fallback_zh = "套用"
+  )
+  how_legend <- .stmt_ind_ui_str(
+    "stmt_ind_how_legend", locale = loc,
+    fallback_en = "Judged from IS/BS/CF ratios only (engineering thresholds).",
+    fallback_zh = "僅依 IS／BS／CF 比率判斷（工程啟發式門檻）。"
+  )
 
   conf <- as.character(inference$confidence %||% "low")[1]
-  conf_lab <- if (exists("ui_str", mode = "function")) {
-    tryCatch(
-      ui_str(paste0("stmt_ind_conf_", conf)),
-      error = function(e) conf
+  conf_lab <- .stmt_ind_ui_str(
+    paste0("stmt_ind_conf_", conf), locale = loc,
+    fallback_en = paste0("confidence: ", conf),
+    fallback_zh = paste0(
+      "信心：",
+      if (identical(conf, "medium")) "中" else if (identical(conf, "low")) "低" else conf
     )
-  } else {
-    conf
-  }
+  )
 
   match_note <- NULL
   if (nzchar(cur) && cur %in% cand$industry_key) {
-    match_txt <- if (exists("ui_str", mode = "function")) {
-      tryCatch(
-        ui_str("stmt_ind_matches_current"),
-        error = function(e) {
-          if (en) "Aligned with current industry pick." else "與目前產業選取一致。"
-        }
-      )
-    } else if (en) {
-      "Aligned with current industry pick."
-    } else {
-      "與目前產業選取一致。"
-    }
+    match_txt <- .stmt_ind_ui_str(
+      "stmt_ind_matches_current", locale = loc,
+      fallback_en = "Aligned with current industry pick.",
+      fallback_zh = "與目前產業選取一致。"
+    )
     match_note <- tags$span(
       style = "font-size:11px; color:#2e7d32; margin-left:8px;",
       match_txt
     )
   } else if (nzchar(as.character(inference$conflicts_with %||% "")[1])) {
-    conflict_txt <- if (exists("ui_str", mode = "function")) {
-      tryCatch(
-        ui_str("stmt_ind_conflicts"),
-        error = function(e) {
-          if (en) {
-            "Statement shape differs from the current industry pick (suggestion only)."
-          } else {
-            "財報結構與目前產業選取不一致（僅建議，不自動覆寫）。"
-          }
-        }
-      )
-    } else if (en) {
-      "Statement shape differs from the current industry pick (suggestion only)."
-    } else {
-      "財報結構與目前產業選取不一致（僅建議，不自動覆寫）。"
-    }
+    conflict_txt <- .stmt_ind_ui_str(
+      "stmt_ind_conflicts", locale = loc,
+      fallback_en = "Statement shape differs from the current industry pick (suggestion only; not auto-applied).",
+      fallback_zh = "財報結構與目前產業選取不一致（僅建議，不自動覆寫）。"
+    )
     match_note <- tags$span(
       style = "font-size:11px; color:#b26a00; margin-left:8px;",
       conflict_txt
@@ -563,7 +649,11 @@ stmt_industry_inference_ui <- function(inference,
       key
     }
     if (!nzchar(as.character(lab %||% "")[1])) lab <- key
-    why <- if (en) cand$reason_en[[i]] else cand$reason_zh[[i]]
+    why <- if (en) {
+      as.character(cand$reason_en[[i]] %||% "")[1]
+    } else {
+      as.character(cand$reason_zh[[i]] %||% "")[1]
+    }
     is_cur <- identical(key, cur)
     btn <- if (!is_cur) {
       tags$button(
@@ -582,15 +672,23 @@ stmt_industry_inference_ui <- function(inference,
     }
     tags$div(
       class = "ynow-ann-chip ynow-stmt-ind-chip",
-      style = if (is_cur) {
-        "border:1px solid #2e7d32;"
-      } else {
-        NULL
-      },
-      title = as.character(why %||% "")[1],
-      tags$span(style = "font-weight:700; color:#222;", lab),
-      tags$span(style = "font-size:11px; color:#888; margin-left:4px;", key),
-      btn
+      style = paste0(
+        "display:inline-block; vertical-align:top; max-width:280px; margin:0 8px 8px 0;",
+        if (is_cur) " border:1px solid #2e7d32;" else ""
+      ),
+      title = why,
+      tags$div(
+        tags$span(style = "font-weight:700; color:#222;", lab),
+        tags$span(style = "font-size:11px; color:#888; margin-left:4px;", key),
+        btn
+      ),
+      if (nzchar(why)) {
+        tags$div(
+          class = "ynow-stmt-ind-chip-why",
+          style = "font-size:10px; color:#666; line-height:1.35; margin-top:3px;",
+          why
+        )
+      }
     )
   })
 
@@ -598,10 +696,17 @@ stmt_industry_inference_ui <- function(inference,
   ptags <- as.character(inference$product_tags %||% character(0))
   if (length(ptags)) {
     tag_els <- lapply(ptags, function(tg) {
+      how <- .stmt_ind_product_tag_how(tg, locale = loc, signals = sig)
       tags$span(
         class = "ynow-stmt-ind-ptag",
-        style = "display:inline-block; margin:2px 6px 0 0; padding:1px 6px; font-size:11px; background:#eee; border-radius:3px; color:#444;",
-        .stmt_ind_product_tag_label(tg, locale = loc)
+        style = "display:inline-block; margin:2px 8px 4px 0; padding:3px 8px; font-size:11px; background:#eee; border-radius:3px; color:#444; max-width:340px; vertical-align:top;",
+        title = how,
+        tags$span(style = "font-weight:600;", .stmt_ind_product_tag_label(tg, locale = loc)),
+        tags$span(
+          class = "ynow-stmt-ind-ptag-how",
+          style = "display:block; font-size:10px; color:#666; margin-top:2px; font-weight:400;",
+          how
+        )
       )
     })
   }
@@ -610,7 +715,7 @@ stmt_industry_inference_ui <- function(inference,
     class = "ynow-stmt-ind-hint",
     style = "margin-top:10px; padding-top:8px; border-top:1px dashed #ccc;",
     tags$div(
-      style = "font-size:12px; color:#555; margin-bottom:6px;",
+      style = "font-size:12px; color:#555; margin-bottom:4px;",
       tags$b(id = "ynow_stmt_ind_hint_title", title),
       tags$span(
         style = "font-size:11px; color:#888; margin-left:6px;",
@@ -618,9 +723,14 @@ stmt_industry_inference_ui <- function(inference,
       ),
       match_note
     ),
+    tags$div(
+      id = "ynow_stmt_ind_how_legend",
+      style = "font-size:10px; color:#888; margin-bottom:6px;",
+      how_legend
+    ),
     tags$div(class = "ynow-ann-legend", style = "margin:0;", chips),
     if (!is.null(tag_els)) {
-      tags$div(style = "margin-top:6px;", tag_els)
+      tags$div(style = "margin-top:4px;", tag_els)
     }
   )
 }

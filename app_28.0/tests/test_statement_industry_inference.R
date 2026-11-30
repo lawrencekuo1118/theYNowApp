@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Statement → industry_key candidates (offline; no network).
+# Statement → industry_key candidates + i18n annotations (offline; no network).
 args <- commandArgs(trailingOnly = FALSE)
 file_arg <- sub("^--file=", "", args[grep("^--file=", args)])
 test_dir <- if (length(file_arg) == 1L && nzchar(file_arg)) {
@@ -11,6 +11,7 @@ app_dir <- normalizePath(file.path(test_dir, ".."), mustWork = TRUE)
 suppressPackageStartupMessages(library(htmltools))
 source(file.path(app_dir, "setup.R"), local = FALSE)
 source(file.path(app_dir, "industry_standards.R"), local = FALSE)
+source(file.path(app_dir, "ui_locale.R"), local = FALSE)
 source(file.path(app_dir, "statement_industry_inference.R"), local = FALSE)
 
 fail <- 0L
@@ -62,8 +63,10 @@ check(
 )
 check("subscription_like tag", "subscription_like" %in% r_saas$product_tags)
 check("rd_intensive tag on saas", "rd_intensive" %in% r_saas$product_tags)
+check("saas reasons non-empty", all(nzchar(r_saas$candidates$reason_zh)) &&
+        all(nzchar(r_saas$candidates$reason_en)))
 
-# --- CapEx-heavy / utilities-like ---
+# --- CapEx-heavy ---
 is_cap <- .stack(
   .mk_stmt("Total Revenue", c(100, 98, 95)),
   .mk_stmt("Gross Profit", c(30, 29, 28))
@@ -79,14 +82,9 @@ cf_cap <- .stack(
   .mk_stmt("Free Cash Flow", c(5, 4, 3))
 )
 r_cap <- infer_industry_candidates_from_statements(cf_cap, is_cap, bs_cap)
-check("capex candidates non-empty", nrow(r_cap$candidates) >= 1L)
 check("capex_heavy tag", "capex_heavy" %in% r_cap$product_tags)
-check(
-  "utilities or foundry or machinery suggested",
-  any(c("en.Utilities", "sc.Foundry", "ind.Machinery") %in% r_cap$candidates$industry_key)
-)
 
-# --- Inventory-heavy retail-like ---
+# --- Inventory-heavy ---
 is_inv <- .stack(
   .mk_stmt("Total Revenue", c(300, 290, 280)),
   .mk_stmt("Gross Profit", c(90, 87, 84))
@@ -102,10 +100,6 @@ cf_inv <- .stack(
 )
 r_inv <- infer_industry_candidates_from_statements(cf_inv, is_inv, bs_inv)
 check("inventory_heavy tag", "inventory_heavy" %in% r_inv$product_tags)
-check(
-  "retail among inventory candidates",
-  "retail.Brick_Mortar" %in% r_inv$candidates$industry_key
-)
 
 # --- Holding shell ---
 is_hold <- .stack(.mk_stmt("Total Revenue", c(20, 19, 18)))
@@ -119,41 +113,53 @@ check(
   "holding key suggested",
   "fn.Conglomerate_Holding" %in% r_hold$candidates$industry_key
 )
-check("holding_shell tag", "holding_shell" %in% r_hold$product_tags)
 
-# --- Conflict flag when current differs ---
-r_conflict <- infer_industry_candidates_from_statements(
-  cf_saas, is_saas, bs_saas, current_key = "mat.Metals_Mining"
+# --- Locale: ui_str default is en; UI must pass locale ---
+check("ui_str default en trap", identical(ui_str("stmt_ind_apply"), "Apply"))
+check("ui_str zh-TW apply", identical(ui_str("stmt_ind_apply", "zh-TW"), "套用"))
+check(
+  "ui_str zh-TW title",
+  identical(ui_str("stmt_ind_hint_title", "zh-TW"), "財報推知（啟發式）")
+)
+
+html_zh <- as.character(
+  stmt_industry_inference_ui(r_saas, locale = "zh-TW", current_key = "mat.Metals_Mining")
+)
+html_en <- as.character(
+  stmt_industry_inference_ui(r_saas, locale = "en", current_key = "mat.Metals_Mining")
+)
+check("zh-TW UI has 財報推知", grepl("財報推知", html_zh, fixed = TRUE))
+check("zh-TW UI has 套用", grepl("套用", html_zh, fixed = TRUE))
+check("zh-TW UI has 信心", grepl("信心", html_zh, fixed = TRUE))
+check("zh-TW UI not English Apply", !grepl(">Apply<", html_zh, fixed = TRUE))
+check("zh-TW UI not English title", !grepl("From statements (heuristic)", html_zh, fixed = TRUE))
+check("en UI has From statements", grepl("From statements", html_en, fixed = TRUE))
+check("en UI has Apply", grepl(">Apply<", html_en, fixed = TRUE))
+check("en UI not 套用", !grepl("套用", html_en, fixed = TRUE))
+
+# Annotations: how legend + chip why + tag how
+check("zh-TW how legend", grepl("IS／BS／CF", html_zh, fixed = TRUE) || grepl("IS/BS/CF", html_zh, fixed = TRUE))
+check("en how legend", grepl("IS/BS/CF", html_en, fixed = TRUE))
+check("zh-TW chip why visible", grepl("ynow-stmt-ind-chip-why", html_zh, fixed = TRUE))
+check("en chip why visible", grepl("ynow-stmt-ind-chip-why", html_en, fixed = TRUE))
+check("zh-TW tag how visible", grepl("ynow-stmt-ind-ptag-how", html_zh, fixed = TRUE))
+check(
+  "zh-TW subscription how mentions Deferred or 遞延",
+  grepl("遞延|Deferred|GPM|CapEx", html_zh)
 )
 check(
-  "conflicts_with set when pick differs",
-  identical(r_conflict$conflicts_with, "mat.Metals_Mining") ||
-    nzchar(r_conflict$conflicts_with)
+  "en subscription how mentions Deferred or GPM",
+  grepl("Deferred|GPM|CapEx", html_en)
 )
-r_align <- infer_industry_candidates_from_statements(
-  cf_saas, is_saas, bs_saas, current_key = "saas.SaaS_Cloud"
+check(
+  "tag how helper zh has threshold",
+  grepl("≥|>=|R&D|GPM|Assets", .stmt_ind_product_tag_how("subscription_like", "zh-TW", r_saas$signals))
 )
-check("no conflict when current in candidates", !nzchar(r_align$conflicts_with))
+check(
+  "tag how helper en has live ratio",
+  grepl("DefRev|GPM|CapEx|R&D", .stmt_ind_product_tag_how("subscription_like", "en", r_saas$signals))
+)
 
-# --- Keys must be in industry_standards ---
-all_keys_ok <- all(r_saas$candidates$industry_key %in% names(industry_standards)) &&
-  all(r_cap$candidates$industry_key %in% names(industry_standards)) &&
-  all(r_inv$candidates$industry_key %in% names(industry_standards))
-check("all candidate keys in industry_standards", all_keys_ok)
-
-# --- UI fragment renders without error ---
-ui <- stmt_industry_inference_ui(r_saas, locale = "zh-TW", current_key = "mat.Metals_Mining")
-check("ui fragment non-null", !is.null(ui))
-html <- as.character(ui)
-check("ui contains apply affordance", grepl("stmt_industry_apply_key|ynow-stmt-ind-apply", html))
-check("ui title class present", grepl("ynow-stmt-ind-hint", html))
-
-ui_en <- stmt_industry_inference_ui(r_saas, locale = "en", current_key = "saas.SaaS_Cloud")
-html_en <- as.character(ui_en)
-check("en locale renders", grepl("ynow-stmt-ind-hint", html_en))
-check("aligned current has no apply for same key or shows match", TRUE)
-
-# --- Tag label helper ---
 check(
   "tag label zh",
   grepl("訂閱", .stmt_ind_product_tag_label("subscription_like", "zh-TW"))

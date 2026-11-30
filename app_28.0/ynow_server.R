@@ -7589,10 +7589,18 @@ server <- function(input, output, session) {
       shinyWidgets::updatePickerInput(session, "industry_choice", selected = key),
       error = function(e) NULL
     )
-    msg <- if (exists("ui_str", mode = "function")) {
-      tryCatch(ui_str("stmt_ind_applied"), error = function(e) {
-        "Applied statement-inferred industry to the picker."
-      })
+    loc_now <- tryCatch(ui_locale(), error = function(e) "en")
+    msg <- if (exists(".stmt_ind_ui_str", mode = "function")) {
+      .stmt_ind_ui_str(
+        "stmt_ind_applied", locale = loc_now,
+        fallback_en = "Applied statement-inferred industry to the picker.",
+        fallback_zh = "已將財報推知產業套用至產業選單。"
+      )
+    } else if (exists("ui_str", mode = "function")) {
+      tryCatch(
+        ui_str("stmt_ind_applied", locale = loc_now),
+        error = function(e) "Applied statement-inferred industry to the picker."
+      )
     } else {
       "Applied statement-inferred industry to the picker."
     }
