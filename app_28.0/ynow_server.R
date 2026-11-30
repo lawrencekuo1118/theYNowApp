@@ -7544,6 +7544,64 @@ server <- function(input, output, session) {
     input$industry_choice
     industry_standard_metric_chips_ui(input$industry_choice)
   })
+
+  # Statement → industry_key candidates (Apply-gated; never silent overwrite)
+  stmt_industry_inference_rec <- reactive({
+    if (!isTRUE(user_has_searched())) {
+      return(NULL)
+    }
+    if (!exists("infer_industry_candidates_from_statements", mode = "function")) {
+      return(NULL)
+    }
+    cf <- tryCatch(d_cash_flow(), error = function(e) NULL)
+    is <- tryCatch(d_income_statement(), error = function(e) NULL)
+    bs <- tryCatch(d_balance_sheet(), error = function(e) NULL)
+    infer_industry_candidates_from_statements(
+      d_cf = cf, d_is = is, d_bs = bs,
+      current_key = as.character(input$industry_choice %||% "")[1],
+      max_n = 3L
+    )
+  })
+
+  output$dashboard_stmt_industry_hint <- renderUI({
+    ui_locale()
+    input$industry_choice
+    if (!isTRUE(user_has_searched())) return(NULL)
+    inf <- tryCatch(stmt_industry_inference_rec(), error = function(e) NULL)
+    if (is.null(inf)) return(NULL)
+    loc <- tryCatch(ui_locale(), error = function(e) "zh-TW")
+    if (exists("stmt_industry_inference_ui", mode = "function")) {
+      stmt_industry_inference_ui(
+        inf,
+        locale = loc,
+        current_key = as.character(input$industry_choice %||% "")[1]
+      )
+    } else {
+      NULL
+    }
+  })
+
+  observeEvent(input$stmt_industry_apply_key, {
+    key <- trimws(as.character(input$stmt_industry_apply_key %||% "")[1])
+    if (!nzchar(key)) return(invisible(NULL))
+    if (!(key %in% names(industry_standards))) return(invisible(NULL))
+    tryCatch(
+      shinyWidgets::updatePickerInput(session, "industry_choice", selected = key),
+      error = function(e) NULL
+    )
+    msg <- if (exists("ui_str", mode = "function")) {
+      tryCatch(ui_str("stmt_ind_applied"), error = function(e) {
+        "Applied statement-inferred industry to the picker."
+      })
+    } else {
+      "Applied statement-inferred industry to the picker."
+    }
+    tryCatch(
+      showNotification(msg, type = "message", duration = 4),
+      error = function(e) NULL
+    )
+    invisible(NULL)
+  }, ignoreInit = TRUE, ignoreNULL = TRUE)
   
   output$ibx_stockprice <- renderUI({
     df <- summary_data()

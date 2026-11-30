@@ -7136,7 +7136,8 @@ ui <- dashboardPage(
                 tags$div(
                   class = "ynow-ind-overview-metrics",
                   uiOutput("dashboard_industry_metric_chips")
-                )
+                ),
+                uiOutput("dashboard_stmt_industry_hint")
               ),
         uiOutput("ynow_lazy_host_dashboard")
       ),
