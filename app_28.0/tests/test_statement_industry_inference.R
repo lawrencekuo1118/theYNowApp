@@ -11,6 +11,8 @@ app_dir <- normalizePath(file.path(test_dir, ".."), mustWork = TRUE)
 suppressPackageStartupMessages(library(htmltools))
 source(file.path(app_dir, "setup.R"), local = FALSE)
 source(file.path(app_dir, "industry_standards.R"), local = FALSE)
+# ui_locale before inference UI so ui_str(locale=) is available (mirrors global.R order)
+source(file.path(app_dir, "ui_locale.R"), local = FALSE)
 source(file.path(app_dir, "statement_industry_inference.R"), local = FALSE)
 
 fail <- 0L
@@ -152,6 +154,49 @@ ui_en <- stmt_industry_inference_ui(r_saas, locale = "en", current_key = "saas.S
 html_en <- as.character(ui_en)
 check("en locale renders", grepl("ynow-stmt-ind-hint", html_en))
 check("aligned current has no apply for same key or shows match", TRUE)
+
+# --- Locale: ui_str default is en; UI must pass locale so 繁中 is not English ---
+check(
+  "ui_str default en trap",
+  identical(ui_str("stmt_ind_apply"), "Apply")
+)
+check(
+  "ui_str zh-TW apply",
+  identical(ui_str("stmt_ind_apply", locale = "zh-TW"), "套用")
+)
+check(
+  "ui_str zh-TW title",
+  identical(ui_str("stmt_ind_hint_title", locale = "zh-TW"), "財報推知（啟發式）")
+)
+check(
+  "ui_str en title",
+  identical(ui_str("stmt_ind_hint_title", locale = "en"), "From statements (heuristic)")
+)
+
+html_zh <- as.character(
+  stmt_industry_inference_ui(r_saas, locale = "zh-TW", current_key = "mat.Metals_Mining")
+)
+html_en2 <- as.character(
+  stmt_industry_inference_ui(r_saas, locale = "en", current_key = "mat.Metals_Mining")
+)
+check("zh-TW UI has 財報推知 title", grepl("財報推知", html_zh, fixed = TRUE))
+check("zh-TW UI has 套用", grepl("套用", html_zh, fixed = TRUE))
+check("zh-TW UI has 信心", grepl("信心", html_zh, fixed = TRUE))
+check("zh-TW UI not English Apply button", !grepl(">Apply<", html_zh, fixed = TRUE))
+check("zh-TW UI not English title", !grepl("From statements \\(heuristic\\)", html_zh))
+check("en UI has From statements", grepl("From statements", html_en2, fixed = TRUE))
+check("en UI has Apply", grepl(">Apply<", html_en2, fixed = TRUE))
+check("en UI not 套用", !grepl("套用", html_en2, fixed = TRUE))
+
+# Product tags via ui_locale keys
+check(
+  "tag key zh via ui_str",
+  identical(ui_str("stmt_ind_tag_subscription_like", "zh-TW"), "訂閱／遞延收入取向")
+)
+check(
+  "tag key en via ui_str",
+  identical(ui_str("stmt_ind_tag_rd_intensive", "en"), "R&D-intensive")
+)
 
 # --- Tag label helper ---
 check(

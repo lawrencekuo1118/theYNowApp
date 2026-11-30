@@ -2258,6 +2258,15 @@
               var pkey = pid ? ('fund_profile_' + pid) : '';
               if (pkey && s[pkey]) fundBadge.textContent = s[pkey];
             }
+            /* Statement industry-inference hint (Dashboard); server also re-renders on ui_locale(). */
+            var stmtIndTitle = document.getElementById('ynow_stmt_ind_hint_title');
+            if (stmtIndTitle && s.stmt_ind_hint_title) stmtIndTitle.textContent = s.stmt_ind_hint_title;
+            var stmtIndApplyBtns = document.querySelectorAll('.ynow-stmt-ind-apply');
+            if (stmtIndApplyBtns && stmtIndApplyBtns.length && s.stmt_ind_apply) {
+              for (var si = 0; si < stmtIndApplyBtns.length; si++) {
+                stmtIndApplyBtns[si].textContent = s.stmt_ind_apply;
+              }
+            }
             if (typeof window.ynowSyncDownloadReportLabel === 'function') {
               window.ynowSyncDownloadReportLabel();
             } else {

@@ -25,9 +25,17 @@
   rev_to_eq_shell = 0.20
 )
 
-#' Product-nature tag → display label
+#' Product-nature tag → display label (prefer ui_locale; fallbacks keep offline tests working)
 .stmt_ind_product_tag_label <- function(tag, locale = "zh-TW") {
   id <- as.character(tag %||% "")[1]
+  loc <- as.character(locale %||% "zh-TW")[1]
+  key <- paste0("stmt_ind_tag_", id)
+  if (exists("ui_str", mode = "function")) {
+    s <- tryCatch(ui_str(key, locale = loc), error = function(e) "")
+    if (nzchar(as.character(s %||% "")[1]) && !identical(s, key)) {
+      return(as.character(s)[1])
+    }
+  }
   zh <- c(
     subscription_like = "訂閱／遞延收入取向",
     rd_intensive = "研發密集",
@@ -46,11 +54,27 @@
     financial_book_like = "Financial / book-leaning",
     holding_shell = "Holding / asset shell"
   )
-  loc <- as.character(locale %||% "zh-TW")[1]
   if (identical(loc, "en") || identical(loc, "en-US")) {
     return(unname(en[[id]] %||% id))
   }
   unname(zh[[id]] %||% id)
+}
+
+#' Resolve a stmt_ind_* UI string for the given locale (never rely on ui_str default en).
+.stmt_ind_ui_str <- function(key, locale = "zh-TW", fallback_en = "", fallback_zh = "") {
+  loc <- as.character(locale %||% "zh-TW")[1]
+  en <- identical(loc, "en") || identical(loc, "en-US")
+  if (exists("ui_str", mode = "function")) {
+    s <- tryCatch(ui_str(key, locale = loc), error = function(e) "")
+    if (nzchar(as.character(s %||% "")[1]) && !identical(s, key)) {
+      return(as.character(s)[1])
+    }
+  }
+  if (en) {
+    as.character(fallback_en %||% key)[1]
+  } else {
+    as.character(fallback_zh %||% fallback_en %||% key)[1]
+  }
 }
 
 #' @return numeric or NA
@@ -485,70 +509,41 @@ stmt_industry_inference_ui <- function(inference,
   en <- identical(loc, "en") || identical(loc, "en-US")
   cur <- trimws(as.character(current_key %||% "")[1])
 
-  title <- if (exists("ui_str", mode = "function")) {
-    tryCatch(
-      ui_str("stmt_ind_hint_title"),
-      error = function(e) if (en) "From statements (heuristic)" else "財報推知（啟發式）"
-    )
-  } else if (en) {
-    "From statements (heuristic)"
-  } else {
-    "財報推知（啟發式）"
-  }
-
-  apply_lab <- if (exists("ui_str", mode = "function")) {
-    tryCatch(ui_str("stmt_ind_apply"), error = function(e) if (en) "Apply" else "套用")
-  } else if (en) {
-    "Apply"
-  } else {
-    "套用"
-  }
+  title <- .stmt_ind_ui_str(
+    "stmt_ind_hint_title", locale = loc,
+    fallback_en = "From statements (heuristic)",
+    fallback_zh = "財報推知（啟發式）"
+  )
+  apply_lab <- .stmt_ind_ui_str(
+    "stmt_ind_apply", locale = loc,
+    fallback_en = "Apply",
+    fallback_zh = "套用"
+  )
 
   conf <- as.character(inference$confidence %||% "low")[1]
-  conf_lab <- if (exists("ui_str", mode = "function")) {
-    tryCatch(
-      ui_str(paste0("stmt_ind_conf_", conf)),
-      error = function(e) conf
-    )
-  } else {
-    conf
-  }
+  conf_lab <- .stmt_ind_ui_str(
+    paste0("stmt_ind_conf_", conf), locale = loc,
+    fallback_en = paste0("confidence: ", conf),
+    fallback_zh = paste0("信心：", if (identical(conf, "medium")) "中" else if (identical(conf, "low")) "低" else conf)
+  )
 
   match_note <- NULL
   if (nzchar(cur) && cur %in% cand$industry_key) {
-    match_txt <- if (exists("ui_str", mode = "function")) {
-      tryCatch(
-        ui_str("stmt_ind_matches_current"),
-        error = function(e) {
-          if (en) "Aligned with current industry pick." else "與目前產業選取一致。"
-        }
-      )
-    } else if (en) {
-      "Aligned with current industry pick."
-    } else {
-      "與目前產業選取一致。"
-    }
+    match_txt <- .stmt_ind_ui_str(
+      "stmt_ind_matches_current", locale = loc,
+      fallback_en = "Aligned with current industry pick.",
+      fallback_zh = "與目前產業選取一致。"
+    )
     match_note <- tags$span(
       style = "font-size:11px; color:#2e7d32; margin-left:8px;",
       match_txt
     )
   } else if (nzchar(as.character(inference$conflicts_with %||% "")[1])) {
-    conflict_txt <- if (exists("ui_str", mode = "function")) {
-      tryCatch(
-        ui_str("stmt_ind_conflicts"),
-        error = function(e) {
-          if (en) {
-            "Statement shape differs from the current industry pick (suggestion only)."
-          } else {
-            "財報結構與目前產業選取不一致（僅建議，不自動覆寫）。"
-          }
-        }
-      )
-    } else if (en) {
-      "Statement shape differs from the current industry pick (suggestion only)."
-    } else {
-      "財報結構與目前產業選取不一致（僅建議，不自動覆寫）。"
-    }
+    conflict_txt <- .stmt_ind_ui_str(
+      "stmt_ind_conflicts", locale = loc,
+      fallback_en = "Statement shape differs from the current industry pick (suggestion only; not auto-applied).",
+      fallback_zh = "財報結構與目前產業選取不一致（僅建議，不自動覆寫）。"
+    )
     match_note <- tags$span(
       style = "font-size:11px; color:#b26a00; margin-left:8px;",
       conflict_txt
