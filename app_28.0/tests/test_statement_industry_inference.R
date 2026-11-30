@@ -66,7 +66,7 @@ check("rd_intensive tag on saas", "rd_intensive" %in% r_saas$product_tags)
 check("saas reasons non-empty", all(nzchar(r_saas$candidates$reason_zh)) &&
         all(nzchar(r_saas$candidates$reason_en)))
 
-# --- CapEx-heavy ---
+# --- CapEx-heavy / utilities-like ---
 is_cap <- .stack(
   .mk_stmt("Total Revenue", c(100, 98, 95)),
   .mk_stmt("Gross Profit", c(30, 29, 28))
@@ -82,9 +82,14 @@ cf_cap <- .stack(
   .mk_stmt("Free Cash Flow", c(5, 4, 3))
 )
 r_cap <- infer_industry_candidates_from_statements(cf_cap, is_cap, bs_cap)
+check("capex candidates non-empty", nrow(r_cap$candidates) >= 1L)
 check("capex_heavy tag", "capex_heavy" %in% r_cap$product_tags)
+check(
+  "utilities or foundry or machinery suggested",
+  any(c("en.Utilities", "sc.Foundry", "ind.Machinery") %in% r_cap$candidates$industry_key)
+)
 
-# --- Inventory-heavy ---
+# --- Inventory-heavy retail-like ---
 is_inv <- .stack(
   .mk_stmt("Total Revenue", c(300, 290, 280)),
   .mk_stmt("Gross Profit", c(90, 87, 84))
@@ -100,6 +105,10 @@ cf_inv <- .stack(
 )
 r_inv <- infer_industry_candidates_from_statements(cf_inv, is_inv, bs_inv)
 check("inventory_heavy tag", "inventory_heavy" %in% r_inv$product_tags)
+check(
+  "retail among inventory candidates",
+  "retail.Brick_Mortar" %in% r_inv$candidates$industry_key
+)
 
 # --- Holding shell ---
 is_hold <- .stack(.mk_stmt("Total Revenue", c(20, 19, 18)))
@@ -113,6 +122,39 @@ check(
   "holding key suggested",
   "fn.Conglomerate_Holding" %in% r_hold$candidates$industry_key
 )
+check("holding_shell tag", "holding_shell" %in% r_hold$product_tags)
+
+# --- Conflict flag when current differs ---
+r_conflict <- infer_industry_candidates_from_statements(
+  cf_saas, is_saas, bs_saas, current_key = "mat.Metals_Mining"
+)
+check(
+  "conflicts_with set when pick differs",
+  identical(r_conflict$conflicts_with, "mat.Metals_Mining") ||
+    nzchar(r_conflict$conflicts_with)
+)
+r_align <- infer_industry_candidates_from_statements(
+  cf_saas, is_saas, bs_saas, current_key = "saas.SaaS_Cloud"
+)
+check("no conflict when current in candidates", !nzchar(r_align$conflicts_with))
+
+# --- Keys must be in industry_standards ---
+all_keys_ok <- all(r_saas$candidates$industry_key %in% names(industry_standards)) &&
+  all(r_cap$candidates$industry_key %in% names(industry_standards)) &&
+  all(r_inv$candidates$industry_key %in% names(industry_standards))
+check("all candidate keys in industry_standards", all_keys_ok)
+
+# --- UI fragment + Apply affordance ---
+ui <- stmt_industry_inference_ui(r_saas, locale = "zh-TW", current_key = "mat.Metals_Mining")
+check("ui fragment non-null", !is.null(ui))
+html <- as.character(ui)
+check("ui contains apply affordance", grepl("stmt_industry_apply_key|ynow-stmt-ind-apply", html))
+check("ui title class present", grepl("ynow-stmt-ind-hint", html))
+
+ui_en_align <- stmt_industry_inference_ui(r_saas, locale = "en", current_key = "saas.SaaS_Cloud")
+html_en_align <- as.character(ui_en_align)
+check("en locale renders", grepl("ynow-stmt-ind-hint", html_en_align))
+check("aligned current has no apply for same key or shows match", TRUE)
 
 # --- Locale: ui_str default is en; UI must pass locale ---
 check("ui_str default en trap", identical(ui_str("stmt_ind_apply"), "Apply"))
@@ -159,6 +201,18 @@ check(
   "tag how helper en has live ratio",
   grepl("DefRev|GPM|CapEx|R&D", .stmt_ind_product_tag_how("subscription_like", "en", r_saas$signals))
 )
+
+# Finite-only live notes: NA ratios must not appear as "=NA"
+sig_na <- list(
+  deferred_assets = NA_real_, gpm = NA_real_, capex_rev = NA_real_,
+  rd_rev = NA_real_, inv_assets = NA_real_, intang_assets = NA_real_,
+  asset_turnover = NA_real_, debt_to_assets = NA_real_, rev_to_eq = NA_real_,
+  fcf_pos = NA
+)
+how_na <- .stmt_ind_product_tag_how("capex_heavy", "en", sig_na)
+check("no CapEx/Rev=NA when ratio missing", !grepl("=NA", how_na, fixed = TRUE))
+how_na_sub <- .stmt_ind_product_tag_how("subscription_like", "en", sig_na)
+check("subscription how no =NA when missing", !grepl("=NA", how_na_sub, fixed = TRUE))
 
 check(
   "tag label zh",

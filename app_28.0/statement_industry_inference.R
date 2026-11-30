@@ -94,65 +94,55 @@
       holding_shell = "Revenue／Equity < 0.20＋FCF 非正"
     )[[id]] %||% ""
   )
-  # Append live ratios when finite (keeps annotation concrete).
+  # Append live ratios only when finite (never "CapEx/Rev=NA").
   sig <- signals
-  fmt_pct <- function(x, digits = 0) {
+  .finite_pct_note <- function(label, x, digits = 1) {
     v <- suppressWarnings(as.numeric(x)[1])
-    if (!is.finite(v)) return(NA_character_)
-    paste0(format(round(100 * v, digits), nsmall = digits), "%")
+    if (!is.finite(v)) return(character(0))
+    paste0(label, "=", format(round(100 * v, digits), nsmall = digits), "%")
   }
-  fmt_num <- function(x, digits = 1) {
+  .finite_num_note <- function(label, x, digits = 1, as_pct_points = FALSE) {
     v <- suppressWarnings(as.numeric(x)[1])
-    if (!is.finite(v)) return(NA_character_)
-    format(round(v, digits), nsmall = digits)
+    if (!is.finite(v)) return(character(0))
+    if (isTRUE(as_pct_points)) {
+      paste0(label, "=", format(round(v, digits), nsmall = digits), "%")
+    } else {
+      paste0(label, "=", format(round(v, digits), nsmall = digits))
+    }
   }
-  live <- switch(
+  live_parts <- switch(
     id,
-    subscription_like = {
-      parts <- c(
-        if (!is.null(sig$deferred_assets)) paste0("DefRev/A=", fmt_pct(sig$deferred_assets, 1)),
-        if (!is.null(sig$gpm)) paste0("GPM=", fmt_num(sig$gpm, 0), "%"),
-        if (!is.null(sig$capex_rev)) paste0("CapEx/Rev=", fmt_pct(sig$capex_rev, 1))
-      )
-      paste(parts[!is.na(parts)], collapse = " · ")
-    },
-    rd_intensive = {
-      p <- if (!is.null(sig$rd_rev)) paste0("R&D/Rev=", fmt_pct(sig$rd_rev, 1)) else NA_character_
-      if (is.na(p)) "" else p
-    },
-    inventory_heavy = {
-      p <- if (!is.null(sig$inv_assets)) paste0("Inv/A=", fmt_pct(sig$inv_assets, 1)) else NA_character_
-      if (is.na(p)) "" else p
-    },
-    capex_heavy = {
-      parts <- c(
-        if (!is.null(sig$capex_rev)) paste0("CapEx/Rev=", fmt_pct(sig$capex_rev, 1)),
-        if (!is.null(sig$asset_turnover)) paste0("AT=", fmt_num(sig$asset_turnover, 2))
-      )
-      paste(parts[!is.na(parts)], collapse = " · ")
-    },
-    intangibles_heavy = {
-      p <- if (!is.null(sig$intang_assets)) paste0("Intang/A=", fmt_pct(sig$intang_assets, 1)) else NA_character_
-      if (is.na(p)) "" else p
-    },
-    financial_book_like = {
-      parts <- c(
-        if (!is.null(sig$asset_turnover)) paste0("AT=", fmt_num(sig$asset_turnover, 2)),
-        if (!is.null(sig$debt_to_assets)) paste0("D/A=", fmt_pct(sig$debt_to_assets, 0))
-      )
-      paste(parts[!is.na(parts)], collapse = " · ")
-    },
-    holding_shell = {
-      parts <- c(
-        if (!is.null(sig$rev_to_eq)) paste0("Rev/Eq=", fmt_num(sig$rev_to_eq, 2)),
-        if (!is.null(sig$fcf_pos)) paste0("FCF+", if (isTRUE(sig$fcf_pos)) "Y" else "N")
-      )
-      paste(parts[!is.na(parts)], collapse = " · ")
-    },
-    ""
+    subscription_like = c(
+      .finite_pct_note("DefRev/A", sig$deferred_assets, 1),
+      .finite_num_note("GPM", sig$gpm, 0, as_pct_points = TRUE),
+      .finite_pct_note("CapEx/Rev", sig$capex_rev, 1)
+    ),
+    rd_intensive = .finite_pct_note("R&D/Rev", sig$rd_rev, 1),
+    inventory_heavy = .finite_pct_note("Inv/A", sig$inv_assets, 1),
+    capex_heavy = c(
+      .finite_pct_note("CapEx/Rev", sig$capex_rev, 1),
+      .finite_num_note("AT", sig$asset_turnover, 2)
+    ),
+    intangibles_heavy = .finite_pct_note("Intang/A", sig$intang_assets, 1),
+    financial_book_like = c(
+      .finite_num_note("AT", sig$asset_turnover, 2),
+      .finite_pct_note("D/A", sig$debt_to_assets, 0)
+    ),
+    holding_shell = c(
+      .finite_num_note("Rev/Eq", sig$rev_to_eq, 2),
+      if (!is.null(sig$fcf_pos) && is.logical(sig$fcf_pos) && length(sig$fcf_pos) >= 1L &&
+          !is.na(sig$fcf_pos[[1]])) {
+        paste0("FCF+", if (isTRUE(sig$fcf_pos[[1]])) "Y" else "N")
+      } else {
+        character(0)
+      }
+    ),
+    character(0)
   )
-  if (nzchar(as.character(live %||% "")[1])) {
-    paste0(base, " · ", live)
+  live_parts <- as.character(live_parts)
+  live_parts <- live_parts[nzchar(live_parts) & !grepl("=NA$", live_parts)]
+  if (length(live_parts)) {
+    paste0(base, " · ", paste(live_parts, collapse = " · "))
   } else {
     base
   }
