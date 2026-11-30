@@ -56,6 +56,23 @@ check("lexicon schema valid", isTRUE(vlex$ok))
 check("lexicon has triggers and stance", {
   vlex$trigger_count >= 1L && vlex$stance_count >= 5L
 })
+check("gazetteer and association priors loaded", {
+  vlex$entity_count >= 40L && vlex$association_count >= 8L && vlex$trap_count >= 3L
+})
+check("industry noun packs keyed without a ticker branch", {
+  vlex$industry_noun_pack_count >= 20L &&
+    identical(ynow_fni_resolve_industry_key("sc.Packaging"), "sc.Packaging") &&
+    any(vapply(
+      ynow_fni_lexicon_industry_nouns_for("sc.Packaging"),
+      function(n) identical(n$term, "先進封裝"),
+      logical(1)
+    )) &&
+    !any(vapply(
+      ynow_fni_lexicon_industry_nouns_for("sc.Foundry"),
+      function(n) identical(n$term, "先進封裝"),
+      logical(1)
+    ))
+})
 
 sample <- paste(
   "管理層說明本季在手訂單增強，主要客戶為台積電與聯發科。",
@@ -91,6 +108,12 @@ check("associate scans entities in order paragraph", {
 })
 check("associate captures stance tokens", {
   any(vapply(armed, function(r) length(r$stance) > 0L, logical(1)))
+})
+check("gazetteer hit outranks a bare heuristic on 台積電", {
+  ents <- unlist(lapply(armed, function(r) r$entities), recursive = FALSE)
+  tsmc <- Filter(function(e) identical(e$name, "台積電"), ents)
+  length(tsmc) >= 1L && identical(tsmc[[1]]$source, "gazetteer") &&
+    identical(tsmc[[1]]$node_id, "entity:tw:台積電")
 })
 
 agg <- ynow_fni_stage_aggregate(

@@ -6,7 +6,7 @@
 # Phase 4 polishes templates / compare; Phase 1 wires real rows
 # from associate (no LLM, no collapsed shortcut that skips F).
 
-.YNOW_FNI_AGGREGATE_VERSION <- "aggregate-1"
+.YNOW_FNI_AGGREGATE_VERSION <- "aggregate-3"
 
 .ynow_fni_ag_chr <- function(x, default = "") {
   v <- as.character(x %||% default)[1]
@@ -21,7 +21,9 @@ ynow_fni_category_dimension_matrix <- function() {
     supplier = c("risk_factors"),
     capex = c("capital_allocation"),
     outlook = c("management_guidance", "profitability_outlook"),
-    guidance = c("management_guidance")
+    guidance = c("management_guidance"),
+    inventory = c("profitability_outlook", "risk_factors"),
+    segment = c("growth_drivers")
   )
 }
 
@@ -66,18 +68,74 @@ ynow_fni_category_dimension_matrix <- function() {
   "neutral"
 }
 
-#' Lift finding confidence from internal matrix compare margins (not shown in UI).
-.ynow_fni_ag_confidence_from_matrix <- function(base_conf, matrix) {
+.ynow_fni_ag_compares_for_para <- function(matrix, para_id, slice = "") {
+  if (!is.list(matrix)) return(list())
+  pid <- .ynow_fni_ag_chr(para_id)
+  Filter(function(cmp) {
+    if (nzchar(slice) && !identical(cmp$slice %||% "", slice)) return(FALSE)
+    pids <- as.character(cmp$support_para_ids %||% character(0))
+    !nzchar(pid) || pid %in% pids
+  }, matrix$compares %||% list())
+}
+
+.ynow_fni_ag_polarity_token <- function(token) {
+  tok <- tolower(strsplit(as.character(token %||% "")[1], ":", fixed = TRUE)[[1]][1])
+  if (tok %in% c("up", "stronger", "confident")) return("positive")
+  if (tok %in% c("down", "weaker", "cautious")) return("negative")
+  "neutral"
+}
+
+#' Stance polarity from internal compares. NULL = no stance compare for this paragraph.
+#' Abstain on every competing set → neutral (do not force a direction).
+.ynow_fni_ag_polarity_from_matrix <- function(row, matrix) {
+  cmps <- .ynow_fni_ag_compares_for_para(matrix, row$para_id, "trigger_stance")
+  if (!length(cmps)) return(NULL)
+  winners <- character(0)
+  for (cmp in cmps) {
+    if (isTRUE(cmp$abstain) || !nzchar(.ynow_fni_ag_chr(cmp$winner_id))) next
+    tok <- sub("^stance:", "", .ynow_fni_ag_chr(cmp$winner_id))
+    winners <- c(winners, .ynow_fni_ag_polarity_token(tok))
+  }
+  if (!length(winners)) return("neutral")
+  winners <- unique(winners)
+  if (length(winners) > 1L) "mixed" else winners[[1]]
+}
+
+#' Role after probability compare. Abstain → unknown (no forced fill).
+.ynow_fni_ag_resolved_role <- function(entity, matrix, para_id = "") {
+  nid <- .ynow_fni_ag_chr(entity$node_id)
+  if (is.list(matrix) && nzchar(nid)) {
+    for (cmp in .ynow_fni_ag_compares_for_para(matrix, para_id, "entity_role")) {
+      if (!identical(.ynow_fni_ag_chr(cmp$entity_id), nid)) next
+      if (isTRUE(cmp$abstain) || !nzchar(.ynow_fni_ag_chr(cmp$winner_id))) return("unknown")
+      role <- sub("^role:", "", .ynow_fni_ag_chr(cmp$winner_id))
+      return(if (nzchar(role)) role else "unknown")
+    }
+  }
+  .ynow_fni_ag_chr(entity$role_hint, "unknown")
+}
+
+#' Lift finding confidence from internal p / margin (not shown in UI).
+.ynow_fni_ag_confidence_from_matrix <- function(base_conf, matrix, para_id = "") {
   conf <- suppressWarnings(as.numeric(base_conf)[1])
   if (!is.finite(conf)) conf <- 0.5
-  if (!is.list(matrix) || !length(matrix$compares %||% list())) return(min(0.85, conf))
-  margins <- vapply(matrix$compares, function(cmp) {
-    if (isTRUE(cmp$abstain)) return(0)
+  cmps <- .ynow_fni_ag_compares_for_para(matrix, para_id, "")
+  if (!length(cmps)) return(min(0.85, conf))
+  abstain <- vapply(cmps, function(cmp) isTRUE(cmp$abstain), logical(1))
+  if (all(abstain)) return(min(0.55, conf))
+  margins <- vapply(cmps[!abstain], function(cmp) {
     v <- suppressWarnings(as.numeric(cmp$margin)[1])
     if (!is.finite(v) || v < 0) 0 else min(v, 1)
   }, numeric(1))
-  boost <- mean(margins) * 0.25
-  min(0.9, conf + boost)
+  ps <- vapply(cmps[!abstain], function(cmp) {
+    vals <- vapply(cmp$candidates %||% list(), function(c) {
+      suppressWarnings(as.numeric(c$p)[1])
+    }, numeric(1))
+    vals <- vals[is.finite(vals)]
+    if (!length(vals)) 0 else max(vals)
+  }, numeric(1))
+  conf <- conf + min(0.12, mean(margins) * 0.35) + min(0.06, mean(ps) * 0.06)
+  min(0.88, conf)
 }
 
 #' Build findings from association rows (rule-based).
@@ -96,17 +154,24 @@ ynow_fni_aggregate_association_rows <- function(rows,
     if (!length(cats)) cats <- "outlook"
     quote <- .ynow_fni_ag_chr(row$evidence_quote)
     if (!nzchar(quote)) next
-    pol <- .ynow_fni_ag_polarity_from_stance(row$stance %||% list())
-    conf <- 0.5
-    if (length(row$entities)) conf <- conf + 0.1
-    if (length(row$stance)) conf <- conf + 0.05
+    pol_mx <- .ynow_fni_ag_polarity_from_matrix(row, matrix)
+    pol <- if (!is.null(pol_mx)) pol_mx else .ynow_fni_ag_polarity_from_stance(row$stance %||% list())
+    conf <- 0.48
+    if (length(row$entities)) conf <- conf + 0.05
+    if (length(row$stance) && !identical(pol, "neutral")) conf <- conf + 0.04
     if (any(vapply(row$entities %||% list(), function(e) {
-      !identical(.ynow_fni_ag_chr(e$source), "heuristic")
+      identical(.ynow_fni_ag_chr(e$source), "gazetteer")
     }, logical(1)))) {
-      conf <- conf + 0.1 # gazetteer bonus (P3)
+      conf <- conf + 0.10
     }
-    conf <- .ynow_fni_ag_confidence_from_matrix(conf, matrix)
-    conf <- min(0.9, conf)
+    if (length(row$industry_hits %||% list())) conf <- conf + 0.04
+    if (any(vapply(row$traps %||% list(), function(t) {
+      identical(.ynow_fni_ag_chr(t$id), "summary_only")
+    }, logical(1)))) {
+      conf <- conf - 0.05
+    }
+    conf <- .ynow_fni_ag_confidence_from_matrix(conf, matrix, para_id = row$para_id)
+    conf <- min(0.88, max(0.2, conf))
     dims_seen <- character(0)
     for (cat in cats) {
       dims <- dim_matrix[[cat]] %||% "growth_drivers"
@@ -121,10 +186,16 @@ ynow_fni_aggregate_association_rows <- function(rows,
         f$confidence <- conf
         f$evidence_source <- .ynow_fni_ag_chr(source_label, "associate")
         f$period <- .ynow_fni_ag_chr(period)
+        stance_note <- if (!is.null(pol_mx) && identical(pol, "neutral") && length(row$stance %||% list())) {
+          "stance_unresolved"
+        } else {
+          "stance_set"
+        }
         f$notes <- paste0(
           "pipeline_associate+matrix;",
           "cats=", paste(cats, collapse = ","),
-          ";entities=", length(row$entities %||% list())
+          ";entities=", length(row$entities %||% list()),
+          ";", stance_note
         )
         v <- ynow_fni_validate_finding(f, normalized_text)
         if (isTRUE(v$ok)) findings[[length(findings) + 1L]] <- v$finding
@@ -135,7 +206,7 @@ ynow_fni_aggregate_association_rows <- function(rows,
 }
 
 #' Order-research pack from the same association rows (BBLab reuse).
-ynow_fni_aggregate_order_pack <- function(rows) {
+ynow_fni_aggregate_order_pack <- function(rows, matrix = NULL) {
   cust <- list()
   supp <- list()
   order_notes <- character(0)
@@ -148,8 +219,13 @@ ynow_fni_aggregate_order_pack <- function(rows) {
     for (e in row$entities %||% list()) {
       nm <- .ynow_fni_ag_chr(e$name)
       if (!nzchar(nm)) next
-      role <- .ynow_fni_ag_chr(e$role_hint, "unknown")
-      item <- list(name = nm, role_hint = role, evidence = .ynow_fni_ag_chr(row$evidence_quote))
+      role <- .ynow_fni_ag_resolved_role(e, matrix, row$para_id)
+      item <- list(
+        name = nm,
+        role_hint = role,
+        source = .ynow_fni_ag_chr(e$source),
+        evidence = .ynow_fni_ag_chr(row$evidence_quote)
+      )
       if (identical(role, "customer")) cust[[length(cust) + 1L]] <- item
       else if (identical(role, "upstream")) supp[[length(supp) + 1L]] <- item
     }
@@ -177,7 +253,7 @@ ynow_fni_stage_aggregate <- function(associate_result,
     source_label = source_label,
     matrix = matrix
   )
-  pack <- ynow_fni_aggregate_order_pack(rows)
+  pack <- ynow_fni_aggregate_order_pack(rows, matrix = matrix)
   summary <- if (identical(as.character(locale)[1], "zh-TW")) {
     sprintf(
       "傳統質性流程（擷取→正規化→段落→詞庫關聯→彙總）：%d 則發現。未使用 LLM。",
