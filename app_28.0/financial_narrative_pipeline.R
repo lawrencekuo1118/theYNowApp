@@ -6,7 +6,7 @@
 # Phase 1: source plumbing + stage scaffolding wired end-to-end.
 # Do not collapse stages into a one-shot keyword shortcut.
 
-.YNOW_FNI_PIPELINE_VERSION <- "fni-pipeline-1"
+.YNOW_FNI_PIPELINE_VERSION <- "fni-pipeline-3"
 
 .ynow_fni_pipe_chr <- function(x, default = "") {
   v <- as.character(x %||% default)[1]
@@ -94,7 +94,22 @@ ynow_fni_pipeline_run <- function(raw_text,
   }
 
   # --- F associate (詞庫／關聯庫) ---
-  lexicon <- ynow_fni_lexicon_load(industry_key = industry_key)
+  ikey <- if (exists("ynow_fni_resolve_industry_key", mode = "function")) {
+    ynow_fni_resolve_industry_key(
+      industry_key = industry_key,
+      ticker = ingest_meta$ticker %||% "",
+      market_mode = ingest_meta$market_mode %||% ingest_meta$market,
+      statements = ingest_meta$statements
+    )
+  } else {
+    .ynow_fni_pipe_chr(industry_key)
+  }
+  lexicon <- ynow_fni_lexicon_load(
+    industry_key = ikey,
+    ticker = ingest_meta$ticker %||% "",
+    market_mode = ingest_meta$market_mode %||% ingest_meta$market,
+    statements = ingest_meta$statements
+  )
   assoc <- ynow_fni_stage_associate(seg$paragraphs, lexicon = lexicon)
   board$associate <- list(
     status = assoc$status %||% "ok",
@@ -107,16 +122,23 @@ ynow_fni_pipeline_run <- function(raw_text,
   mx <- ynow_fni_stage_matrix_build(
     assoc,
     period = period,
-    doc_id = paste(source_label, period, sep = ":")
+    doc_id = paste(source_label, period, sep = ":"),
+    lexicon = lexicon
   )
   mx <- ynow_fni_stage_matrix_compare(mx)
+  export_path <- if (exists("ynow_fni_matrix_export", mode = "function")) {
+    ynow_fni_matrix_export(mx)
+  } else {
+    ""
+  }
   board$matrix <- list(
     status = mx$status %||% "ok",
     version = mx$version %||% .YNOW_FNI_ASSOC_MATRIX_VERSION,
     ui_hidden = TRUE,
     node_count = length(mx$nodes %||% list()),
     edge_count = length(mx$edges %||% list()),
-    compare_count = length(mx$compares %||% list())
+    compare_count = length(mx$compares %||% list()),
+    industry_key = .ynow_fni_pipe_chr(lexicon$industry_key)
   )
 
   # --- G aggregate (uses association rows; matrix ranks available for confidence) ---
@@ -145,6 +167,7 @@ ynow_fni_pipeline_run <- function(raw_text,
     association = assoc,
     # Matrix retained on pipeline object for engine/tests — not for default UI.
     assoc_matrix = mx,
+    matrix_export_path = export_path,
     lexicon_validation = ynow_fni_lexicon_validate(lexicon),
     result = list(
       ok = TRUE,
@@ -185,7 +208,8 @@ ynow_fni_analyze_traditional_pipeline <- function(source = list(),
     prompt_version = .YNOW_FNI_PIPELINE_VERSION,
     locale = locale,
     ticker = source$ticker %||% "",
-    period = source$period %||% ""
+    period = source$period %||% "",
+    extra = source$industry_key %||% ""
   )
   if (!isTRUE(force)) {
     cached <- ynow_fni_cache_get(key)
@@ -205,7 +229,10 @@ ynow_fni_analyze_traditional_pipeline <- function(source = list(),
       source_id = source$source_id %||% source$kind %||% "",
       credibility = source$credibility %||% "",
       url = source$url %||% "",
-      cache_hit = FALSE
+      cache_hit = FALSE,
+      ticker = source$ticker %||% "",
+      market_mode = source$market %||% source$market_mode %||% "",
+      statements = source$statements
     )
   )
   out <- list(

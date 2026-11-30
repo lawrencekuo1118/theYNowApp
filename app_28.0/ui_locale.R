@@ -4331,7 +4331,8 @@ locale_for_market <- function(mode = get_market_mode()) {
     fni_page_title = "Financial Narrative Analysis",
     fni_page_sub = paste0(
       "Crawl/ingest earnings-call or 法說 text, then run the traditional qualitative workflow: ",
-      "normalize → paragraph segment → 詞庫／關聯庫 → dimension aggregate (no LLM). ",
+      "normalize → paragraph segment → term lexicon and associations → qualitative dimensions (no LLM). ",
+      "Association scoring stays internal and is not shown as a table. ",
       "Free on Lite and Full. Does not auto-overwrite WACC, Ke, g, or price."
     ),
     fni_sources_title = "Sources",
@@ -9413,7 +9414,8 @@ locale_for_market <- function(mode = get_market_mode()) {
     fni_page_title = "財務質性分析",
     fni_page_sub = paste0(
       "先擷取法說會／earnings-call 文字，再走完整傳統質性流程：",
-      "正規化 → 段落切割 → 詞庫／關聯庫 → 維度彙總（不使用 LLM）。",
+      "正規化 → 段落切割 → 詞庫／關聯庫 → 質性維度（不使用 LLM）。",
+      "關聯評分僅供內部使用，不在畫面上呈現表格。",
       "Lite 與完整版皆免費開放。不會自動覆寫 WACC、Ke、永續成長率 g 或股價。"
     ),
     fni_sources_title = "資料來源",
