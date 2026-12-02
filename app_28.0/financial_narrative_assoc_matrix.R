@@ -398,7 +398,13 @@ ynow_fni_stage_matrix_build <- function(associate_result,
       mx <- ynow_fni_matrix_upsert_node(
         mx, sid, "stance",
         label = .ynow_fni_mx_chr(st$term),
-        meta = list(polarity = st$polarity, intensity = st$intensity)
+        meta = list(
+          polarity = st$polarity,
+          intensity = st$intensity,
+          situation = st$situation %||% "",
+          channel = st$channel %||% "",
+          horizon = st$horizon %||% ""
+        )
       )
       st_spans <- st$spans %||% list(list(start = st$char_start, end = st$char_end))
       for (tid in trig_ids) {

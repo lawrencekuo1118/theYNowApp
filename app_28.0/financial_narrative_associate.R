@@ -7,7 +7,7 @@
 # the resolved industry_key, stance, and windowed role cues.
 # Does not invent a role when cues conflict — candidates go to the matrix.
 
-.YNOW_FNI_ASSOCIATE_VERSION <- "associate-3"
+.YNOW_FNI_ASSOCIATE_VERSION <- "associate-4"
 
 # Literal Han range so PCRE UTF-8 mode turns on even for ASCII paragraphs.
 .ynow_fni_as_han_class <- function() {
@@ -95,13 +95,175 @@
   hits
 }
 
+#' Cover boilerplate and the cash-flow parenthesis are not a disclosed operating line.
+#' emerging growth company and 增加(減少) do not become stance.
+ynow_fni_stance_span_is_false_hit <- function(text, start, end) {
+  txt <- as.character(text %||% "")[1]
+  n <- nchar(txt)
+  if (!nzchar(txt) || n < 1L) return(FALSE)
+  a <- max(1L, as.integer(start) - 48L)
+  b <- min(n, as.integer(end) + 48L)
+  if (!is.finite(a) || !is.finite(b) || b < a) return(FALSE)
+  w <- substr(txt, a, b)
+  if (grepl("emerging growth company", w, ignore.case = TRUE, perl = TRUE)) return(TRUE)
+  if (grepl("增加\\s*[（(]\\s*減少\\s*[）)]", w, perl = TRUE)) return(TRUE)
+  if (grepl("現金及約當現金\\s*增加", w, perl = TRUE)) return(TRUE)
+  if (grepl("約當現金增加", w, perl = TRUE)) return(TRUE)
+  FALSE
+}
+
+.ynow_fni_as_regex_matches <- function(text, pattern) {
+  if (!nzchar(pattern) || !nzchar(text)) return(list())
+  m <- tryCatch(
+    gregexpr(pattern, text, perl = TRUE, ignore.case = TRUE),
+    error = function(e) NULL
+  )
+  if (is.null(m) || length(m) < 1 || m[[1]][1] < 0) return(list())
+  starts <- as.integer(m[[1]])
+  lens <- as.integer(attr(m[[1]], "match.length"))
+  cap_s <- attr(m[[1]], "capture.start")
+  cap_l <- attr(m[[1]], "capture.length")
+  lapply(seq_along(starts), function(i) {
+    if (!is.finite(lens[[i]]) || lens[[i]] <= 0) return(NULL)
+    groups <- character(0)
+    if (is.matrix(cap_s) && nrow(cap_s) >= i) {
+      groups <- vapply(seq_len(ncol(cap_s)), function(g) {
+        cs <- cap_s[i, g]
+        cl <- cap_l[i, g]
+        if (!is.finite(cs) || !is.finite(cl) || cs < 1 || cl <= 0) return("")
+        substr(text, cs, cs + cl - 1L)
+      }, character(1))
+    }
+    list(start = starts[[i]], end = starts[[i]] + lens[[i]] - 1L, groups = groups)
+  })
+}
+
+.ynow_fni_as_situation_of_anchor <- function(label) {
+  lab <- as.character(label %||% "")[1]
+  if (grepl(
+    "在手訂單|接單|訂單能見度|backlog|bookings|\\borders\\b",
+    lab, ignore.case = TRUE, perl = TRUE
+  )) return("orders")
+  if (grepl("客戶|customer", lab, ignore.case = TRUE, perl = TRUE)) return("customer")
+  if (grepl("供應商|供應鏈|上游|supplier|supply\\s*chain", lab, ignore.case = TRUE, perl = TRUE)) {
+    return("supply_chain")
+  }
+  if (grepl("營運展望|展望|指引|guidance|outlook", lab, ignore.case = TRUE, perl = TRUE)) {
+    return("guidance")
+  }
+  "performance"
+}
+
+.ynow_fni_as_situation_anchors <- function(text) {
+  if (!exists("ynow_fni_stance_situation_anchor_pattern", mode = "function")) return(list())
+  pat <- ynow_fni_stance_situation_anchor_pattern()
+  ms <- .ynow_fni_as_regex_matches(text, pat)
+  ms <- Filter(Negate(is.null), ms)
+  lapply(ms, function(m) {
+    label <- substr(text, m$start, m$end)
+    list(
+      start = m$start,
+      end = m$end,
+      label = label,
+      situation = .ynow_fni_as_situation_of_anchor(label)
+    )
+  })
+}
+
+.ynow_fni_as_nearest_situation <- function(span, anchors, window = 64L) {
+  if (!length(anchors)) return(NULL)
+  best <- NULL
+  best_gap <- Inf
+  for (an in anchors) {
+    gap <- .ynow_fni_as_gap(span$start, span$end, an$start, an$end)
+    if (!is.finite(gap) || gap > as.numeric(window)) next
+    if (gap < best_gap) {
+      best_gap <- gap
+      best <- an$situation
+    }
+  }
+  best
+}
+
+#' Copy polarity from the number the materials printed. NULL = do not fire.
+.ynow_fni_as_resolve_compound <- function(st, match) {
+  rule <- .ynow_fni_as_chr(st$polarity_rule, "fixed")
+  intens <- .ynow_fni_as_chr(st$intensity, "mid")
+  if (identical(rule, "band")) return(list(polarity = "band", intensity = intens))
+  if (identical(rule, "fixed")) {
+    return(list(
+      polarity = .ynow_fni_as_chr(st$polarity, "neutral"),
+      intensity = intens
+    ))
+  }
+  groups <- match$groups %||% character(0)
+  sign <- if (length(groups) >= 1L) groups[[1]] else ""
+  num_tok <- if (length(groups) >= 2L) groups[[2]] else ""
+  num <- suppressWarnings(as.numeric(gsub(",", "", num_tok, fixed = TRUE)))
+  if (!is.finite(num)) return(NULL)
+  neg <- grepl("^[-−－(（]", sign)
+  pos <- grepl("^[+＋]", sign)
+  if (identical(rule, "explicit_sign")) {
+    if (!neg && !pos) return(NULL)
+    pol <- if (neg) "down" else "up"
+  } else {
+    pol <- if (neg || num < 0) "down" else if (abs(num) < 1e-9) "flat" else "up"
+  }
+  list(polarity = pol, intensity = intens)
+}
+
+.ynow_fni_as_stance_bucket_add <- function(bucket, term, polarity, intensity, span,
+                                           channel, situation, horizon) {
+  key <- paste(term, polarity, sep = "\001")
+  piece <- list(start = span$start, end = span$end)
+  if (!exists(key, envir = bucket, inherits = FALSE)) {
+    assign(key, list(
+      term = term,
+      polarity = polarity,
+      intensity = intensity,
+      char_start = span$start,
+      char_end = span$end,
+      spans = list(piece),
+      channel = channel,
+      situation = situation,
+      horizon = horizon
+    ), envir = bucket)
+    return(invisible(TRUE))
+  }
+  cur <- get(key, envir = bucket)
+  cur$spans[[length(cur$spans) + 1L]] <- piece
+  assign(key, cur, envir = bucket)
+  invisible(TRUE)
+}
+
 .ynow_fni_as_match_stance <- function(para_text, stance) {
   txt <- as.character(para_text %||% "")[1]
-  hits <- list()
-  seen <- character(0)
+  bucket <- new.env(parent = emptyenv())
+  order <- character(0)
+  anchors <- NULL
   for (st in stance %||% list()) {
     term <- .ynow_fni_as_chr(st$term)
-    if (!nzchar(term) || term %in% seen) next
+    if (!nzchar(term)) next
+    is_compound <- identical(.ynow_fni_as_chr(st$match, "term"), "compound") &&
+      nzchar(.ynow_fni_as_chr(st$pattern))
+    if (is_compound) {
+      ms <- .ynow_fni_as_regex_matches(txt, .ynow_fni_as_chr(st$pattern))
+      ms <- Filter(Negate(is.null), ms)
+      for (m in ms) {
+        if (isTRUE(ynow_fni_stance_span_is_false_hit(txt, m$start, m$end))) next
+        resolved <- .ynow_fni_as_resolve_compound(st, m)
+        if (is.null(resolved)) next
+        key <- paste(term, resolved$polarity, sep = "\001")
+        if (!key %in% order) order <- c(order, key)
+        .ynow_fni_as_stance_bucket_add(
+          bucket, term, resolved$polarity, resolved$intensity, m,
+          channel = .ynow_fni_as_chr(st$channel, "ir_slide"),
+          situation = .ynow_fni_as_chr(st$situation, "performance"),
+          horizon = .ynow_fni_as_chr(st$horizon, "current")
+        )
+      }
+      next
+    }
     spans <- if (grepl("^[A-Za-z]", term)) {
       esc <- gsub("([.|()\\^{}+*?\\[\\]\\\\])", "\\\\\\1", term, perl = TRUE)
       .ynow_fni_as_spans(txt, paste0("(?<![A-Za-z0-9])", esc, "(?![A-Za-z0-9])"), fixed = FALSE)
@@ -110,17 +272,29 @@
     }
     spans <- Filter(Negate(is.null), spans)
     if (!length(spans)) next
-    seen <- c(seen, term)
-    hits[[length(hits) + 1L]] <- list(
-      term = term,
-      polarity = .ynow_fni_as_chr(st$polarity, "neutral"),
-      intensity = .ynow_fni_as_chr(st$intensity, "mid"),
-      char_start = spans[[1]]$start,
-      char_end = spans[[1]]$end,
-      spans = spans
-    )
+    need_anchor <- if (is.null(st$require_anchor)) TRUE else isTRUE(st$require_anchor)
+    window <- as.integer(st$anchor_window %||% 64L)
+    if (!is.finite(window) || window < 0L) window <- 64L
+    if (need_anchor && is.null(anchors)) anchors <- .ynow_fni_as_situation_anchors(txt)
+    for (sp in spans) {
+      if (isTRUE(ynow_fni_stance_span_is_false_hit(txt, sp$start, sp$end))) next
+      situation <- .ynow_fni_as_chr(st$situation)
+      if (need_anchor) {
+        situation <- .ynow_fni_as_nearest_situation(sp, anchors, window)
+        if (is.null(situation) || !nzchar(situation)) next
+      }
+      pol <- .ynow_fni_as_chr(st$polarity, "neutral")
+      key <- paste(term, pol, sep = "\001")
+      if (!key %in% order) order <- c(order, key)
+      .ynow_fni_as_stance_bucket_add(
+        bucket, term, pol, .ynow_fni_as_chr(st$intensity, "mid"), sp,
+        channel = .ynow_fni_as_chr(st$channel, "spoken"),
+        situation = situation,
+        horizon = .ynow_fni_as_chr(st$horizon, "current")
+      )
+    }
   }
-  hits
+  lapply(order, function(key) get(key, envir = bucket, inherits = FALSE))
 }
 
 .ynow_fni_as_match_role_cues <- function(para_text, role_cues) {
