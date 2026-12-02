@@ -1,11 +1,11 @@
 source=shinyapps.io TheYNowApp
-bundleId=12887703
+bundleId=12894883
 appId=10907657
 url=https://hopesmasher1118.shinyapps.io/TheYNowApp/  # pragma: allowlist secret
-aligned_git=fdcee47dd103df5c7d767e0adf1b4c78077631d8
-commit=fdcee47dd103df5c7d767e0adf1b4c78077631d8
-short=fdcee47d
-message=chore: record shipped display version v28.82
-captured_at=2026-12-01T00:09:17Z
-display_version=v28.82
-note=Shipped v28.82 via deploy_app_21.R (cloud tip-ship / Actions). Live status=running; rsconnect bundleId=12887703.
+aligned_git=7cf0656faa1815e75bfebf5d2adc9ef579b8c56d
+commit=7cf0656faa1815e75bfebf5d2adc9ef579b8c56d
+short=7cf0656f
+message=chore: record shipped display version v28.83
+captured_at=2026-12-02T11:28:36Z
+display_version=v28.83
+note=Shipped v28.83 via deploy_app_21.R (cloud tip-ship / Actions). Live status=running; rsconnect bundleId=12894883.
