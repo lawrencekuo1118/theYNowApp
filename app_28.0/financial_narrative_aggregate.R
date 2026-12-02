@@ -98,7 +98,9 @@ ynow_fni_category_dimension_matrix <- function() {
   }
   if (!length(winners)) return("neutral")
   winners <- unique(winners)
-  if (length(winners) > 1L) "mixed" else winners[[1]]
+  dirs <- setdiff(winners, "neutral")
+  if (!length(dirs)) return("neutral")
+  if (length(dirs) > 1L) "mixed" else dirs[[1]]
 }
 
 #' Role after probability compare. Abstain → unknown (no forced fill).

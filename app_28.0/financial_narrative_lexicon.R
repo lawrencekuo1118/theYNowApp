@@ -7,7 +7,7 @@
 # Seeded from earnings_call_keyword_lexicon.R and expanded — not a
 # sentence-only order shortcut. Matrix scoring stays UI-hidden.
 
-.YNOW_FNI_LEXICON_VERSION <- "lexicon-assoc-3"
+.YNOW_FNI_LEXICON_VERSION <- "lexicon-assoc-4"
 
 .ynow_fni_lexicon_source_packs <- function() {
   if (exists("ynow_fni_lexicon_entity_gazetteer", mode = "function")) return(invisible(TRUE))
@@ -61,10 +61,65 @@ ynow_fni_lexicon_empty <- function() {
   )
 }
 
-#' Built-in stance seed (zh-TW + en-US) — adjectives / direction / confidence.
-.ynow_fni_lexicon_stance_seed <- function() {
+#' Anchors for a disclosed 法說會／earnings line.
+#' Orders, customers, supply chain, reported results, or guidance the
+#' materials actually name. A mood word with none of these nearby does not fire.
+#' Longer phrases are listed before their prefixes.
+ynow_fni_stance_situation_anchor_pattern <- function() {
+  paste(
+    c(
+      "在手訂單", "訂單能見度", "接單",
+      "backlog", "bookings", "\\borders\\b",
+      "customers?", "客戶",
+      "supply\\s+chain", "suppliers?", "供應鏈", "供應商", "上游",
+      "合併營收", "營業收入", "營收",
+      "營業毛利率", "營業毛利", "毛利率", "毛利",
+      "營業利益率", "營業利益", "營業費用率",
+      "每股盈餘", "\\bEPS\\b",
+      "年增率", "\\bYoY\\b", "\\bQoQ\\b", "\\bCAGR\\b",
+      "營運展望", "展望", "指引", "guidance", "outlook"
+    ),
+    collapse = "|"
+  )
+}
+
+.ynow_fni_lexicon_stance_row <- function(term, lang, polarity, intensity = "mid",
+                                         situation = "", channel = "spoken",
+                                         match = "term", pattern = "",
+                                         polarity_rule = "fixed",
+                                         require_anchor = TRUE,
+                                         anchor_window = 64L,
+                                         horizon = "current",
+                                         unit = "percent") {
+  list(
+    term = term,
+    lang = lang,
+    polarity = polarity,
+    intensity = intensity,
+    situation = situation,
+    channel = channel,
+    match = match,
+    pattern = pattern,
+    polarity_rule = polarity_rule,
+    require_anchor = isTRUE(require_anchor),
+    anchor_window = as.integer(anchor_window),
+    horizon = horizon,
+    unit = unit
+  )
+}
+
+#' Direction words already in the seed list. They fire only when the same
+#' sentence discloses orders, customers, supply chain, results, or guidance.
+#' A mood word standing alone is not a disclosed line.
+.ynow_fni_lexicon_stance_adjectives <- function() {
   row <- function(term, lang, polarity, intensity = "mid") {
-    list(term = term, lang = lang, polarity = polarity, intensity = intensity)
+    .ynow_fni_lexicon_stance_row(
+      term, lang, polarity, intensity,
+      channel = "spoken",
+      match = "term",
+      polarity_rule = "fixed",
+      require_anchor = TRUE
+    )
   }
   list(
     row("上漲", "zh-TW", "up"),
@@ -93,6 +148,138 @@ ynow_fni_lexicon_empty <- function() {
     row("declined", "en", "down"),
     row("increased", "en", "up"),
     row("decreased", "en", "down")
+  )
+}
+
+#' Compounds taken from crawled 法說／IR slides (label plus the number disclosed).
+#' Polarity copies the disclosure. It does not add a separate score:
+#' - sign_of_rate: 年增率, YoY, QoQ, or CAGR together with a percent or pts.
+#'   Explicit minus or parentheses → down. Zero → flat. An unsigned non-zero
+#'   percent on that label → up. The label alone does not fire.
+#' - explicit_sign: ppts fire only when the slide prints + or −. Unsigned ppts do not fire.
+#' - band: 營運展望 ranges and 毛利率／費用率 ± bands stay polarity "band"
+#'   (aggregate keeps that neutral). The range is what was disclosed; no side is added.
+#' Bare growth / 增加 / 減少 / 下降 are not entries (8-K cover and cash-flow lines).
+.ynow_fni_lexicon_stance_compounds <- function() {
+  row <- function(...) {
+    .ynow_fni_lexicon_stance_row(..., match = "compound", require_anchor = FALSE, channel = "ir_slide")
+  }
+  list(
+    row(
+      "perf_yoy_rate", "zh-TW", "signed", "mid",
+      situation = "performance",
+      pattern = paste0(
+        "年增率[\\s:：]{0,8}",
+        "([+＋\\-−－(（])?\\s*",
+        "(\\d+(?:\\.\\d+)?)\\s*[%％]"
+      ),
+      polarity_rule = "sign_of_rate",
+      horizon = "current",
+      unit = "percent"
+    ),
+    row(
+      "yoy_qoq_rate", "en", "signed", "mid",
+      situation = "performance",
+      pattern = paste0(
+        "(?<![A-Za-z])(?:YoY|QoQ|Y/Y|Q/Q)[\\s:：]{0,6}",
+        "([+＋\\-−－])?\\s*",
+        "(\\d+(?:\\.\\d+)?)\\s*(%|％|pts|ppts)(?![A-Za-z0-9])"
+      ),
+      polarity_rule = "sign_of_rate",
+      horizon = "current",
+      unit = "percent"
+    ),
+    row(
+      "yoy_qoq_rate", "en", "signed", "mid",
+      situation = "performance",
+      pattern = paste0(
+        "[(（]?\\s*([+＋\\-−－])?\\s*",
+        "(\\d+(?:\\.\\d+)?)\\s*[%％]\\s*",
+        "(?:YoY|QoQ|Y/Y|Q/Q)(?![A-Za-z])"
+      ),
+      polarity_rule = "sign_of_rate",
+      horizon = "current",
+      unit = "percent"
+    ),
+    row(
+      "perf_annual_growth", "zh-TW", "signed", "mid",
+      situation = "performance",
+      pattern = paste0(
+        "年成長[\\s:：]{0,6}",
+        "([+＋\\-−－])?\\s*",
+        "(\\d+(?:\\.\\d+)?)\\s*[%％]"
+      ),
+      polarity_rule = "sign_of_rate",
+      horizon = "current",
+      unit = "percent"
+    ),
+    row(
+      "yoy_qoq_lift", "zh-TW", "up", "mid",
+      situation = "performance",
+      pattern = "(?<![A-Za-z])(?:YoY|QoQ)\\s*提升",
+      polarity_rule = "fixed",
+      horizon = "current",
+      unit = "word"
+    ),
+    row(
+      "guidance_revenue_band", "zh-TW", "band", "mid",
+      situation = "guidance",
+      pattern = paste0(
+        "營運展望[\\s\\S]{0,240}?",
+        "\\d[\\d,\\.]*\\s*[億元%％]",
+        "[\\s\\S]{0,48}?[~～\\-–—至到]",
+        "[\\s\\S]{0,24}?\\d"
+      ),
+      polarity_rule = "band",
+      horizon = "current",
+      unit = "band"
+    ),
+    row(
+      "margin_pm_band", "zh-TW", "band", "mid",
+      situation = "guidance",
+      pattern = paste0(
+        "(?:合併)?(?:毛利率|營業費用率|營業利益率|營業毛利率)",
+        "[\\s:：]{0,16}",
+        "\\d+(?:\\.\\d+)?\\s*[%％]\\s*±\\s*",
+        "\\d+(?:\\.\\d+)?\\s*[%％]?"
+      ),
+      polarity_rule = "band",
+      horizon = "current",
+      unit = "band"
+    ),
+    row(
+      "margin_ppts", "en", "signed", "mid",
+      situation = "performance",
+      pattern = paste0(
+        "(?:毛利率|營業利益率|營業毛利率|營業費用率|(?<![A-Za-z])margin)",
+        "[\\s\\S]{0,48}?",
+        "([+＋\\-−－])\\s*",
+        "(\\d+(?:\\.\\d+)?)\\s*ppts\\b"
+      ),
+      polarity_rule = "explicit_sign",
+      horizon = "current",
+      unit = "ppts"
+    ),
+    row(
+      "cagr_rate", "en", "signed", "mid",
+      situation = "performance",
+      pattern = paste0(
+        "(?<![A-Za-z])(?:\\d+\\s*年\\s*)?CAGR[\\s:：]{0,16}",
+        "([+＋\\-−－])?\\s*",
+        "(\\d+(?:\\.\\d+)?)\\s*[%％]"
+      ),
+      polarity_rule = "sign_of_rate",
+      horizon = "multi_year",
+      unit = "percent"
+    )
+  )
+}
+
+#' Stance package: direction words tied to a disclosed topic, plus IR label+number cues.
+.ynow_fni_lexicon_stance_seed <- function() {
+  c(
+    .ynow_fni_lexicon_stance_adjectives(),
+    .ynow_fni_lexicon_stance_compounds()
   )
 }
 
@@ -287,7 +474,7 @@ ynow_fni_lexicon_load <- function(industry_key = "",
   lex$traps <- .ynow_fni_lexicon_traps_from_ec()
   lex$industry_key <- key
   lex$industry_noun_pack_count <- length(ynow_fni_lexicon_industry_noun_packs())
-  lex$seed_note <- "ec_keyword_bridge+gazetteer+industry_nouns+association_priors"
+  lex$seed_note <- "ec_keyword_bridge+gazetteer+industry_nouns+association_priors+situation_stance"
   if (exists("ynow_ec_keyword_lexicon", mode = "function")) {
     ec <- tryCatch(ynow_ec_keyword_lexicon(), error = function(e) NULL)
     if (is.list(ec)) lex$ec_lexicon_version <- .ynow_fni_lex_chr(ec$version, "3")

@@ -31,6 +31,11 @@ Thumbs.db
 !.cursor/environment.json
 audit_logs/
 
+# FNI stance accumulate bodies (re-run locally). The fixture sample stays versioned.
+app_28.0/data/fni_stance_accumulate/*
+!app_28.0/data/fni_stance_accumulate/fixtures/
+!app_28.0/data/fni_stance_accumulate/fixtures/**
+
 # Local secrets — never commit
 .Renviron
 *.Renviron
