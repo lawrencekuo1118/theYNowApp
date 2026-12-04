@@ -5,7 +5,9 @@
 # not a scrape target of their site): CEO outlook / CFO near-term guidance /
 # CapEx & capital plan / analyst Q&A themes. Product sources (ranked):
 # licensed transcript API (env key) → SEC EDGAR 8-K/6-K body (Item 2.02) →
-# company IR link-out → Seeking Alpha HTML scrape as **last-resort** only
+# company IR link-out (human outbound) → allow-listed ir_pdf_html when a known
+# URL clears host + robots + ToS (fuller than an 8-K cover) → Seeking Alpha
+# HTML scrape as **last-resort** only
 # (credibility = last_resort; third-party HTML — not official IR).
 # Never invent backlog / bookings / CapEx amounts. Honest empty when all fail.
 
@@ -751,6 +753,38 @@ ynow_us_ec_sec_catalog_row <- function(ticker) {
   )
 }
 
+#' TRUE when an allow-listed IR body should replace a short 8-K cover.
+#' Licensed results are not passed here. A long 8-K that already has Q&A stays.
+.ynow_us_ec_prefer_ir_over_sec_cover <- function(sec, ir) {
+  if (!is.list(ir) || !isTRUE(ir$ok) || !identical(.ynow_us_ec_chr(ir$status), "ok")) {
+    return(FALSE)
+  }
+  ir_txt <- .ynow_us_ec_chr(ir$transcript_text)
+  if (!nzchar(ir_txt)) ir_txt <- .ynow_us_ec_chr(ir$excerpt)
+  if (!nzchar(ir_txt)) return(FALSE)
+  if (!is.list(sec) || !isTRUE(sec$ok) || !identical(.ynow_us_ec_chr(sec$status), "ok")) {
+    return(TRUE)
+  }
+  sec_txt <- .ynow_us_ec_chr(sec$transcript_text)
+  if (!nzchar(sec_txt)) sec_txt <- .ynow_us_ec_chr(sec$excerpt)
+  if (nchar(ir_txt) <= nchar(sec_txt)) return(FALSE)
+  nchar(sec_txt) < 2500L &&
+    !grepl("Question-and-Answer|Q&A Session|問答", sec_txt, ignore.case = TRUE)
+}
+
+.ynow_us_ec_attach_ir_gate <- function(res, ir) {
+  if (!is.list(res) || !is.list(ir)) return(res)
+  mode <- .ynow_us_ec_chr(ir$failure_mode)
+  if (!nzchar(mode) || identical(mode, "known_url_missing") || identical(mode, "ir_fetch_off")) {
+    return(res)
+  }
+  res$ir_failure_mode <- mode
+  res$ir_gates <- if (is.list(ir$gates)) ir$gates else list()
+  res$ir_outbound_url <- .ynow_us_ec_chr(ir$outbound_url)
+  if (isTRUE(ir$human_outbound)) res$human_outbound <- TRUE
+  res
+}
+
 #' Fetch US earnings-call disclosure for BBLab order research.
 #' @return list with facts fields (backlog/bookings/…) plus meta links.
 ynow_us_earnings_call_fetch <- function(ticker) {
@@ -776,22 +810,36 @@ ynow_us_earnings_call_fetch <- function(ticker) {
     }
     res
   }
-  # Durable stack: licensed transcript API → SEC 8-K/6-K → SA last-resort.
-  # Company IR remains human outbound (meta_links$ir_url) — gap: no automatable IR scrape.
+  # Durable stack: licensed transcript API → SEC 8-K/6-K → allow-listed IR
+  # (only when it is fuller than an 8-K cover) → SA last-resort.
+  # company_ir stays a human outbound link (meta_links$ir_url).
   # 1) Licensed API when key present (env only — never committed).
   api_key <- .ynow_us_ec_api_key()
   if (nzchar(api_key)) {
     licensed <- tryCatch(.ynow_us_ec_from_fmp(tk, api_key), error = function(e) NULL)
     if (isTRUE(usable(licensed))) {
+      licensed$tos_class <- "licensed"
       return(c(.us_ec_finalize(licensed), meta_links))
     }
   }
   # 2) SEC 8-K / 6-K primary body (Item 2.02 when titled).
   sec <- tryCatch(.ynow_us_ec_from_sec_8k(tk), error = function(e) NULL)
+  # 3) Allow-listed IR PDF/HTML. Unknown hosts are not requested.
+  ir <- NULL
+  if (exists("ynow_fni_ir_pdf_html_fetch", mode = "function")) {
+    ir <- tryCatch(ynow_fni_ir_pdf_html_fetch(tk), error = function(e) NULL)
+  }
+  if (isTRUE(.ynow_us_ec_prefer_ir_over_sec_cover(sec, ir))) {
+    ir$tos_class <- .ynow_us_ec_chr(ir$tos_class, "robots_allow")
+    if (isTRUE(usable(sec))) ir$sec_cover_deferred <- TRUE
+    return(c(.us_ec_finalize(ir), meta_links))
+  }
   if (isTRUE(usable(sec))) {
+    sec$tos_class <- "official_public"
+    sec <- .ynow_us_ec_attach_ir_gate(sec, ir)
     return(c(.us_ec_finalize(sec), meta_links))
   }
-  # 3) Seeking Alpha HTML — last-resort only (third-party; not official IR).
+  # 4) Seeking Alpha HTML — last-resort only (third-party; not official IR).
   if (exists("ynow_sa_earnings_call_fetch_last_resort", mode = "function")) {
     sa <- tryCatch(
       ynow_sa_earnings_call_fetch_last_resort(tk, extract_fun = .ynow_us_ec_extract_facts),
@@ -801,8 +849,19 @@ ynow_us_earnings_call_fetch <- function(ticker) {
       return(c(.us_ec_finalize(sa), meta_links))
     }
   }
-  # 4) Honest empty + outbound IR / SEC / SA links for humans.
-  c(.ynow_us_ec_empty(tk, "no_transcript_or_8k_or_sa"), meta_links)
+  # 5) Honest empty + outbound IR / SEC / SA links for humans.
+  empty <- .ynow_us_ec_empty(tk, "no_transcript_or_8k_or_sa")
+  empty$tos_class <- "human_outbound"
+  empty <- .ynow_us_ec_attach_ir_gate(empty, ir)
+  if (nzchar(.ynow_us_ec_chr(empty$ir_failure_mode))) {
+    empty$failure_mode <- empty$ir_failure_mode
+    empty$gates <- empty$ir_gates
+  } else {
+    sa_off <- tolower(trimws(Sys.getenv("YNOW_SA_SCRAPE", unset = "1"))) %in%
+      c("0", "false", "no", "off")
+    empty$failure_mode <- if (sa_off) "last_resort_disabled" else "preferred_empty"
+  }
+  c(empty, meta_links)
 }
 
 #' Shape for payload$order_disclosures$earnings_call → 業務拆解 order research.
@@ -848,7 +907,11 @@ ynow_us_earnings_call_to_disclosure <- function(fetched) {
     status = .ynow_us_ec_chr(fetched$status, "empty"),
     sa_url = .ynow_us_ec_chr(fetched$sa_url),
     sec_url = .ynow_us_ec_chr(fetched$sec_url),
-    ir_url = .ynow_us_ec_chr(fetched$ir_url)
+    ir_url = .ynow_us_ec_chr(fetched$ir_url),
+    failure_mode = .ynow_us_ec_chr(fetched$failure_mode),
+    ir_failure_mode = .ynow_us_ec_chr(fetched$ir_failure_mode),
+    tos_class = .ynow_us_ec_chr(fetched$tos_class),
+    human_outbound = isTRUE(fetched$human_outbound)
   )
   out <- c(out, .ynow_ec_kw_disclosure_fields(fetched))
   out$supply_report <- ynow_supply_report_carry(fetched$supply_report)
