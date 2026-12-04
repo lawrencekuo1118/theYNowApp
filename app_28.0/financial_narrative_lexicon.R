@@ -181,9 +181,11 @@ ynow_fni_stance_situation_anchor_pattern <- function() {
       "yoy_qoq_rate", "en", "signed", "mid",
       situation = "performance",
       pattern = paste0(
-        "(?<![A-Za-z])(?:YoY|QoQ|Y/Y|Q/Q)[\\s:：]{0,6}",
+        # PDF extract often glues the unit to the next label: 0.1ptsYoY / -0.2pts.
+        "(?:(?<=pts)|(?<![A-Za-z]))(?:YoY|QoQ|Y/Y|Q/Q)[\\s:：]{0,6}",
         "([+＋\\-−－])?\\s*",
-        "(\\d+(?:\\.\\d+)?)\\s*(%|％|pts|ppts)(?![A-Za-z0-9])"
+        "(\\d+(?:\\.\\d+)?)\\s*",
+        "(?:(?:%|％)(?![A-Za-z0-9])|(?:pts|ppts)(?=(?:YoY|QoQ|Y/Y|Q/Q)|(?![A-Za-z0-9])))"
       ),
       polarity_rule = "sign_of_rate",
       horizon = "current",

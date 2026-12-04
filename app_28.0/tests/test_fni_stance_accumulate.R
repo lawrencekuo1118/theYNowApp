@@ -70,6 +70,19 @@ check("年增率 with a minus copies down", {
 })
 check("YoY unsigned percent copies up", has(hits_of("YoY 18.3%"), "yoy_qoq_rate", "up"))
 check("YoY minus pts copies down", has(hits_of("YoY -0.2pts"), "yoy_qoq_rate", "down"))
+glued_txt <- "QoQ\n0.1ptsYoY\n-0.2pts"
+glued <- hits_of(glued_txt)
+glued_spans <- function(pol) {
+  unlist(lapply(glued, function(h) {
+    if (!identical(h$polarity, pol)) return(character(0))
+    vapply(h$spans, function(sp) substr(glued_txt, sp$start, sp$end), character(1))
+  }), use.names = FALSE)
+}
+check("PDF-glued ptsYoY keeps both the unsigned pts and the signed YoY pts", {
+  any(grepl("0.1pts", glued_spans("up"), fixed = TRUE)) &&
+    any(grepl("-0.2pts", glued_spans("down"), fixed = TRUE)) &&
+    !any(grepl("-0.2", glued_spans("up"), fixed = TRUE))
+})
 both <- hits_of("QoQ 10.4% YoY -0.2pts")
 check("signed YoY and QoQ in one line keep both directions", {
   has(both, "yoy_qoq_rate", "up") && has(both, "yoy_qoq_rate", "down")
