@@ -298,6 +298,96 @@ check("per-host interval blocks a live document fetch", {
 ynow_fni_rate_reset()
 ynow_fni_known_urls_reset()
 
+auth_url <- "https://ir-fixture.example:443@evil.example/static/transcripts/q.html"
+auth_hit <- ynow_fni_ir_pdf_html_fetch(
+  "MSFT", url = auth_url, html = html_body, robots_txt = robots_allow
+)
+dot_hit <- ynow_fni_mops_str_direct_fetch(
+  "2330",
+  url = "https://doc.twse.com.tw/nas/STR/../secret.pdf",
+  pdf_text = mops_text,
+  robots_txt = robots_allow
+)
+enc_hit <- ynow_fni_mops_str_direct_fetch(
+  "2330",
+  url = "https://doc.twse.com.tw/nas/STR/%2e%2e/secret.pdf",
+  pdf_text = mops_text,
+  robots_txt = robots_allow
+)
+check("userinfo and dot-segments never match the allow-list", {
+  live_hits == 0L &&
+    isFALSE(auth_hit$fetched_document) && identical(auth_hit$failure_mode, "robots_or_tos_block") &&
+    isFALSE(dot_hit$fetched_document) && identical(dot_hit$failure_mode, "robots_or_tos_block") &&
+    isFALSE(enc_hit$fetched_document) && identical(enc_hit$failure_mode, "robots_or_tos_block")
+})
+port_ok <- ynow_fni_mops_str_direct_fetch(
+  "2330",
+  url = "https://doc.twse.com.tw:443/nas/STR/233020261104M001.pdf",
+  pdf_text = mops_text,
+  robots_txt = robots_allow
+)
+check("port 443 is canonicalized onto the allow-listed host", {
+  isTRUE(port_ok$ok) &&
+    identical(port_ok$url, "https://doc.twse.com.tw/nas/STR/233020261104M001.pdf")
+})
+trick_robots <- paste(
+  "User-agent: *",
+  "Disallow: /static/transcripts/",
+  "",
+  "User-agent: app",
+  "Allow: /",
+  "",
+  "User-agent: research",
+  "Allow: /",
+  "",
+  "User-agent: aware",
+  "Allow: /",
+  sep = "\n"
+)
+trick <- ynow_fni_ir_pdf_html_fetch(
+  "MSFT",
+  url = "https://ir-fixture.example/static/transcripts/q.html",
+  html = html_body,
+  robots_txt = trick_robots
+)
+check("short robots tokens do not override User-agent: *", {
+  isFALSE(trick$ok) && identical(trick$failure_mode, "robots_or_tos_block") &&
+    identical(trick$fetched_document, FALSE)
+})
+
+live_calls <- character(0)
+options(ynow.fni.http_get = function(url) {
+  live_calls <<- c(live_calls, url)
+  if (grepl("/robots.txt", url, fixed = TRUE)) {
+    return(list(status = 200L, body = "User-agent: *\nAllow: /static/transcripts/\n", error = ""))
+  }
+  list(
+    status = 200L,
+    body = "<p>CEO: Question-and-Answer Session. Backlog of $1.2 billion.</p>",
+    error = ""
+  )
+})
+ynow_fni_rate_reset()
+same <- ynow_fni_ir_pdf_html_fetch(
+  "MSFT", url = "https://ir-fixture.example/static/transcripts/live.html"
+)
+again <- ynow_fni_ir_pdf_html_fetch(
+  "MSFT", url = "https://ir-fixture.example/static/transcripts/live.html"
+)
+options(ynow.fni.http_get = function(url) {
+  live_hits <<- live_hits + 1L
+  stop(paste("live http not allowed in this test:", url))
+})
+check("one call may fetch robots and the document", {
+  isTRUE(same$ok) &&
+    grepl("Question-and-Answer Session", same$transcript_text %||% "", fixed = TRUE) &&
+    length(live_calls) == 2L &&
+    all(startsWith(live_calls, "https://ir-fixture.example/"))
+})
+check("the next call inside the interval does not request again", {
+  identical(again$failure_mode, "rate_limited") && length(live_calls) == 2L
+})
+
 Sys.setenv(
   YNOW_SA_SCRAPE = "1",
   YNOW_SA_SCRAPE_FIXTURE_HTML = file.path(app_dir, "tests/fixtures/sa_transcript_sample.html"),

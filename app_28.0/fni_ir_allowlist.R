@@ -147,17 +147,67 @@ ynow_fni_known_urls_for <- function(ticker, source_id) {
   !flag %in% c("0", "false", "no", "off")
 }
 
+.ynow_fni_pct_decode <- function(x) {
+  x <- .ynow_fni_chr(x)
+  if (!nzchar(x) || !grepl("%", x, fixed = TRUE)) return(x)
+  tryCatch(utils::URLdecode(x), error = function(e) "")
+}
+
+#' Collapse "." / ".." and percent-encoded segments. NULL if the path escapes root.
+.ynow_fni_normalize_path <- function(path) {
+  path <- .ynow_fni_pct_decode(path)
+  if (!nzchar(path) || grepl("[\\\\?#@\\r\\n\\t]", path, perl = TRUE)) return(NULL)
+  if (grepl("%", path, fixed = TRUE)) return(NULL)
+  segs <- strsplit(path, "/", fixed = TRUE)[[1]]
+  out <- character(0)
+  for (s in segs) {
+    if (!nzchar(s) || identical(s, ".")) next
+    if (identical(s, "..")) {
+      if (!length(out)) return(NULL)
+      out <- out[-length(out)]
+      next
+    }
+    out <- c(out, s)
+  }
+  paste0("/", paste(out, collapse = "/"))
+}
+
+#' Canonical https URL the client will request. Rejects userinfo, non-443 ports,
+#' and paths that leave the allow-list prefix after dot-segment resolution.
 .ynow_fni_parse_url <- function(url) {
   u <- trimws(.ynow_fni_chr(url))
   if (!grepl("^https://", u, ignore.case = TRUE)) return(NULL)
+  if (grepl("[\\s\\\\]", u, perl = TRUE)) return(NULL)
   rest <- sub("^https://", "", u, ignore.case = TRUE)
-  hostport <- sub("/.*", "", rest)
-  host <- tolower(sub(":.*$", "", hostport))
-  path <- sub("^[^/]*", "", rest)
-  if (!nzchar(path)) path <- "/"
-  path <- sub("[?#].*$", "", path)
-  if (!nzchar(host) || grepl("[*]", host)) return(NULL)
-  list(url = u, host = host, path = path)
+  if (grepl("@", rest, fixed = TRUE)) return(NULL)
+  hostport <- sub("[/?#].*", "", rest)
+  pathq <- sub("^[^/?#]*", "", rest)
+  pathq <- sub("#.*$", "", pathq)
+  query <- ""
+  if (grepl("?", pathq, fixed = TRUE)) {
+    query <- sub("^[^?]*\\?", "", pathq)
+    pathq <- sub("\\?.*$", "", pathq)
+  }
+  if (grepl(":", hostport, fixed = TRUE)) {
+    port <- sub("^.*:", "", hostport)
+    host <- tolower(sub(":.*$", "", hostport))
+    if (!identical(port, "443")) return(NULL)
+  } else {
+    host <- tolower(hostport)
+  }
+  if (!nzchar(host) || !grepl("^[a-z0-9.-]+$", host)) return(NULL)
+  if (grepl("^\\.|\\.\\.|\\.$", host)) return(NULL)
+  path <- .ynow_fni_normalize_path(if (!nzchar(pathq)) "/" else pathq)
+  if (is.null(path)) return(NULL)
+  if (nzchar(query)) {
+    query <- .ynow_fni_pct_decode(query)
+    if (!nzchar(query) || grepl("[\\r\\n\\\\@]", query, perl = TRUE) || grepl("://", query, fixed = TRUE)) {
+      return(NULL)
+    }
+  }
+  canon <- paste0("https://", host, path)
+  if (nzchar(query)) canon <- paste0(canon, "?", query)
+  list(url = canon, host = host, path = path)
 }
 
 .ynow_fni_rewrite_official_url <- function(url) {
@@ -246,15 +296,21 @@ ynow_fni_robots_allows <- function(robots_txt, path, ua = .YNOW_FNI_IR_UA) {
     return(list(allow = FALSE, detail = "robots_empty_or_unparsed"))
   }
   ua_l <- tolower(.ynow_fni_chr(ua))
+  # Product token only. A robots token must be a prefix of that token
+  # (length >= 8), not a substring of the comment in the UA.
+  product <- sub("[/ ].*$", "", ua_l)
   specific <- NULL
+  specific_n <- 0L
   star <- NULL
   for (g in groups) {
     agents <- tolower(g$agents)
     if (any(agents == "*")) star <- g
-    if (any(nzchar(agents) & agents != "*" & vapply(agents, function(a) {
-      nzchar(a) && grepl(a, ua_l, fixed = TRUE)
-    }, logical(1)))) {
-      specific <- g
+    for (a in agents) {
+      if (!nzchar(a) || identical(a, "*")) next
+      if (nchar(a) >= 8L && startsWith(product, a) && nchar(a) > specific_n) {
+        specific <- g
+        specific_n <- nchar(a)
+      }
     }
   }
   g <- if (!is.null(specific)) specific else star
@@ -404,6 +460,7 @@ ynow_fni_pdf_text_layer <- function(pdf_bytes) {
     httr::GET(
       url,
       httr::timeout(20),
+      httr::config(followlocation = 0L),
       httr::add_headers(`User-Agent` = .YNOW_FNI_IR_UA, Accept = "application/pdf,*/*;q=0.8")
     ),
     error = function(e) e
@@ -428,6 +485,7 @@ ynow_fni_pdf_text_layer <- function(pdf_bytes) {
     httr::GET(
       url,
       httr::timeout(12),
+      httr::config(followlocation = 0L),
       httr::add_headers(`User-Agent` = .YNOW_FNI_IR_UA, Accept = "text/html,application/pdf;q=0.9,*/*;q=0.8")
     ),
     error = function(e) e
@@ -467,6 +525,7 @@ ynow_fni_pdf_text_layer <- function(pdf_bytes) {
   status <- suppressWarnings(as.integer(status)[1])
   if (!is.finite(status) || status == 0L) return("http_5xx")
   if (status == 429L) return("rate_limited")
+  if (status >= 300L && status < 400L) return("robots_or_tos_block")
   if (status >= 500L) return("http_5xx")
   if (status >= 400L) return("http_4xx")
   ""
@@ -513,19 +572,23 @@ ynow_fni_fetch_gated <- function(ticker,
     nzchar(Sys.getenv("YNOW_FNI_PDF_TEXT_FIXTURE", unset = ""))
 
   robots_gate <- NULL
+  # One interval covers robots.txt and the document in this call.
+  # A later call inside the window is rate_limited before any request.
+  live_slot <- FALSE
   if (is.null(robots_body)) {
     if (fixture_body && identical(row$tos_class, "official_public")) {
       robots_gate <- list(allow = TRUE, detail = "fixture_official_robots_unspecified")
     } else if (fixture_body) {
       return(.ynow_fni_blocked(
-        ticker, source_id, rewritten, "robots_or_tos_block", "robots",
+        ticker, source_id, parts$url, "robots_or_tos_block", "robots",
         "robots_txt_required", tos_class = "human_outbound"
       ))
     } else if (isTRUE(.ynow_fni_host_rate_limited(parts$host))) {
-      return(.ynow_fni_blocked(ticker, source_id, rewritten, "rate_limited", "rate_limited", parts$host))
+      return(.ynow_fni_blocked(ticker, source_id, parts$url, "rate_limited", "rate_limited", parts$host))
     } else {
-      robots_url <- paste0("https://", parts$host, "/robots.txt")
+      live_slot <- TRUE
       .ynow_fni_host_rate_mark(parts$host)
+      robots_url <- paste0("https://", parts$host, "/robots.txt")
       got <- .ynow_fni_http_get(robots_url)
       st <- .ynow_fni_status_failure(got$status)
       if (nzchar(st)) {
@@ -575,10 +638,12 @@ ynow_fni_fetch_gated <- function(ticker,
     !nzchar(Sys.getenv("YNOW_FNI_HTML_FIXTURE", unset = "")) &&
     !nzchar(Sys.getenv("YNOW_FNI_PDF_TEXT_FIXTURE", unset = ""))
   if (isTRUE(need_live_doc)) {
-    if (isTRUE(.ynow_fni_host_rate_limited(parts$host))) {
-      return(.ynow_fni_blocked(ticker, source_id, rewritten, "rate_limited", "rate_limited", parts$host))
+    if (!isTRUE(live_slot)) {
+      if (isTRUE(.ynow_fni_host_rate_limited(parts$host))) {
+        return(.ynow_fni_blocked(ticker, source_id, parts$url, "rate_limited", "rate_limited", parts$host))
+      }
+      .ynow_fni_host_rate_mark(parts$host)
     }
-    .ynow_fni_host_rate_mark(parts$host)
     if (identical(kind, "pdf")) {
       got <- .ynow_fni_http_get_raw(parts$url)
       doc_status <- got$status
