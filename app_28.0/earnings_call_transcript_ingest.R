@@ -6,7 +6,7 @@
 # Prefer licensed / official / robots-safe public sources; document fallbacks.
 # Stub: YNOW_EC_TRANSCRIPT_STUB=1 (offline tests; no network).
 
-.YNOW_EC_TRANSCRIPT_PLAN_VERSION <- "1"
+.YNOW_EC_TRANSCRIPT_PLAN_VERSION <- "2"
 
 .ynow_ec_ti_chr <- function(x, default = "") {
   v <- as.character(x %||% default)[1]
@@ -27,27 +27,32 @@ ynow_ec_transcript_market <- function(ticker) {
 
 #' Ranked source plan (legal / durability notes). Offline-safe; no network.
 #' @return data.frame with columns: market, rank, source_id, automation,
-#'   credibility, legal_note, fallback_note
+#'   credibility, tos_class, legal_note, fallback_note
 ynow_ec_transcript_source_plan <- function(market = c("US", "TW")) {
   market <- toupper(as.character(market)[1])
   if (!market %in% c("US", "TW")) market <- "US"
   if (identical(market, "US")) {
     return(data.frame(
       market = "US",
-      rank = 1:4,
-      source_id = c("licensed_api", "sec_8k", "company_ir", "seeking_alpha_html"),
-      automation = c("api", "api", "human_outbound", "last_resort_scrape"),
-      credibility = c("management", "filing", "management", "last_resort"),
+      rank = 1:5,
+      source_id = c(
+        "licensed_api", "sec_8k", "company_ir", "ir_pdf_html", "seeking_alpha_html"
+      ),
+      automation = c("api", "api", "human_outbound", "robots_allow", "last_resort_scrape"),
+      credibility = c("management", "filing", "management", "management", "last_resort"),
+      tos_class = c("licensed", "official_public", "human_outbound", "robots_allow", "last_resort"),
       legal_note = c(
         "Licensed FMP / transcript API via env key only; never commit secrets.",
         "SEC EDGAR public filings (fair-use User-Agent required by SEC).",
         "Company IR pages vary; ToS often block bots — human outbound only.",
+        "Allow-listed IR PDF/HTML only, after robots + ToS. Not a generic scraper.",
         "Third-party HTML; rate-limited; off with YNOW_SA_SCRAPE=0."
       ),
       fallback_note = c(
         "Skip when no YNOW_FMP_API_KEY / FMP_API_KEY / YNOW_TRANSCRIPT_API_KEY.",
-        "May be press release only (Item 2.02 / Exhibit 99); not always full Q&A.",
-        "Meta link only (Google IR query) — gap: no automatable IR scrape.",
+        "May be an 8-K cover (Item 2.02 / Exhibit 99); not always full Q&A.",
+        "Meta link only (Google IR query). Stays human outbound when IR fetch is blocked.",
+        "Known URL + host allow-list + robots. Else human outbound; 8-K cover may remain.",
         "Used only when preferred paths empty / unusable."
       ),
       stringsAsFactors = FALSE
@@ -55,26 +60,39 @@ ynow_ec_transcript_source_plan <- function(market = c("US", "TW")) {
   }
   data.frame(
     market = "TW",
-    rank = 1:4,
+    rank = 1:6,
     source_id = c(
       "fugle_earnings_memo",
       "finmoconf_presentation_pdf",
+      "mops_str_direct",
+      "company_ir_tw",
       "alphamemo_index",
       "seeking_alpha_html"
     ),
-    automation = c("scrape_allow", "scrape_allow", "human_outbound", "last_resort_scrape"),
-    credibility = c("estimate", "estimate", "estimate", "last_resort"),
+    automation = c(
+      "scrape_allow", "scrape_allow", "official_public",
+      "human_outbound", "human_outbound", "last_resort_scrape"
+    ),
+    credibility = c("estimate", "estimate", "estimate", "management", "estimate", "last_resort"),
+    tos_class = c(
+      "robots_allow", "robots_allow", "official_public",
+      "human_outbound", "human_outbound", "last_resort"
+    ),
     legal_note = c(
       "Fugle blog robots Allow / (Disallow /api/, /search).",
       "FinmoConf robots Allow /; Disallow /api/ — never call /api/. PDF often MOPS STR.",
+      "Direct doc.twse / mopsov /nas/STR/ only when the URL is already known.",
+      "Company IR / 法說頁 ToS vary — human outbound only.",
       "AlphaMemo Terms + robots forbid automated free-transcript harvest.",
       "Third-party HTML; rate-limited; off with YNOW_SA_SCRAPE=0."
     ),
     fallback_note = c(
       "Memo / ASR summary — not full official 法說 transcript.",
       "TW 法說 often PDF/IR only; zh preferred then en.",
+      "Used when FinmoConf discovery misses but a catalog/known STR URL exists.",
+      "Human outbound IR link. Not an automated scrape.",
       "Human outbound index / Google site query only.",
-      "Used only when Fugle + FinmoConf empty."
+      "Used only when Fugle + FinmoConf + known STR are empty."
     ),
     stringsAsFactors = FALSE
   )
@@ -118,18 +136,29 @@ ynow_ec_transcript_resolve_sources <- function(ticker) {
       flag <- tolower(trimws(Sys.getenv("YNOW_FINMOCONF_SCRAPE", unset = "1")))
       enabled <- !flag %in% c("0", "false", "no", "off")
       gate <- if (enabled) "finmoconf_on" else "finmoconf_off"
-    } else if (identical(sid, "company_ir") || identical(sid, "alphamemo_index")) {
+    } else if (identical(sid, "company_ir") || identical(sid, "company_ir_tw") ||
+                 identical(sid, "alphamemo_index")) {
       enabled <- TRUE
       gate <- "human_outbound_only"
     } else if (identical(sid, "sec_8k")) {
       enabled <- TRUE
       gate <- "sec_public"
+    } else if (identical(sid, "ir_pdf_html") || identical(sid, "mops_str_direct")) {
+      if (exists("ynow_fni_offline_gate", mode = "function")) {
+        g <- tryCatch(ynow_fni_offline_gate(ticker, sid), error = function(e) NULL)
+        enabled <- is.list(g) && isTRUE(g$enabled)
+        gate <- if (is.list(g)) .ynow_ec_ti_chr(g$gate, "known_url_missing") else "allowlist_unloaded"
+      } else {
+        enabled <- FALSE
+        gate <- "allowlist_unloaded"
+      }
     }
     rows[[length(rows) + 1L]] <- list(
       rank = as.integer(plan$rank[[i]]),
       source_id = sid,
       automation = plan$automation[[i]],
       credibility = plan$credibility[[i]],
+      tos_class = plan$tos_class[[i]],
       enabled = enabled,
       gate = gate,
       legal_note = plan$legal_note[[i]],
@@ -232,6 +261,9 @@ ynow_ec_transcript_text_from_result <- function(fetched) {
     cache_key = "",
     plan_version = .YNOW_EC_TRANSCRIPT_PLAN_VERSION,
     empty_reason = reason,
+    failure_mode = reason,
+    tos_class = "",
+    gates = list(),
     fetched = NULL,
     resolve = ynow_ec_transcript_resolve_sources(ticker)
   )
@@ -273,6 +305,9 @@ ynow_ec_transcript_text_from_result <- function(fetched) {
     cache_key = key,
     plan_version = .YNOW_EC_TRANSCRIPT_PLAN_VERSION,
     empty_reason = "",
+    failure_mode = "",
+    tos_class = if (identical(mkt, "TW")) "robots_allow" else "licensed",
+    gates = list(),
     fetched = list(
       ok = TRUE,
       status = "ok",
@@ -306,6 +341,18 @@ ynow_ec_transcript_text_from_result <- function(fetched) {
     cache_key = .ynow_ec_ti_chr(cache_key),
     plan_version = .YNOW_EC_TRANSCRIPT_PLAN_VERSION,
     empty_reason = .ynow_ec_ti_chr(fetched$empty_reason),
+    failure_mode = {
+      fm <- .ynow_ec_ti_chr(fetched$failure_mode)
+      if (!nzchar(fm) && !nzchar(trimws(text))) .ynow_ec_ti_chr(fetched$ir_failure_mode) else fm
+    },
+    tos_class = .ynow_ec_ti_chr(fetched$tos_class),
+    gates = {
+      g <- fetched$gates
+      if (!is.list(g)) g <- list()
+      extra <- fetched$ir_gates
+      if (is.list(extra) && length(extra)) g <- c(g, extra)
+      g
+    },
     fetched = fetched,
     resolve = ynow_ec_transcript_resolve_sources(ticker)
   )

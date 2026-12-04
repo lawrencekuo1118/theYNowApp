@@ -5,10 +5,12 @@
 #   1) Fugle 法說會備忘錄 HTML (Estimate; robots Allow /)
 #   2) FinmoConf company page → latest MOPS STR presentation PDF (zh then en)
 #      (Estimate; FinmoConf robots Allow / ; Disallow /api/; never call /api/)
+#   3) mops_str_direct when a known doc.twse / mopsov /nas/STR/ URL clears
+#      allow-list + robots (FinmoConf discovery miss). Not a generic crawl.
 # Analysis axis: among usable preferred hits, pick the **newest published/
-# event date** as primary (not an older mixed set). Tie-break: Fugle then FinmoConf.
-# AlphaMemo free-transcripts: human outbound only (robots /api/ + Terms forbid bots;
-# no AlphaMemo HTML/API scrape).
+# event date** as primary (not an older mixed set). Tie-break: Fugle, FinmoConf, then STR.
+# company_ir_tw and AlphaMemo free-transcripts: human outbound only
+# (AlphaMemo robots /api/ + Terms forbid bots; no AlphaMemo HTML/API scrape).
 # Last-resort: Seeking Alpha HTML only when preferred paths empty (credibility last_resort).
 # Fail closed / honest empty if Fugle + FinmoConf + SA fail. Never invent amounts.
 
@@ -25,6 +27,15 @@
 #' Canonical AlphaMemo public free-transcripts index (human outbound).
 ynow_tw_earnings_call_alphamemo_index_url <- function() {
   "https://www.alphamemo.ai/free-transcripts"
+}
+
+#' Company IR / 法說 Google query (human outbound; no scrape).
+ynow_tw_earnings_call_ir_search_url <- function(ticker) {
+  tk <- toupper(trimws(.ynow_tw_ec_chr(ticker)))
+  tk <- sub("\\.(TW|TWO)$", "", tk, ignore.case = TRUE)
+  if (!nzchar(tk)) return("")
+  q <- paste(tk, "法說會 簡報 investor relations")
+  paste0("https://www.google.com/search?q=", utils::URLencode(q, reserved = TRUE))
 }
 
 #' Optional Google query that helps a human find a ticker on AlphaMemo (no scrape).
@@ -137,7 +148,13 @@ ynow_tw_earnings_call_alphamemo_search_url <- function(ticker) {
     keyword_trap_flags = unique(c(
       .ynow_tw_ec_chr_vec(primary$keyword_trap_flags),
       .ynow_tw_ec_chr_vec(secondary$keyword_trap_flags)
-    ))
+    )),
+    transcript_text = {
+      t1 <- .ynow_tw_ec_chr(primary$transcript_text)
+      if (nzchar(t1)) t1 else .ynow_tw_ec_chr(secondary$transcript_text)
+    },
+    tos_class = .ynow_tw_ec_chr(primary$tos_class, .ynow_tw_ec_chr(secondary$tos_class)),
+    failure_mode = .ynow_tw_ec_chr(primary$failure_mode, .ynow_tw_ec_chr(secondary$failure_mode))
   )
 }
 
@@ -163,7 +180,8 @@ ynow_tw_earnings_call_fetch <- function(ticker) {
       ynow_sa_earnings_call_index_url(bare)
     } else {
       ""
-    }
+    },
+    ir_url = ynow_tw_earnings_call_ir_search_url(bare)
   )
   if (!nzchar(tk)) {
     return(c(.ynow_tw_ec_empty("", "blank_ticker"), meta_links))
@@ -210,6 +228,23 @@ ynow_tw_earnings_call_fetch <- function(ticker) {
       source_rank <- c(source_rank, 2L)
     }
   }
+  # Known STR URL only (catalog / operator). No host enumeration.
+  mops_gate <- NULL
+  if (exists("ynow_fni_mops_str_direct_fetch", mode = "function")) {
+    got_m <- tryCatch(
+      ynow_fni_mops_str_direct_fetch(bare),
+      error = function(e) NULL
+    )
+    if (isTRUE(usable(got_m))) {
+      preferred[[length(preferred) + 1L]] <- got_m
+      source_rank <- c(source_rank, 3L)
+    } else if (is.list(got_m)) {
+      mode <- .ynow_tw_ec_chr(got_m$failure_mode)
+      if (nzchar(mode) && !mode %in% c("known_url_missing", "ir_fetch_off")) {
+        mops_gate <- got_m
+      }
+    }
+  }
   if (length(preferred) >= 1L) {
     # Analysis axis = newest event/published date; tie-break Fugle then FinmoConf.
     ranked <- if (exists("ynow_ec_rank_by_event_date", mode = "function")) {
@@ -247,10 +282,28 @@ ynow_tw_earnings_call_fetch <- function(ticker) {
       if (exists("ynow_ec_stamp_info_updated", mode = "function")) {
         got_sa <- ynow_ec_stamp_info_updated(got_sa)
       }
+      if (is.list(mops_gate)) {
+        got_sa$mops_failure_mode <- .ynow_tw_ec_chr(mops_gate$failure_mode)
+        got_sa$gates <- mops_gate$gates
+        got_sa$outbound_url <- .ynow_tw_ec_chr(mops_gate$outbound_url)
+        got_sa$human_outbound <- TRUE
+      }
       return(c(got_sa, meta_links))
     }
   }
-  c(.ynow_tw_ec_empty(bare, "finmoconf_fugle_empty_alphamemo_human_only_sa_empty"), meta_links)
+  empty <- .ynow_tw_ec_empty(bare, "finmoconf_fugle_empty_alphamemo_human_only_sa_empty")
+  empty$tos_class <- "human_outbound"
+  empty$human_outbound <- TRUE
+  if (is.list(mops_gate)) {
+    empty$failure_mode <- .ynow_tw_ec_chr(mops_gate$failure_mode)
+    empty$gates <- mops_gate$gates
+    empty$outbound_url <- .ynow_tw_ec_chr(mops_gate$outbound_url)
+  } else {
+    sa_off <- tolower(trimws(Sys.getenv("YNOW_SA_SCRAPE", unset = "1"))) %in%
+      c("0", "false", "no", "off")
+    empty$failure_mode <- if (sa_off) "last_resort_disabled" else "preferred_empty"
+  }
+  c(empty, meta_links)
 }
 
 #' Shape for payload$order_disclosures$earnings_call (numeric facts only when stated).
@@ -284,7 +337,12 @@ ynow_tw_earnings_call_to_disclosure <- function(fetched) {
     finmoconf_zh_url = .ynow_tw_ec_chr(fetched$finmoconf_zh_url),
     finmoconf_en_url = .ynow_tw_ec_chr(fetched$finmoconf_en_url),
     sa_url = .ynow_tw_ec_chr(fetched$sa_url),
+    ir_url = .ynow_tw_ec_chr(fetched$ir_url),
     empty_reason = .ynow_tw_ec_chr(fetched$empty_reason, "human_browsable_only"),
+    failure_mode = .ynow_tw_ec_chr(fetched$failure_mode),
+    tos_class = .ynow_tw_ec_chr(fetched$tos_class),
+    human_outbound = isTRUE(fetched$human_outbound),
+    outbound_url = .ynow_tw_ec_chr(fetched$outbound_url),
     keyword_order_notes = .ynow_tw_ec_chr_vec(fetched$keyword_order_notes),
     keyword_supplier_notes = .ynow_tw_ec_chr_vec(fetched$keyword_supplier_notes),
     keyword_customer_notes = .ynow_tw_ec_chr_vec(fetched$keyword_customer_notes),

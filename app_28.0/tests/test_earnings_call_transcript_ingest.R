@@ -48,10 +48,14 @@ check("TW market detect bare", identical(ynow_ec_transcript_market("2330"), "TW"
 us_plan <- ynow_ec_transcript_source_plan("US")
 tw_plan <- ynow_ec_transcript_source_plan("TW")
 check("US plan has licensed_api first", {
-  identical(us_plan$source_id[[1]], "licensed_api") && nrow(us_plan) >= 4L
+  identical(us_plan$source_id[[1]], "licensed_api") &&
+    identical(us_plan$source_id[[4]], "ir_pdf_html") &&
+    identical(tail(us_plan$source_id, 1), "seeking_alpha_html")
 })
 check("TW plan has fugle first", {
-  identical(tw_plan$source_id[[1]], "fugle_earnings_memo") && nrow(tw_plan) >= 4L
+  identical(tw_plan$source_id[[1]], "fugle_earnings_memo") &&
+    identical(tw_plan$source_id[[3]], "mops_str_direct") &&
+    any(tw_plan$source_id == "company_ir_tw")
 })
 check("TW plan documents AlphaMemo human outbound", {
   any(tw_plan$source_id == "alphamemo_index" &
