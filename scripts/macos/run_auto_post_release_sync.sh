@@ -72,6 +72,15 @@ else
   exit 0
 fi
 
+# Local clear/pending rewrites must not block ff-only when origin lands a new marker.
+other_dirty="$(git status --porcelain --untracked-files=no | awk '$NF != "scripts/PENDING_MAC_SYNC.env" { print }' || true)"
+if [[ -n "$other_dirty" ]]; then
+  warn "coding tree has changes besides scripts/PENDING_MAC_SYNC.env:"
+  printf '%s\n' "$other_dirty" >&2
+  die "resolve local changes then re-run"
+fi
+git checkout -- scripts/PENDING_MAC_SYNC.env 2>/dev/null || true
+
 CURRENT_BRANCH="$(git branch --show-current 2>/dev/null || true)"
 if [[ "$CURRENT_BRANCH" != "$BRANCH" ]]; then
   warn "coding on '$CURRENT_BRANCH' — checking out $BRANCH for post-release sync"

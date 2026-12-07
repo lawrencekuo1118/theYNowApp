@@ -4,9 +4,10 @@
 #   1) workflow_dispatch — manual Actions → Tip-ship (shinyapps) → Run workflow
 #   2) workflow_run — after Live-line CI succeeds on a push to master (auto ship)
 #
-# Auto path (no PAT / no UI click): merge app/scripts tip-ship paths to master →
+# Auto path (no PAT / no UI click): merge app/scripts paths to master →
 # Live-line CI green → this workflow ships. Skips github-actions[bot] pushes
-# (bump/baseline land) and non-ship paths (README/CHANGELOG-only, etc.).
+# (bump/baseline land), Mac handoff-only paths, tip-ship.yml-only edits,
+# and non-ship paths (README/CHANGELOG-only, etc.).
 # Cloud agents still get 403 on workflow_dispatch; merge-to-master is enough.
 #
 # Required repo Actions secrets (Settings → Secrets and variables → Actions):
@@ -34,8 +35,10 @@
 #   YNOW_GOOGLE_CLIENT_ID, YNOW_GOOGLE_CLIENT_SECRET, …
 #
 # Residual / Mac-owned after this workflow:
-#   - OneDrive + coding-clone physical sync (soft-skip → PENDING_MAC_SYNC.env
-#     + post-release-mac-sync.yml handoff). Keep Mac automation online.
+#   - OneDrive + coding-clone physical sync. Before land, commit
+#     scripts/PENDING_MAC_SYNC.env as status=pending (cleared only after a
+#     real Mac sync). Then dispatch post-release-mac-sync.yml. Keep Mac
+#     automation online. Cloud cannot finish the physical sync.
 #
 # Never commit secret values. Never paste tokens into the workflow file.
 name: Tip-ship (shinyapps)
@@ -117,7 +120,7 @@ jobs:
           MSG="$(git log -1 --pretty=%s "${SHA}" 2>/dev/null || true)"
           # Belt-and-suspenders: never re-ship tip-ship land commits / land PRs.
           case "${MSG}" in
-            "chore: bump display version"*|"chore: record shinyapps baseline"*|"chore: tip-ship baseline"*)
+            "chore: bump display version"*|"chore: record shinyapps baseline"*|"chore: tip-ship baseline"*|"chore: record pending Mac post-release sync"*)
               echo "ship=false" >>"$GITHUB_OUTPUT"
               echo "Skip auto tip-ship: chore land message (${MSG})"
               exit 0
@@ -132,17 +135,34 @@ jobs:
 
           ship=false
           for f in "${files[@]}"; do
+            # Marker / handoff chore must not upload a new shinyapps bundle.
             case "${f}" in
-              app_28.0/*|scripts/*|.github/workflows/tip-ship.yml)
+              scripts/PENDING_MAC_SYNC.env|\
+              scripts/mac_post_release_sync_handoff.sh|\
+              scripts/post_release_local_sync.sh|\
+              scripts/clear_pending_mac_sync.sh|\
+              scripts/macos/*|\
+              scripts/tests/test_mac_post_release_handoff.sh|\
+              docs/cloud-tip-ship.md|\
+              .github/workflows/post-release-mac-sync.yml)
+                echo "Mac handoff path (no shinyapps ship): ${f}"
+                continue
+                ;;
+            esac
+            case "${f}" in
+              app_28.0/*|scripts/*)
                 ship=true
                 echo "Ship path hit: ${f}"
                 break
+                ;;
+              .github/workflows/tip-ship.yml)
+                echo "tip-ship.yml-only edit does not shinyapps-ship (use workflow_dispatch if a bundle is required)."
                 ;;
             esac
           done
 
           if [[ "${ship}" != "true" ]]; then
-            echo "Skip auto tip-ship: no app_28.0/** / scripts/** / tip-ship.yml in push tip."
+            echo "Skip auto tip-ship: no app_28.0/** or non-handoff scripts/** in push tip."
             printf 'Changed files:\n'
             printf '  %s\n' "${files[@]:-}"
           fi
@@ -363,6 +383,28 @@ jobs:
             exit 1
           fi
 
+      - name: Commit pending Mac sync marker (before land)
+        if: steps.align.outputs.proceed == 'true'
+        run: |
+          set -euo pipefail
+          unset YNOW_SKIP_POST_RELEASE_SYNC || true
+          unset YNOW_SKIP_MAC_SYNC_HANDOFF || true
+          # Baseline file is already rewritten. Commit status=pending onto this
+          # ship branch so the land PR carries it. Do not dispatch yet (master
+          # does not have the marker until the land merge).
+          bash scripts/mac_post_release_sync_handoff.sh \
+            --from-ci --no-dispatch --commit \
+            --reason cloud_soft_skip_missing_paths
+          VER="$(sed -n 's/^display_version=//p' scripts/DEPLOY_BASELINE.txt | head -1 | tr -d '[:space:]')"
+          grep -q '^status=pending$' scripts/PENDING_MAC_SYNC.env
+          grep -q "^display_version=${VER}$" scripts/PENDING_MAC_SYNC.env
+          if ! git diff --quiet -- scripts/PENDING_MAC_SYNC.env \
+            || ! git diff --cached --quiet -- scripts/PENDING_MAC_SYNC.env; then
+            echo "::error::PENDING_MAC_SYNC.env was not committed before land."
+            exit 1
+          fi
+          echo "Pending Mac sync marker committed; land will include it."
+
       - name: Land bump + baseline via PR (GITHUB_TOKEN)
         id: land
         if: steps.align.outputs.proceed == 'true'
@@ -399,20 +441,21 @@ jobs:
           fi
           YNOW_RELEASE_TARGET="${TARGET}" bash scripts/record_github_release.sh "${VERSION}"
 
-      - name: Mac post-release sync handoff (soft-skip)
+      - name: Mac post-release sync handoff (dispatch)
         if: steps.align.outputs.proceed == 'true'
         run: |
           set -euo pipefail
-          # No Mac paths on ubuntu-latest → soft-skip + PENDING_MAC_SYNC.env
-          # + workflow_dispatch of post-release-mac-sync.yml.
+          # Marker was committed before land. This step only wakes Mac
+          # automation. Do not rewrite PENDING (that would dirty the tree
+          # after the durable commit).
           unset YNOW_SKIP_POST_RELEASE_SYNC YNOW_SKIP_MAC_SYNC_HANDOFF || true
-          bash scripts/post_release_local_sync.sh || {
-            echo "::warning::post_release_local_sync.sh non-zero; Mac catch-up still required."
+          bash scripts/mac_post_release_sync_handoff.sh \
+            --from-ci --dispatch-only \
+            --reason cloud_soft_skip_missing_paths || {
+            echo "::warning::Mac sync dispatch failed; marker on master is still pending."
           }
-          if [[ -f scripts/PENDING_MAC_SYNC.env ]]; then
-            echo "Pending Mac sync marker written (not committed — Mac automation consumes it / re-writes)."
-            cat scripts/PENDING_MAC_SYNC.env
-          fi
+          echo "Committed pending marker (Mac must still run the physical sync):"
+          git show "HEAD:scripts/PENDING_MAC_SYNC.env" || cat scripts/PENDING_MAC_SYNC.env
 
       - name: Job summary
         if: always()
@@ -432,15 +475,15 @@ jobs:
             fi
             echo ""
             echo "### Auto tip-ship"
-            echo "After green **Live-line CI** on a \`master\` push touching \`app_28.0/**\`,"
-            echo "\`scripts/**\`, or \`.github/workflows/tip-ship.yml\` (skips \`github-actions[bot]\`)."
+            echo "After green **Live-line CI** on a \`master\` push touching \`app_28.0/**\`"
+            echo "or non-handoff \`scripts/**\` (skips \`github-actions[bot]\`, Mac marker paths, tip-ship.yml-only)."
             echo "Manual: Actions → Tip-ship (shinyapps) → Run workflow."
             echo ""
             echo "### Mac post-release sync"
-            echo "Cloud runners soft-skip OneDrive sync via"
-            echo "\`post_release_local_sync.sh\` → \`mac_post_release_sync_handoff.sh\`"
-            echo "(writes \`PENDING_MAC_SYNC.env\`, dispatches **Post-release Mac local sync**)."
-            echo "Mac still owns coding + OneDrive catch-up."
+            echo "Before land, tip-ship commits \`scripts/PENDING_MAC_SYNC.env\` as \`status=pending\`."
+            echo "After land it dispatches **Post-release Mac local sync**."
+            echo "The marker is cleared only after a real Mac coding + OneDrive sync."
+            echo "Cloud runners cannot finish that physical sync."
             echo ""
             echo "### Land (GITHUB_TOKEN PR + auto-merge)"
             echo "- path: \`tip-ship/baseline-*\` PR → dispatch Live-line CI → auto-merge → Release"

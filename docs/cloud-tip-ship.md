@@ -9,7 +9,7 @@ Land helper: `bash scripts/tip_ship_land_commits.sh`
 
 ## How auto-deploy works (no UI click)
 
-1. Merge (or push) to **`master`** changes under `app_28.0/**`, `scripts/**`, or `.github/workflows/tip-ship.yml`.
+1. Merge (or push) to **`master`** changes under `app_28.0/**` or `scripts/**` (Mac handoff marker paths and a `tip-ship.yml`-only edit do not upload a bundle; use **Run workflow** if that YAML change still needs a ship).
 2. **Live-line CI** runs offline checks on that push.
 3. On **success**, Tip-ship starts via `workflow_run` (no `workflow_dispatch`, no PAT).
 4. Gate skips: `github-actions[bot]` pushes (bump/baseline land → no ship loop), chore bump/baseline messages, and non-ship paths (e.g. README/CHANGELOG-only).
@@ -63,9 +63,10 @@ Allow-listed `YNOW_*` secrets — **required when live restore alone lacks OAuth
 3. Installs system libs (`libpq-dev`, `libsodium-dev`, xml/font libs, …) + the **full** app package set via `scripts/install_deploy_app_packages.R` (boot `p_load` + Neon/async + snapshot extras). Thin installs omit packages from the rsconnect manifest and cause shinyapps **exit status 1**. Configures rsconnect from `SHINYAPPS_*`.
 4. Runs `deploy_app_21.R` with `YNOW_SKIP_GITHUB_RELEASE=1` (+0.01 bump → upload → `display_version` commit). Preflight refuses ship if required packages are missing.
 5. Runs `record_deploy_baseline.R` (full `DEPLOY_BASELINE.txt` with live `bundleId` / commit).
-6. **Lands** bump + baseline via `scripts/tip_ship_land_commits.sh` (PR + CI + auto-merge). Fails the job if the land PR never merges.
-7. Runs `record_github_release.sh` targeting the **merged** SHA (fallback: ship tip).
-8. Soft-skips Mac OneDrive sync via `post_release_local_sync.sh` → handoff (`PENDING_MAC_SYNC.env` + **Post-release Mac local sync**).
+6. **Commits** `scripts/PENDING_MAC_SYNC.env` as `status=pending` for that `display_version` (before land). A retry with the same version, bundle, and reason leaves the marker in place.
+7. **Lands** bump + baseline + pending marker via `scripts/tip_ship_land_commits.sh` (PR + CI + auto-merge). Fails the job if the land PR never merges.
+8. Runs `record_github_release.sh` targeting the **merged** SHA (fallback: ship tip).
+9. Dispatches **Post-release Mac local sync** without rewriting the committed marker. The file stays `pending` until a Mac host with the coding clone and OneDrive mirror actually syncs. Cloud runners cannot do that physical sync.
 
 ## If land still fails
 
