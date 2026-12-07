@@ -142,6 +142,14 @@ if grep -q 'scripts/PENDING_MAC_SYNC.env' "$ROOT/scripts/macos/run_auto_post_rel
 else
   fail_msg "mac auto-sync does not clear a local PENDING rewrite before merge"
 fi
+MAC_YML="$ROOT/.github/workflows/post-release-mac-sync.yml"
+merge_line="$(grep -n 'git merge --ff-only' "$MAC_YML" | head -1 | cut -d: -f1 || true)"
+auto_line="$(grep -n 'run_auto_post_release_sync.sh' "$MAC_YML" | head -1 | cut -d: -f1 || true)"
+if [[ -z "$merge_line" || ( -n "$auto_line" && "$auto_line" -lt "$merge_line" ) ]]; then
+  pass "self-hosted Mac job does not ff-only before run_auto drops a dirty marker"
+else
+  fail_msg "self-hosted Mac job merges before run_auto (merge=${merge_line} auto=${auto_line})"
+fi
 
 if [[ "$fail" -ne 0 ]]; then
   echo "FAILED"

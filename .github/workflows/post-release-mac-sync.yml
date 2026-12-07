@@ -70,9 +70,11 @@ jobs:
           CODING="${YNOW_CODING}"
           test -d "$CODING/.git"
           cd "$CODING"
-          git fetch origin master
-          git checkout master
-          git merge --ff-only origin/master
+          # Do not fast-forward here. A local clear leaves
+          # scripts/PENDING_MAC_SYNC.env dirty, and merging origin first
+          # aborts before the script can drop that rewrite.
+          # run_auto --force fetches, drops a marker-only rewrite, then
+          # fast-forwards.
           chmod +x scripts/macos/run_auto_post_release_sync.sh \
             scripts/post_release_local_sync.sh scripts/clear_pending_mac_sync.sh \
             scripts/sync-workspaces.sh scripts/check-od-sync.sh || true
