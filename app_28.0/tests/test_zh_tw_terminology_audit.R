@@ -159,6 +159,8 @@ for (k in keys) {
   if (!grepl("[A-Za-z]{4,}", e) || !grepl(" ", e, fixed = TRUE) || nchar(e) <= 20L) next
   if (grepl("[=×÷]|Implied |P/E|EV/|FCFF|FCFE|WACC|HTCDI|Beta|Yahoo|FV|Price", e)) next
   if (any(startsWith(k, allow_prefix))) next
+  # Revenue Bridge is the same English finance title and is under the length cutoff.
+  if (identical(k, "bblab_op_bridge_title")) next
   # allow ALL-CAPS finance banners
   if (identical(e, toupper(e)) && nchar(e) <= 40L) next
   bad_ident <- c(bad_ident, k)

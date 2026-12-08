@@ -22,8 +22,11 @@ zh <- .UI_STRINGS[["zh-TW"]]
 check("en/zh-TW key parity", identical(sort(names(en)), sort(names(zh))))
 
 cjk <- "[\u4e00-\u9fff]"
+# Official venue name. test_global_prediction.R pins this exact zh label on the en key.
+han_keep <- c("gp_venue_feex")
 bad <- character()
 for (k in names(en)) {
+  if (k %in% han_keep) next
   v <- paste(as.character(en[[k]] %||% ""), collapse = " ")
   if (grepl(cjk, v, perl = TRUE)) bad <- c(bad, k)
 }
