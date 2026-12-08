@@ -150,6 +150,12 @@ jobs:
                 ;;
             esac
             case "${f}" in
+              app_28.0/tests/*|scripts/tests/*)
+                echo "Tests path (no shinyapps ship): ${f}"
+                continue
+                ;;
+            esac
+            case "${f}" in
               app_28.0/*|scripts/*)
                 ship=true
                 echo "Ship path hit: ${f}"
