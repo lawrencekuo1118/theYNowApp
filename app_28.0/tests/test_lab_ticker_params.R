@@ -43,7 +43,7 @@ stmt <- function(rows, start_year = 2024L) {
 
 # Mature / high ROE + payout → fundamental SGR; bank-ish industry → FINANCIAL / n≈5
 mature_is <- stmt(list(
-  "Net Income" = c(80, 78, 76),
+  "Net Income Common Stockholders" = c(80, 78, 76),
   "Total Revenue" = c(400, 390, 380),
   "Operating Income" = c(100, 98, 95),
   "Interest Expense" = c(8, 8, 8),
@@ -61,6 +61,7 @@ mature_cf <- stmt(list(
   "Operating Cash Flow" = c(120, 110, 105),
   "Capital Expenditure" = c(-30, -28, -27),
   "Free Cash Flow" = c(90, 82, 78),
+  "Common Stock Dividend Paid" = c(-40, -38, -36),
   "Cash Dividends Paid" = c(-40, -38, -36)
 ))
 

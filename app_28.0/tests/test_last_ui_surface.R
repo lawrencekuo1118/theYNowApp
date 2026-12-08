@@ -103,8 +103,10 @@ check("update ticker keeps tab", identical(upd2$tab, "macro_market") &&
 # (see test_login_redirect_current_tab.R). Client localStorage key.
 auth <- paste(readLines(file.path(root, "auth_account.R"), warn = FALSE, encoding = "UTF-8"),
               collapse = "\n")
-ui <- paste(readLines(file.path(root, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"),
-            collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(root, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(root)$shipped
 srv <- paste(readLines(file.path(root, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"),
              collapse = "\n")
 

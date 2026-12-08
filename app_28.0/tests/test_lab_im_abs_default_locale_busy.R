@@ -39,7 +39,10 @@ check("defaults include all Absolute", identical(sort(defs), sort(abs)))
 check("defaults exclude all Relative", length(intersect(defs, rel)) == 0L)
 check("pb is Absolute and default-on", "pb" %in% defs && "pb" %in% abs)
 
-ui <- paste(readLines(file.path(root, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(root, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(root)$shipped
 srv <- paste(readLines(file.path(root, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 
 check("setMenuLabel preserves busy dots", grepl("ynow-tab-busy-dots", ui, fixed = TRUE) &&

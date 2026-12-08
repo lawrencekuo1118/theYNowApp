@@ -78,7 +78,10 @@ check(
     isFALSE(is_valuation_model_tab(""))
 )
 srv_txt <- paste(readLines(file.path(root, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-ui_txt <- paste(readLines(file.path(root, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(root, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_txt <- ynow_test_ui_sources(root)$shipped
 loc_txt <- paste(readLines(file.path(root, "ui_locale.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check(
   "market switch clears sc; no default ticker preload",

@@ -83,7 +83,10 @@ check("zh-TW avoids 一鍵", !grepl("一鍵", zh_blob, fixed = TRUE))
 check("zh-TW avoids 数据", !grepl("数据", zh_blob, fixed = TRUE))
 
 # Capture JS wires inner tabs + pages payload
-ui_src <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_src <- ynow_test_ui_sources(".")$shipped
 check("JS defines ynowActivateInnerTab", grepl("function ynowActivateInnerTab", ui_src, fixed = TRUE))
 check("JS waits for lazy panes", grepl("function ynowWaitForCapturePane", ui_src, fixed = TRUE))
 check("JS consumes payload.pages", grepl("payload.pages", ui_src, fixed = TRUE))

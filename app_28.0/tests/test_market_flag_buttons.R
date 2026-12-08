@@ -10,7 +10,10 @@ check <- function(label, cond) {
 
 root <- normalizePath("..", mustWork = TRUE)
 if (!file.exists(file.path(root, "ynow_ui.R"))) root <- normalizePath(getwd(), mustWork = TRUE)
-ui <- paste(readLines(file.path(root, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(root, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(root)$shipped
 
 check("US/TW buttons present",
       grepl("ynow_mkt_btn_us", ui, fixed = TRUE) &&

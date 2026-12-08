@@ -227,7 +227,10 @@ box_plain <- kpi_band_value_box("12%", "毛利率", "none", mark_focus = FALSE)
 check("plain box no focus class", !grepl("ynow-focus-metric-box", as.character(box_plain), fixed = TRUE))
 
 ui_path <- file.path(app_dir, "ynow_ui.R")
-ui_txt <- paste(readLines(ui_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_txt <- ynow_test_ui_sources(app_dir)$shipped
 check("CSS shared flow class", grepl("ynow-htcdi-flow", ui_txt, fixed = TRUE))
 check("CSS logo stops 0C5484", grepl("#0C5484", ui_txt, fixed = TRUE))
 check("CSS logo stops 1AA8B8", grepl("#1AA8B8", ui_txt, fixed = TRUE))

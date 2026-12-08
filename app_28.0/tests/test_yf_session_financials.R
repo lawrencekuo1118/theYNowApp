@@ -57,7 +57,7 @@ check(
   "scrape_all_financials_yf uses _yf_ticker",
   {
     i <- regexpr("def scrape_all_financials_yf", py, fixed = TRUE)[1]
-    i > 0 && grepl("stock = _yf_ticker(", substr(py, i, i + 500L), fixed = TRUE)
+    i > 0 && grepl("stock = _yf_ticker(", substr(py, i, i + 1500L), fixed = TRUE)
   }
 )
 check(

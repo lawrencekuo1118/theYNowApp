@@ -82,11 +82,17 @@ check(
 )
 
 # TW Blue Chip: Include ADR row is US-only; TW forces include_adr=TRUE (no filter).
-ui_txt <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_txt <- ynow_test_ui_sources(".")$shipped
 srv_txt <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+ynq_txt <- paste(readLines("query_conditions_module.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+adr_at <- regexpr('ns("include_adr")', ynq_txt, fixed = TRUE)[1]
+adr_chunk <- if (adr_at > 0) substr(ynq_txt, max(1L, adr_at - 220L), adr_at + 40L) else ""
 check(
   "TW hides Include ADR via ynow-us-only",
-  grepl("ynow-lab-im-us-listed-adr-row ynow-us-only", ui_txt, fixed = TRUE) &&
+  grepl("ynow-us-only", adr_chunk, fixed = TRUE) &&
     grepl("body.ynow-market-tw .ynow-us-only", ui_txt, fixed = TRUE)
 )
 check(

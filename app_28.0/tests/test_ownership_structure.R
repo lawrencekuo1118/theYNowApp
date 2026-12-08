@@ -53,7 +53,10 @@ check("no Mainland 点击 in own strings", {
 })
 
 # --- Tab mount / wiring ---
-ui <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(".")$shipped
 srv <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 gl <- paste(readLines("global.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 loc <- paste(readLines("ui_locale.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")

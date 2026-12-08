@@ -20,7 +20,10 @@ check <- function(label, cond) {
 }
 
 setup_src <- paste(readLines("setup.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-ui_src <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_src <- ynow_test_ui_sources(".")$shipped
 ri_src <- paste(readLines("ri_module.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 nav_src <- paste(readLines("nav_module.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 pb_src <- paste(readLines("pb_asset_module.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")

@@ -199,7 +199,10 @@ check("smart explain ui accepts extra_panels", {
   inherits(smart_extra, "shiny.tag.list") || inherits(smart_extra, "shiny.tag")
 })
 
-ui <- paste(readLines(src_ui, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(app_dir)$shipped
 about_ui <- if (file.exists(src_about)) {
   paste(readLines(src_about, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 } else {

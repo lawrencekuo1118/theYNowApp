@@ -245,8 +245,10 @@ check("alerts tab wraps surface + fade + gate + body", {
     grepl("demos/alerts.mp4", alerts_tab, fixed = TRUE)
 })
 
-ui_txt <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"),
-                collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_txt <- ynow_test_ui_sources(app_dir)$shipped
 check("lab tab source wraps the member surface", {
   grepl('ynow_member_gate_surface_ui(feature = "lab"', ui_txt, fixed = TRUE) &&
     grepl("ynow_lab_body", ui_txt, fixed = TRUE) &&

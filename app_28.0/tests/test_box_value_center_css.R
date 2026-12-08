@@ -7,7 +7,10 @@ app_dir <- if (length(file_arg) == 1L && nzchar(file_arg)) {
 } else {
   normalizePath("..", mustWork = TRUE)
 }
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(app_dir)$shipped
 fail <- 0L
 check <- function(label, ok) {
   if (isTRUE(ok)) cat("OK ", label, "\n", sep = "") else {

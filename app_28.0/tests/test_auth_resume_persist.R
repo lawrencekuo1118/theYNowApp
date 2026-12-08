@@ -66,7 +66,10 @@ check("revoke missing is no-op", isFALSE(ynow_auth_session_revoke("")))
 
 db <- paste(readLines("auth_db.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 auth <- paste(readLines("auth_account.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-ui <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(".")$shipped
 
 check("schema creates ynow_auth_sessions", grepl("CREATE TABLE IF NOT EXISTS ynow_auth_sessions", db, fixed = TRUE))
 check("schema RLS fail-closed", grepl('ynow_auth_sessions"', db, fixed = TRUE) &&
