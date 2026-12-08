@@ -14,8 +14,8 @@
 #     Local/dev: cache_mem ≤15m. Hosted / YNOW_CACHE_ROOT / YNOW_FAST_CACHE_DIR:
 #     cache_disk ≤15m so workers on the same host share quote/Rf/FX hits.
 #     That fast disk is not the slow statement cache. ynow_memoise() is the
-#     only memoise call in this file. ynow_cache_bind() refuses quote, Rf,
-#     and FX on .ynow_slow_cache and on that cache's directory.
+#     only memoise call in this file. ynow_cache_bind() refuses every fast
+#     kind (quote, Rf, FX) on .ynow_slow_cache and on that cache's directory.
 #     See docs/cache-tiers.md.
 #     Price history used for Rolling β is a daily Postgres row (not a quarterly
 #     statement). Short windows (1d–3mo) stay on the 15m quote tier.
