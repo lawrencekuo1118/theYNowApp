@@ -84,7 +84,8 @@ check("client row hide drops unlock fields", {
     is.null(row_hide$unlock_type) && is.null(row_hide$points_cost)
 })
 
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE), collapse = "\n")
+source(file.path(app_dir, "tests", "ynow_test_sources.R"))
+ui <- ynow_test_ui_sources(app_dir)$shipped
 check("UI defines ynowResolveLockGateMode", {
   grepl("ynowResolveLockGateMode", ui, fixed = TRUE)
 })
