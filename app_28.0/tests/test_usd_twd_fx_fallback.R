@@ -77,7 +77,8 @@ check(
 )
 check(
   "FX still memoised on fast cache",
-  grepl("cached_get_usd_twd_fx[\\s\\S]*cache\\s*=\\s*\\.ynow_fast_cache", src, perl = TRUE)
+  exists("cached_get_usd_twd_fx", mode = "function") &&
+    identical(environment(cached_get_usd_twd_fx)$`_cache`, .ynow_fast_cache)
 )
 
 py_src <- paste(readLines("deep_scraper.py", warn = FALSE, encoding = "UTF-8"), collapse = "\n")

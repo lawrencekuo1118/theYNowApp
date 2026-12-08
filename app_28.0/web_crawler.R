@@ -13,6 +13,10 @@
 #     High-frequency; drives CAPM Ke, MOS vs market, and sensitivity baselines.
 #     Local/dev: cache_mem ≤15m. Hosted / YNOW_CACHE_ROOT / YNOW_FAST_CACHE_DIR:
 #     cache_disk ≤15m so workers on the same host share quote/Rf/FX hits.
+#     That fast disk is not the slow statement cache. ynow_memoise() is the
+#     only memoise call in this file. ynow_cache_bind() refuses quote, Rf,
+#     and FX on .ynow_slow_cache and on that cache's directory.
+#     See docs/cache-tiers.md.
 #     Price history used for Rolling β is a daily Postgres row (not a quarterly
 #     statement). Short windows (1d–3mo) stay on the 15m quote tier.
 #
@@ -128,6 +132,79 @@ if (!exists(".ynow_log", mode = "function")) {
 # Historical name `my_cache` = FAST tier only (Rf / FX / live quotes).
 # Fundamentals must use `.ynow_slow_cache` — never park statements here.
 my_cache <- .ynow_fast_cache
+
+# One table owns which payload may use which tier.
+# Fast kinds must not bind to the slow statement cache object or its directory.
+.YNOW_CACHE_KIND_TIER <- c(
+  quote = "fast",
+  rf = "fast",
+  fx = "fast",
+  statement = "slow",
+  sec = "slow",
+  industry = "slow",
+  logo = "slow"
+)
+
+ynow_cache_tier_of <- function(kind) {
+  kind <- tolower(trimws(as.character(kind)[1]))
+  if (is.na(kind)) kind <- ""
+  tier <- unname(.YNOW_CACHE_KIND_TIER[[kind]])
+  if (is.null(tier) || !nzchar(tier)) {
+    stop("Unknown cache kind: ", kind, call. = FALSE)
+  }
+  tier
+}
+
+ynow_cache_for_kind <- function(kind) {
+  if (identical(ynow_cache_tier_of(kind), "fast")) .ynow_fast_cache else .ynow_slow_cache
+}
+
+.ynow_cache_on_slow_tier <- function(cache) {
+  if (identical(cache, .ynow_slow_cache)) return(TRUE)
+  info <- tryCatch(cache$info(), error = function(e) NULL)
+  dir <- if (is.list(info)) info$dir else NULL
+  if (is.null(dir) || !is.character(dir) || !nzchar(dir[1])) return(FALSE)
+  slow <- tryCatch(
+    normalizePath(.ynow_slow_cache_dir(), winslash = "/", mustWork = FALSE),
+    error = function(e) ""
+  )
+  got <- tryCatch(
+    normalizePath(dir[1], winslash = "/", mustWork = FALSE),
+    error = function(e) ""
+  )
+  nzchar(slow) && nzchar(got) && identical(got, slow)
+}
+
+#' Return the cache for `kind`. A fast kind on the slow statement cache errors.
+ynow_cache_bind <- function(kind, cache = NULL) {
+  tier <- ynow_cache_tier_of(kind)
+  if (is.null(cache)) cache <- ynow_cache_for_kind(kind)
+  if (identical(tier, "fast") && isTRUE(.ynow_cache_on_slow_tier(cache))) {
+    stop(structure(
+      list(
+        message = paste0(
+          "Refusing to park fast cache kind '", kind,
+          "' on the slow statement cache"
+        ),
+        call = NULL
+      ),
+      class = c("ynow_cache_tier_error", "simpleError", "error", "condition")
+    ))
+  }
+  cache
+}
+
+#' Memoise `fn` on the tier for `kind`.
+ynow_memoise <- function(fn, kind) {
+  memoise::memoise(fn, cache = ynow_cache_bind(kind))
+}
+
+#' Store `value` on the tier for `kind`. Refuses quote, Rf, and FX on slow.
+ynow_cache_put <- function(kind, key, value, cache = NULL) {
+  cache <- ynow_cache_bind(kind, cache)
+  cache$set(key, value)
+  invisible(TRUE)
+}
 
 # ==========================================
 # Yahoo cross-process rate gate (R-native paths: Lab crumb / quoteSummary)
@@ -418,9 +495,9 @@ fetch_financial_statements_source <- function(stock_code) {
   res
 }
 
-.cached_scrape_financials_memo <- memoise::memoise(
+.cached_scrape_financials_memo <- ynow_memoise(
   .scrape_financials_uncached,
-  cache = .ynow_slow_cache
+  "statement"
 )
 # Do not memoise::forget at source time: forget() resets the whole shared
 # cachem tier, wiping sticky hosted hits for every other memoised key.
@@ -594,7 +671,7 @@ get_yahoo_industry <- function(stock_code) {
 }
 
 # SLOW: sector / industry labels (rarely change within a day)
-cached_get_yahoo_industry <- memoise::memoise(get_yahoo_industry, cache = .ynow_slow_cache)
+cached_get_yahoo_industry <- ynow_memoise(get_yahoo_industry, "industry")
 
 # ==========================================
 # 🎨 Company full-name tint from official logo (≤2 primary colors)
@@ -665,9 +742,9 @@ get_corp_logo_colors <- function(stock_code, website = NULL) {
 # Brand colors change rarely — share the slow (disk) cache with industry labels.
 # Never retain empty results: Python-not-ready / transient logo misses would
 # otherwise poison company-name + quote KPI brand chrome for 24h.
-.cached_get_corp_logo_colors_memo <- memoise::memoise(
+.cached_get_corp_logo_colors_memo <- ynow_memoise(
   get_corp_logo_colors,
-  cache = .ynow_slow_cache
+  "logo"
 )
 
 .drop_corp_logo_colors_cache_key <- function(stock_code, website = NULL) {
@@ -897,11 +974,11 @@ get_summary_data <- function(stock_code) {
 }
 
 # FAST: live quote / market cap / last price (≤15m) — never park on slow statement cache
-.cached_get_summary_data_valid <- memoise::memoise(function(stock_code) {
+.cached_get_summary_data_valid <- ynow_memoise(function(stock_code) {
   result <- get_summary_data(stock_code)
   if (!is.data.frame(result) || nrow(result) < 1L) stop("Summary unavailable", call. = FALSE)
   result
-}, cache = .ynow_fast_cache)
+}, "quote")
 cached_get_summary_data <- function(stock_code) {
   tryCatch(.cached_get_summary_data_valid(stock_code),
            error = function(e) .empty_summary(stock_code))
@@ -994,7 +1071,7 @@ get_usd_twd_fx <- function() {
 }
 
 # FAST: FX — successes only (failures raise → not memoised)
-cached_get_usd_twd_fx <- memoise::memoise(get_usd_twd_fx, cache = .ynow_fast_cache)
+cached_get_usd_twd_fx <- ynow_memoise(get_usd_twd_fx, "fx")
 
 # ==========================================
 # 🇺🇸／🇹🇼 4. 無風險利率 Rf（US: Yahoo ^TNX；TW: TPEx Curve 10Y）
@@ -1051,13 +1128,13 @@ if (!exists("%||%", mode = "function")) {
 }
 
 # FAST: live Rf — short TTL so CAPM Ke / terminal g track market (not stale hour-old yields)
-.cached_fetch_rf_live_us <- memoise::memoise(
+.cached_fetch_rf_live_us <- ynow_memoise(
   function() .fetch_risk_free_rate_live("US"),
-  cache = .ynow_fast_cache
+  "rf"
 )
-.cached_fetch_rf_live_tw <- memoise::memoise(
+.cached_fetch_rf_live_tw <- ynow_memoise(
   function() .fetch_risk_free_rate_live("TW"),
-  cache = .ynow_fast_cache
+  "rf"
 )
 
 #' Resolve Rf with explicit source for Macro／CAPM UI.
@@ -1521,8 +1598,8 @@ fetch_sec_report_notes <- function(ticker, form = "10-K", max_chars = 1500L) {
   })
 }
 
-cached_fetch_sec_report_notes <- memoise::memoise(
-  fetch_sec_report_notes, cache = .ynow_slow_cache
+cached_fetch_sec_report_notes <- ynow_memoise(
+  fetch_sec_report_notes, "sec"
 )
 
 # Lab Search: segment / revenue-disaggregation notes only, wall-clock budget.
@@ -1564,6 +1641,6 @@ fetch_sec_segment_notes <- function(ticker, form = "10-K", max_chars = 1500L,
   })
 }
 
-cached_fetch_sec_segment_notes <- memoise::memoise(
-  fetch_sec_segment_notes, cache = .ynow_slow_cache
+cached_fetch_sec_segment_notes <- ynow_memoise(
+  fetch_sec_segment_notes, "sec"
 )

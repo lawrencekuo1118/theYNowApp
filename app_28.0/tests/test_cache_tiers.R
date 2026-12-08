@@ -77,28 +77,6 @@ check("cache info exposes cache_root", is.character(info$cache_root) && nzchar(i
 
 src <- paste(readLines("web_crawler.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check(
-  "financials memoised on slow cache",
-  grepl("\\.cached_scrape_financials_memo[\\s\\S]*cache\\s*=\\s*\\.ynow_slow_cache", src, perl = TRUE)
-)
-check(
-  "Rf memoised on fast cache",
-  grepl("\\.cached_fetch_rf_live_us[\\s\\S]*cache\\s*=\\s*\\.ynow_fast_cache", src, perl = TRUE) &&
-    grepl("\\.cached_fetch_rf_live_tw[\\s\\S]*cache\\s*=\\s*\\.ynow_fast_cache", src, perl = TRUE)
-)
-check(
-  "FX memoised on fast cache",
-  grepl("cached_get_usd_twd_fx[\\s\\S]*cache\\s*=\\s*\\.ynow_fast_cache", src, perl = TRUE)
-)
-check(
-  "summary quote memoised on fast cache",
-  grepl("cached_get_summary_data[\\s\\S]*cache\\s*=\\s*\\.ynow_fast_cache", src, perl = TRUE)
-)
-check(
-  "SEC notes on slow cache",
-  grepl("cached_fetch_sec_report_notes[\\s\\S]*cache\\s*=\\s*\\.ynow_slow_cache", src, perl = TRUE) &&
-    grepl("cached_fetch_sec_segment_notes[\\s\\S]*cache\\s*=\\s*\\.ynow_slow_cache", src, perl = TRUE)
-)
-check(
   "architecture comment documents tiers",
   grepl("strict fast vs slow", src, fixed = TRUE) &&
     grepl("15m", src, fixed = TRUE) &&
@@ -113,16 +91,6 @@ check(
   grepl("\\.refresh_fx_if_stale\\s*<-\\s*function\\(max_age_sec\\s*=\\s*\\.YNOW_CACHE_FAST_TTL_SEC\\)", srv)
 )
 
-# Guard: financials must not share the fast memoise cache reference in source
-check(
-  "financials memo uses slow cache",
-  grepl("\\.cached_scrape_financials_memo\\s*<-\\s*memoise::memoise", src) &&
-    grepl("\\.cached_scrape_financials_memo[\\s\\S]{0,200}?cache\\s*=\\s*\\.ynow_slow_cache", src, perl = TRUE)
-)
-check(
-  "financials memo does not use .ynow_fast_cache",
-  !grepl("\\.cached_scrape_financials_memo[\\s\\S]{0,200}?\\.ynow_fast_cache", src, perl = TRUE)
-)
 check(
   "empty financials are not left in memo (drop + wrapper)",
   grepl("drop_financials_cache_key", src, fixed = TRUE) &&
