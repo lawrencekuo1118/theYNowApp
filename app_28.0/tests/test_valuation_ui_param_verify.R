@@ -292,7 +292,11 @@ live_cases <- list(
   list(
     tag = "ni_pos_fcff_neg",
     key = "", text = "Packaged Foods",
-    d_is = base_is(ni = c(50, 45), rev = c(300, 280), pretax = c(60, 55), tax = c(10, 10)),
+    d_is = local({
+      s <- base_is(ni = c(50, 45), rev = c(300, 280), pretax = c(60, 55), tax = c(10, 10))
+      s$Metric[s$Metric == "Net Income"] <- "Net Income Common Stockholders"
+      s
+    }),
     d_bs = base_bs(),
     # CapEx overwhelms CFO → negative FCF while NI > 0
     d_cf = base_cf(cfo = c(40, 38), capex = c(-90, -85), div = c(-5, -5)),

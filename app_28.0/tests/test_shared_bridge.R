@@ -80,7 +80,10 @@ locked <- lock_numeric_input(fake_ui)
 check("locked bridge input is not editable", identical(locked$children[[1]]$attribs$disabled, "disabled"))
 
 srv <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-ui <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(".")$shipped
 check("one shared bridge editor", grepl("bridge_cash", ui, fixed = TRUE) && grepl(".shared_bridge", srv, fixed = TRUE))
 check("models no longer copy each other's fields", !grepl(".watch_bridge", srv, fixed = TRUE))
 

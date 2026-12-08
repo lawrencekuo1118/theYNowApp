@@ -18,7 +18,10 @@ check <- function(label, cond) {
   cat("OK:", label, "\n")
 }
 
-ui <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(".")$shipped
 srv <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 
 # Isolate .dcf_core_params_box body (SGR tabBox)

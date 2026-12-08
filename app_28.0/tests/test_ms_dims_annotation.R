@@ -41,7 +41,10 @@ check <- function(label, cond) {
   }
 }
 
-ui <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(".")$shipped
 
 check("helper annotation exists", grepl(
   "\\.model_selector_dimensions_annotation_ui\\s*<-\\s*function",

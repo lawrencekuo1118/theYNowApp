@@ -7,7 +7,10 @@ Sys.setenv(YNOW_DEBUG_SKIP_PY = "1")
 
 ui_path <- file.path("..", "ynow_ui.R")
 stopifnot(file.exists(ui_path))
-txt <- paste(readLines(ui_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path("..", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+txt <- ynow_test_ui_sources("..")$shipped
 
 www_dir <- file.path("..", "www")
 check <- function(label, ok) {

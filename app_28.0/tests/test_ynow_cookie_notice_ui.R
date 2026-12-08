@@ -27,7 +27,10 @@ sibling_path <- file.path(app_dir, "ynow_cookie_notice_ui.R")
 check("ynow_cookie_notice_ui.R exists", file.exists(sibling_path))
 check("ynow_ui.R exists", file.exists(facade_path))
 
-facade <- paste(readLines(facade_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+facade <- ynow_test_ui_sources(app_dir)$shipped
 sibling <- paste(readLines(sibling_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 
 check(

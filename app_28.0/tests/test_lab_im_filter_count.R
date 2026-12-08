@@ -94,7 +94,10 @@ check(
   identical(ui_str("lab_im_filter_count_unit", "en"), "names")
 )
 
-ui_txt <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_txt <- ynow_test_ui_sources(".")$shipped
 srv_txt <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check(
   "UI mounts lab_im_filter_count",
