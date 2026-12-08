@@ -611,7 +611,10 @@ if (file.exists(loc_path)) {
 # HFV KPI bull/bear CSS: --ynow-chg-* vars; TW auto via data-ynow-gain-scheme / market
 ui_path <- file.path(app_dir, "ynow_ui.R")
 if (file.exists(ui_path)) {
-  ui_txt <- paste(readLines(ui_path, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+  ui_txt <- ynow_test_ui_sources(app_dir)$shipped
   check("HFV bull CSS class", grepl("\\.ynow-hfv-bull\\s*\\{", ui_txt))
   check("HFV bear CSS class", grepl("\\.ynow-hfv-bear\\s*\\{", ui_txt))
   check("HFV uses chg-up var", grepl("--ynow-chg-up", ui_txt, fixed = TRUE))

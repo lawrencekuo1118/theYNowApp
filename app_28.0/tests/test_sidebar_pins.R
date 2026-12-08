@@ -75,7 +75,10 @@ if (exists("ynow_prefs_set_sidebar_tab_order", mode = "function")) {
 }
 
 srv <- paste(readLines(file.path(root, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-ui <- paste(readLines(file.path(root, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(root, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(root)$shipped
 loc <- paste(readLines(file.path(root, "ui_locale.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 auth <- paste(readLines(file.path(root, "auth_account.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 

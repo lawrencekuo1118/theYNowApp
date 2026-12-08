@@ -300,7 +300,10 @@ check("attr plot is pie chart", {
     grepl('type = "pie"', macro_src, fixed = TRUE) &&
     grepl('textposition = "inside"', macro_src, fixed = TRUE)
 })
-ui_css <- paste(readLines("ynow_ui.R", warn = FALSE), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_css <- ynow_test_ui_sources(".")$shipped
 check("bubble pair + buffett width CSS", {
   grepl("ynow-bubble-attr-plot-host", ui_css, fixed = TRUE) &&
     grepl("ynow-bubble-buffett-plot-wrap", ui_css, fixed = TRUE) &&

@@ -78,7 +78,10 @@ check("btn zh 更新排名", identical(ui_str("btn_lab_im_refresh_ind_mcap", "zh
 check("btn en Refresh ranking", identical(ui_str("btn_lab_im_refresh_ind_mcap", "en"), "Refresh ranking"))
 check("zh no simplified 默认", !grepl("默认", ui_str("lab_im_ind_mcap_badge", "zh-TW"), fixed = TRUE))
 
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(app_dir)$shipped
 srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 
 check("UI title-row class", grepl("ynow-lab-im-ind-mcap-title-row", ui, fixed = TRUE))

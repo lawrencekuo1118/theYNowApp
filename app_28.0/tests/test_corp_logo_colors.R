@@ -208,7 +208,10 @@ if (isTRUE(.py_ok)) {
 }
 
 # UI CSS hooks present
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(app_dir)$shipped
 check("css logo-grad present", grepl("ynow-corpname-logo-grad", ui, fixed = TRUE))
 check("css logo-solid present", grepl("ynow-corpname-logo-solid", ui, fixed = TRUE))
 check("css mono KPI solid rule present", grepl("ynow-corp-logo-mono", ui, fixed = TRUE))

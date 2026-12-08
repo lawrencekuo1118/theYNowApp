@@ -68,10 +68,10 @@ check(
 )
 
 # C-STRUCT-02 seam 2: markup/JS in ynow_cookie_notice_ui.R; CSS + applyUiLocale on facade.
-ui_facade <- paste(
-  readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"),
-  collapse = "\n"
-)
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_facade <- ynow_test_ui_sources(app_dir)$shipped
 ui_cookie <- paste(
   readLines(file.path(app_dir, "ynow_cookie_notice_ui.R"), warn = FALSE, encoding = "UTF-8"),
   collapse = "\n"

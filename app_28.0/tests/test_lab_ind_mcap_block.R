@@ -36,7 +36,10 @@ for (k in keys) {
   check(paste("zh-TW key", k), k %in% names(.UI_STRINGS$`zh-TW`) && nzchar(ui_str(k, "zh-TW")))
 }
 
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(app_dir)$shipped
 srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 
 check("UI has ind-mcap block", grepl("ynow-lab-im-ind-mcap-block", ui, fixed = TRUE))
@@ -73,10 +76,11 @@ check("sidebar bluechip auto-triggers when empty",
         grepl("lazy_mount_nonce()", srv, fixed = TRUE) &&
         grepl('mounted("bluechip")', srv, fixed = TRUE))
 check("sidebar Search auto-start defers via later after flush",
-      grepl("later::later(start_eval", srv, fixed = TRUE) &&
-        grepl("lab_im_auto_start_armed", srv, fixed = TRUE) &&
+      grepl("lab_im_auto_start_armed(TRUE)", srv, fixed = TRUE) &&
         grepl("session$onFlushed(function()", srv, fixed = TRUE) &&
-        grepl("delay = 0.05", srv, fixed = TRUE))
+        grepl("later::later(function()", srv, fixed = TRUE) &&
+        grepl("start_eval()", srv, fixed = TRUE) &&
+        grepl("delay = delay_s", srv, fixed = TRUE))
 check("ind-mcap has independent job + auto arm",
       grepl("lab_im_run_ind_mcap_job", srv, fixed = TRUE) &&
         grepl("lab_im_ind_mcap_auto_armed", srv, fixed = TRUE) &&

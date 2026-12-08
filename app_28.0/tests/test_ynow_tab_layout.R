@@ -256,7 +256,10 @@ check("bubble KPI above conc plot", pos_conc > 0 && pos_plot > pos_conc)
 check("no lite-only YNOW markup", !grepl("ynow-lite-only", dec, fixed = TRUE))
 check("no full-only YNOW markup", !grepl("ynow-full-only", dec, fixed = TRUE))
 
-ui <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(".")$shipped
 check(
   "sensitivity tab mounts decision_ui",
   grepl('tabName = "sensitivity"', ui, fixed = TRUE) &&

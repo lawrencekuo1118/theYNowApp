@@ -33,7 +33,10 @@ source(file.path(app_dir, "lab_industry_method.R"), local = FALSE)
 
 # Source only the helper region of ynow_ui would pull shiny UI; parse helpers via eval of defs.
 # Instead: read UI source and assert structure + evaluate helpers with shiny tags stubbed if needed.
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(app_dir)$shipped
 
 check("helper .lab_im_methods_filter_ui defined",
       grepl("\\.lab_im_methods_filter_ui\\s*<-\\s*function", ui))

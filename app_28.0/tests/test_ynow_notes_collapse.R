@@ -202,7 +202,10 @@ check("Macro Rf no Notes wrapper", {
 check("macro_rf_note locale gone", is.null(.UI_STRINGS$en$macro_rf_note) &&
         is.null(.UI_STRINGS$`zh-TW`$macro_rf_note))
 
-ui <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(".")$shipped
 check("applyUiLocale notes_title", grepl("ynow-notes__title", ui, fixed = TRUE))
 check("applyUiLocale notes aria", grepl("notes_toggle_aria", ui, fixed = TRUE))
 

@@ -21,7 +21,10 @@ check <- function(label, cond) {
   invisible(ok)
 }
 
-ui <- paste(readLines(file.path(.root, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(.root, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(.root)$shipped
 
 check("CSS var --ynow-page-max", grepl("--ynow-page-max:\\s*1200px", ui))
 check("tab-pane uses page max", grepl(

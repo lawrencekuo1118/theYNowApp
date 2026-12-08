@@ -262,10 +262,14 @@ check("history toast specific", grepl("default|withheld|unavailable", toast_h, i
   !grepl("Something went wrong", toast_h, ignore.case = TRUE))
 
 macro_txt <- paste(readLines("macro_market_module.R", warn = FALSE), collapse = "\n")
-ui_txt <- paste(readLines("ynow_ui.R", warn = FALSE), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_txt <- ynow_test_ui_sources(".")$shipped
 mod_txt <- paste(readLines("htcdi_module.R", warn = FALSE), collapse = "\n")
 check("no lazy default score", !grepl("want_px", macro_txt, fixed = TRUE))
-check("always fetch history", grepl("Always attempt live Yahoo/history", macro_txt, fixed = TRUE))
+check("always fetch history", grepl(".fetch_price_i", macro_txt, fixed = TRUE) &&
+  grepl('fetch_price_history_df(tk, "5y")', macro_txt, fixed = TRUE))
 check("live fetches statements", grepl("cached_scrape_financials", macro_txt, fixed = TRUE))
 check("live 5y window", grepl("fetch_price_history_df(tk, \"5y\")", macro_txt, fixed = TRUE))
 check("UI flow helper", grepl("ynow-htcdi-flow", mod_txt, fixed = TRUE) && grepl("htcdi_score_span", mod_txt, fixed = TRUE))

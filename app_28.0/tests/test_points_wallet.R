@@ -241,7 +241,10 @@ check("run_bt gates bt_run", {
   grepl("bt_run", srv, fixed = TRUE) && grepl("ynow_points_gate", srv, fixed = TRUE)
 })
 check("sysadmin portal has login + entry", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("ynow_pts_sysadmin_enter", ui, fixed = TRUE) &&
     grepl("ynow_pts_sysadmin_login_user", ui, fixed = TRUE) &&
     grepl("ynow_pts_sysadmin_login_pass", ui, fixed = TRUE) &&
@@ -256,13 +259,13 @@ check("sysadmin portal has login + entry", {
     !grepl("ynow_pts_sysadmin_refresh", ui, fixed = TRUE)
 })
 check("sysadmin hides login chrome when unlocked via CSS/class", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("body.ynow-sysadmin-on .ynow-sysadmin-login-chrome", ui, fixed = TRUE) &&
     grepl("ynowSysadminMode", ui, fixed = TRUE) &&
     grepl("body.ynow-view-as .ynow-pts-sysadmin-box", ui, fixed = TRUE)
 })
 check("mobile CSS includes pts header with lang/logo flex+z-index", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl(
     "@media \\(max-width: 767px\\)[\\s\\S]*li\\.ynow-lang-header,[\\s\\S]*li\\.ynow-pts-header,[\\s\\S]*#ynow-header-logo",
     ui,
@@ -284,7 +287,7 @@ check("server has sysadmin + banner", {
 })
 check("guest pts banner hidden until login", {
   srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("visible = FALSE", srv, fixed = TRUE) &&
     grepl("ynow-pts-hidden", ui, fixed = TRUE) &&
     grepl("classList.add('ynow-pts-hidden')", ui, fixed = TRUE) &&
@@ -292,7 +295,7 @@ check("guest pts banner hidden until login", {
     grepl("ynow-pts-header:not(.ynow-pts-hidden)", ui, fixed = TRUE)
 })
 check("guest pts banner clears DOM values when hidden", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("payload.visible === false", ui, fixed = TRUE) &&
     grepl("el.textContent = ''", ui, fixed = TRUE) &&
     grepl("ynow_pts_sidebar_fyn_value", ui, fixed = TRUE) &&
@@ -300,7 +303,7 @@ check("guest pts banner clears DOM values when hidden", {
     grepl("ptsGuestHidden", ui, fixed = TRUE)
 })
 check("guest pts banner initial HTML labels empty", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   # Boot markup must not embed "FYN points:" / "PYN points:" before login.
   !grepl('ynow_pts_banner_fyn_label", "FYN', ui, fixed = TRUE) &&
     !grepl('ynow_pts_banner_pyn_label", "PYN', ui, fixed = TRUE) &&
@@ -308,7 +311,7 @@ check("guest pts banner initial HTML labels empty", {
     grepl('ynow_pts_banner_pyn_label", ""', ui, fixed = TRUE)
 })
 check("mobile pts live in sidebar right of login date", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   auth <- paste(readLines(file.path(app_dir, "auth_account.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   grepl("ynow-pts-sidebar", ui, fixed = TRUE) &&
     grepl("ynow_pts_sidebar_fyn_label", ui, fixed = TRUE) &&
@@ -319,7 +322,7 @@ check("mobile pts live in sidebar right of login date", {
     grepl("Mobile override: points live in the sidebar", ui, fixed = TRUE)
 })
 check("PYN numeral uses logo blue-green flow; FYN does not", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   auth <- paste(readLines(file.path(app_dir, "auth_account.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   grepl("ynow-pyn-num", ui, fixed = TRUE) &&
     grepl("ynow_pts_banner_pyn_value", ui, fixed = TRUE) &&
@@ -525,7 +528,7 @@ check("locale view-as keys en+zh-TW", {
 })
 check("server wires view-as + silver chrome + effective user", {
   srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("ynow_pts_view_as", srv, fixed = TRUE) &&
     grepl(".ynow_pts_effective_user", srv, fixed = TRUE) &&
     grepl("ynow_pts_sysadmin_viewas", srv, fixed = TRUE) &&
@@ -541,7 +544,7 @@ check("server wires view-as + silver chrome + effective user", {
 })
 check("view-as mirrors target user session UI (authed chrome + unlocks)", {
   srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("ynowApplySessionLikeAuthChrome", ui, fixed = TRUE) &&
     grepl("__ynowViewAsSessionLike", ui, fixed = TRUE) &&
     grepl("__ynowRealAuthed", ui, fixed = TRUE) &&
@@ -570,7 +573,7 @@ check("price_alert prefers effective user for points gate", {
   grepl("ynow_pts_effective_user", pa, fixed = TRUE)
 })
 check("sidebar foot link is Sys. Admin (en) / 系統管理員 (zh-TW)", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   en <- ui_str("test_link", "en")
   zh <- ui_str("test_link", "zh-TW")
   grepl("Sys. Admin", en, fixed = TRUE) &&
@@ -585,7 +588,7 @@ check("sidebar foot link is Sys. Admin (en) / 系統管理員 (zh-TW)", {
     !grepl("一鍵", zh, fixed = TRUE)
 })
 check("Sys. Admin hidden for signed-in users", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("ynowSyncSysAdminFootVisibility", ui, fixed = TRUE) &&
     grepl(
       "body.ynow-authed:not(.ynow-sysadmin-on) .ynow-sidebar-snapshot-foot #ynow_sidebar_test_btn",

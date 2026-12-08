@@ -104,7 +104,10 @@ check("chip class present", grepl("ynow-key-date-chip", chip_html, fixed = TRUE)
 check("US guidance chip", grepl("Guidance", chip_html, fixed = TRUE))
 
 # Wiring
-ui <- paste(readLines(file.path(root, "ynow_ui.R"), warn = FALSE), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(root, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(root)$shipped
 srv <- paste(readLines(file.path(root, "ynow_server.R"), warn = FALSE), collapse = "\n")
 gl <- paste(readLines(file.path(root, "global.R"), warn = FALSE), collapse = "\n")
 py <- paste(readLines(file.path(root, "deep_scraper.py"), warn = FALSE), collapse = "\n")

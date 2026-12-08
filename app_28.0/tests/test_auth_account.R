@@ -317,7 +317,10 @@ check("checklist and lab gates are side-by-side overlays; account has no promo",
     !grepl("ynow-gate-promo", acct, fixed = TRUE)
 })
 check("backtest and checklist require the member gate", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   dc <- paste(readLines(file.path(app_dir, "decision_checklist_module.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   auth <- paste(readLines(src_auth, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   grepl("ynow_lab_body", ui, fixed = TRUE) &&
@@ -329,7 +332,7 @@ check("backtest and checklist require the member gate", {
     grepl("not(.ynow-lite):not(.ynow-authed) .ynow-member-body", auth, fixed = TRUE)
 })
 check("login tabs show a lock before sign-in", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   auth <- paste(readLines(src_auth, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   grepl("ynow-menu-lock", ui, fixed = TRUE) &&
     grepl("ynow_sidebar_guest_lock_tabs", auth, fixed = TRUE) &&
@@ -359,7 +362,7 @@ check("persist-lock map helper exists for post-login B chrome", {
 })
 check("Lite CSS omits every Full guest-locked sidebar tab", {
   auth <- paste(readLines(src_auth, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   tabs <- tryCatch(ynow_sidebar_guest_lock_tabs(), error = function(e) character(0))
   css <- tryCatch(ynow_sidebar_lite_omit_css(), error = function(e) {
     tryCatch(ynow_sidebar_guest_lock_lite_css(), error = function(e2) "")
@@ -372,7 +375,7 @@ check("Lite CSS omits every Full guest-locked sidebar tab", {
     all(vapply(tabs, function(t) grepl(sprintf('data-value="%s"', t), css, fixed = TRUE), logical(1)))
 })
 check("guest PDF download control uses muted locked styling", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("ynowSyncSidebarDownloadIcon", ui, fixed = TRUE) &&
     grepl("ynow-sidebar-dl-lock", ui, fixed = TRUE) &&
     grepl(
@@ -383,7 +386,7 @@ check("guest PDF download control uses muted locked styling", {
     grepl("color: #a3a3a3 !important", ui, fixed = TRUE)
 })
 check("stock chrome hidden on guest gate tabs and account panels", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("ynow-stock-chrome", ui, fixed = TRUE) &&
     grepl("input.sidebar_tabs != 'account_admin'", ui, fixed = TRUE) &&
     grepl("input.sidebar_tabs != 'account_points'", ui, fixed = TRUE) &&
@@ -395,7 +398,7 @@ check("stock chrome hidden on guest gate tabs and account panels", {
 })
 check("member gate uses HFV Section chrome + logo CTAs", {
   auth <- paste(readLines(src_auth, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   grepl("ynow-gate-box", auth, fixed = TRUE) &&
     grepl("ynow-hfv-chapter", auth, fixed = TRUE) &&
     grepl("ynow-hfv-chapter__head", auth, fixed = TRUE) &&
@@ -416,7 +419,7 @@ check("account guest path has no Sign-in promo page", {
     !grepl("auth_gate_account_body", srv, fixed = TRUE)
 })
 check("snap_defaults gate keeps promo; sidebar has no PDF promo chrome", {
-  ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   auth <- paste(readLines(src_auth, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   !grepl("ynow_pdf_guest_gate", ui, fixed = TRUE) &&
     !grepl("ynow_pdf_gate_signin", ui, fixed = TRUE) &&
@@ -517,7 +520,7 @@ check("register button is 註冊 / Register", {
 check("zh modal title YNow", grepl("The YNow App", ui_str("auth_modal_title", "zh-TW"), fixed = TRUE))
 check("zh Email 登入 submit", grepl("Email 登入", ui_str("auth_submit", "zh-TW"), fixed = TRUE))
 
-ui <- paste(readLines(src_ui, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+ui <- ynow_test_ui_sources(app_dir)$shipped
 srv <- paste(readLines(src_srv, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 # C-STRUCT-02: About bilingual copy lives in ynow_about_ui.R (sourced by facade).
 src_about <- file.path(app_dir, "ynow_about_ui.R")
@@ -655,7 +658,10 @@ check("auth modal veto JS comments have no bare double-quotes", {
   # the R string early (see shinyapps exit status 1 / unexpected symbol).
   lines <- readLines(src_ui, warn = FALSE, encoding = "UTF-8")
   idx <- which(grepl("__ynowAuthModalShowVeto", lines, fixed = TRUE))
-  if (!length(idx)) return(FALSE)
+  if (!length(idx)) {
+    js <- ynow_test_ui_sources(app_dir)$assets[["ynow_app.js"]]
+    grepl("__ynowAuthModalShowVeto", js, fixed = TRUE)
+  } else {
   # Window around veto + ynowRequestAuthModal assignment.
   lo <- max(1L, idx[[1]] - 15L)
   hi <- min(length(lines), idx[[1]] + 40L)
@@ -663,6 +669,7 @@ check("auth modal veto JS comments have no bare double-quotes", {
   cmt <- chunk[grepl("^\\s*(//|/\\*|\\*)", chunk)]
   !any(grepl('"', cmt, fixed = TRUE)) &&
     !grepl('toggleModal(..., "open")', paste(chunk, collapse = "\n"), fixed = TRUE)
+  }
 })
 check("authed guards skip auth modal reopen (server + CSS)", {
   auth_txt <- paste(readLines(src_auth, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
@@ -1067,7 +1074,7 @@ check("mobile date-row auth is text links matching date font; header hidden on m
     )
 })
 check("UI CSS does not force header auth flex on mobile (single entry)", {
-  ui <- paste(readLines(src_ui, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  ui <- ynow_test_ui_sources(app_dir)$shipped
   # Desktop-only flex for auth header — unconditional flex would beat mobile hide.
   grepl(
     "@media \\(min-width: 768px\\) \\{[\\s\\S]*?li\\.ynow-auth-header \\{[\\s\\S]*?display: flex !important",

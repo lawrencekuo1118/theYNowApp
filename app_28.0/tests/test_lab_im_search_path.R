@@ -152,8 +152,12 @@ check(
 )
 check(
   "ynq stats read catalog cache reactiveVal (not live rebuild)",
-  grepl("lab_im_catalog_df()", server_src, fixed = TRUE) &&
-    grepl("universe_n = tryCatch\\(\\{[\\s\\S]*?lab_im_catalog_df\\(\\)", server_src, perl = TRUE)
+  {
+    i <- regexpr("stats = reactive", server_src, fixed = TRUE)[1]
+    chunk <- if (i > 0) substr(server_src, i, i + 900L) else ""
+    grepl("lab_im_catalog_df()", chunk, fixed = TRUE) &&
+      !grepl(".lab_im_ensure_catalog", chunk, fixed = TRUE)
+  }
 )
 check(
   "catalog ensure scheduled after bluechip mount flush",

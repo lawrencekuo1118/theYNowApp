@@ -19,7 +19,10 @@ test_file <- if (length(file_arg)) {
 }
 app_dir <- normalizePath(file.path(dirname(test_file), ".."), mustWork = TRUE)
 
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(app_dir, "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui <- ynow_test_ui_sources(app_dir)$shipped
 loc <- paste(readLines(file.path(app_dir, "ui_locale.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 www_png <- file.path(app_dir, "www", "ynow-vine-kpi-frame.png")
 www_ref <- file.path(app_dir, "www", "ynow-vine-kpi-frame-ref.jpg")

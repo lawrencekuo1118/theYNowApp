@@ -683,7 +683,10 @@ if (requireNamespace("plotly", quietly = TRUE)) {
   stop("FAIL: plotly namespace missing")
 }
 
-ui_src <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_src <- ynow_test_ui_sources(".")$shipped
 srv_src <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 glb_src <- paste(readLines("global.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check("asset_transmission page mounts map", grepl('asset_transmission_ui("atx", locale = loc)', ui_src, fixed = TRUE))
@@ -716,7 +719,7 @@ check("global sources module", grepl('source("asset_transmission_module.R"', glb
 check(
   "global defers shinyapps Python install",
   grepl(".ynow_ensure_python", glb_src, fixed = TRUE) &&
-    grepl("py_require(.ynow_py_pkgs)", glb_src, fixed = TRUE) &&
+    grepl("py_require(.ynow_py_pkgs,", glb_src, fixed = TRUE) &&
     grepl("UV_PYTHON_DOWNLOADS", glb_src, fixed = TRUE) &&
     grepl("RETICULATE_USE_MANAGED_VENV", glb_src, fixed = TRUE) &&
     grepl(".ynow_is_hosted_connect", glb_src, fixed = TRUE) &&
@@ -757,13 +760,13 @@ check("toolbar is locale-rendered", grepl('ns("toolbar")', mod_src, fixed = TRUE
   !grepl('"20 sessions"', mod_src, fixed = TRUE))
 # Page chrome (title / sub / box) must paint from current locale on lazy mount,
 # not hardcoded English that races applyUiLocale.
-ui_src_atx <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+ui_src_atx <- ynow_test_ui_sources(".")$shipped
 srv_src_atx <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check(
   "atx page chrome is locale-first",
   grepl("\\.ynow_page_ui_asset_transmission\\s*<-\\s*function\\s*\\(\\s*locale", ui_src_atx) &&
     grepl('\\.atx_s\\("atx_page_title"\\)', ui_src_atx) &&
-    grepl('\\.atx_s\\("atx_box_title"\\)', ui_src_atx) &&
+    grepl('id = "ynow_atx_page_title"', ui_src_atx, fixed = TRUE) &&
     grepl('\\.atx_s\\("atx_box_body"\\)', ui_src_atx) &&
     grepl(
       "\\.ynow_page_ui_asset_transmission\\(isolate\\(ui_locale\\(\\)\\)\\)",

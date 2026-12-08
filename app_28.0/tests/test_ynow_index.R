@@ -207,7 +207,10 @@ check("no live rescreen", !grepl("ynow_index_current(market = mode)", macro, fix
 check("no build button", !grepl("ynow_index_build", macro, fixed = TRUE))
 check("TW market", grepl("TYNOW", macro, fixed = TRUE))
 check("yahoo catalog untouched", !grepl('"YNOW" = "YNOW"', macro, fixed = TRUE))
-ui_src <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path(".", "tests", "ynow_test_sources.R"), local = FALSE)
+}
+ui_src <- ynow_test_ui_sources(".")$shipped
 check("locale wire", grepl("ynow_index_rule", ui_src, fixed = TRUE))
 check("search opens Macro own index", {
   srv <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
@@ -223,8 +226,13 @@ check("ynow_ui.R parses", {
   isTRUE(ok)
 })
 check("macro openIndex selector escapes R HTML string", {
-  grepl('data-macro-index=\\\\"', ui_src, perl = TRUE) ||
-    grepl("data-macro-index=\\\"", ui_src, fixed = TRUE)
+  srcs <- ynow_test_ui_sources(".")
+  js_ok <- grepl('data-macro-index="', srcs$assets[["ynow_app.js"]], fixed = TRUE)
+  in_r <- grepl("data-macro-index", srcs$ui, fixed = TRUE)
+  r_ok <- !in_r ||
+    grepl('data-macro-index=\\\\"', srcs$ui, perl = TRUE) ||
+    grepl("data-macro-index=\\\"", srcs$ui, fixed = TRUE)
+  js_ok && r_ok
 })
 check("about documents YNOW/TYNOW", {
   about <- paste(readLines("ynow_about_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
