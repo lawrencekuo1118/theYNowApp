@@ -45,7 +45,9 @@ check("Lite guest never denied downloads", {
 })
 
 srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+source(file.path(app_dir, "tests", "ynow_test_sources.R"))
+# Click gate and auth modal live in www/ynow_app.js. Shipped includes ynow_ui.R.
+ui <- ynow_test_ui_sources(app_dir)$shipped
 bb <- paste(readLines(file.path(app_dir, "business_breakdown_module.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 loc <- paste(readLines(file.path(app_dir, "ui_locale.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 
@@ -121,15 +123,18 @@ check("client click gate lists proprietary ids", {
 check("client does not gate public statement buttons", {
   start <- regexpr("Full guest click gate for proprietary", ui, fixed = TRUE)
   if (start < 1L) start <- regexpr("Guest click gate for proprietary", ui, fixed = TRUE)
-  if (start < 1L) return(FALSE)
-  chunk <- substr(ui, start, min(nchar(ui), start + 1800L))
-  (grepl("__YNOW_GATED_DOWNLOAD_IDS", chunk, fixed = TRUE) ||
-     grepl("download_report", chunk, fixed = TRUE)) &&
-    grepl("download_snapshot", chunk, fixed = TRUE) &&
-    grepl("ynow-lite", chunk, fixed = TRUE) &&
-    !grepl("#IS_download", chunk, fixed = TRUE) &&
-    !grepl("#BS_download", chunk, fixed = TRUE) &&
-    !grepl("#CF_download", chunk, fixed = TRUE)
+  if (start < 1L) {
+    FALSE
+  } else {
+    chunk <- substr(ui, start, min(nchar(ui), start + 1800L))
+    (grepl("__YNOW_GATED_DOWNLOAD_IDS", chunk, fixed = TRUE) ||
+       grepl("download_report", chunk, fixed = TRUE)) &&
+      grepl("download_snapshot", chunk, fixed = TRUE) &&
+      grepl("ynow-lite", chunk, fixed = TRUE) &&
+      !grepl("#IS_download", chunk, fixed = TRUE) &&
+      !grepl("#BS_download", chunk, fixed = TRUE) &&
+      !grepl("#CF_download", chunk, fixed = TRUE)
+  }
 })
 check("client download gate uses membership A/B tier map", {
   grepl("__YNOW_GATED_DOWNLOAD_TIERS", ui, fixed = TRUE)

@@ -30,6 +30,9 @@ src_ui <- paste(
   readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"),
   collapse = "\n"
 )
+source(file.path(app_dir, "tests", "ynow_test_sources.R"))
+# Guest-lock CSS and SyncGuest live in www/ynow_chrome.css and www/ynow_app.js.
+src_shipped <- ynow_test_ui_sources(app_dir)$shipped
 
 check("stamp helper defined in auth_account.R", {
   grepl("ynow_stamp_auth_feature_body", src_auth, fixed = TRUE) &&
@@ -89,7 +92,7 @@ check("non-body tag unchanged", {
 check("guest lock CSS still keyed on ynow-auth-feature", {
   grepl(
     "body.ynow-auth-feature:not(.ynow-lite):not(.ynow-authed) .sidebar-menu a > .ynow-menu-lock",
-    src_ui,
+    src_shipped,
     fixed = TRUE
   ) && (
     grepl(
@@ -106,8 +109,8 @@ check("guest lock CSS still keyed on ynow-auth-feature", {
 })
 
 check("post-login still-locked chrome kept (ynow-sidebar-locked)", {
-  grepl("ynow-sidebar-locked", src_ui, fixed = TRUE) &&
-    grepl("ynowSyncGuestSidebarLocked", src_ui, fixed = TRUE)
+  grepl("ynow-sidebar-locked", src_shipped, fixed = TRUE) &&
+    grepl("ynowSyncGuestSidebarLocked", src_shipped, fixed = TRUE)
 })
 
 message("PASS ", ok, " FAIL ", bad)
