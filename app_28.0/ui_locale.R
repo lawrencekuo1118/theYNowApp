@@ -482,7 +482,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     aml_veto_text = paste0(
       "Statement proxies raised an alert tier. Treat as a veto / heightened scrutiny note only — ",
       "not a buy cue and not a bank AML determination. ",
-      "Overlapping financial-statement warning (財報警訊) detail items show an AML mark."
+      "Overlapping financial-statement warning detail items show an AML mark."
     ),
     menu_backtest = "Quant Backtest Lab",
     menu_bluechip = "Stock Prospecting",
@@ -1680,11 +1680,11 @@ locale_for_market <- function(mode = get_market_mode()) {
     gp_gate_signin = "Sign in",
     gp_venue_feex = "未來事件交易所",
     gp_feex_unavailable = paste0(
-      "未來事件交易所 (xFuture / NCCU) has no live public market feed. ",
+      "Future Events Exchange (xFuture / NCCU) has no live public market feed. ",
       "Historical academic archives require application; probabilities are left blank — never invented."
     ),
     gp_mode_us = "US equity mode · Kalshi + Polymarket priority",
-    gp_mode_tw = "Taiwan equity mode · 未來事件交易所 priority (honest empty if offline) + TW-relevant overlap",
+    gp_mode_tw = "Taiwan equity mode · Future Events Exchange priority (honest empty if offline) + TW-relevant overlap",
     gp_crowd_agree = "Crowds agree",
     gp_crowd_diverge = "Crowds diverge",
     gp_crowd_mixed = "Crowds mixed",
@@ -3057,7 +3057,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     own_kpi_structure = "Ownership structure",
     own_kpi_flow = "Recent buy/sell volume",
     own_kpi_flow_help = paste0(
-      "TW: net shares of the three institutional groups (外資／投信／自營) for the latest session. ",
+      "TW: net shares of the three institutional groups (foreign investors, investment trusts, and dealers) for the latest session. ",
       "US: net insider transaction shares when Yahoo provides them."
     ),
     own_slice_institutions = "Institutions",
@@ -3078,7 +3078,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     own_col_type = "Type",
     own_col_source = "Source",
     own_detail_title = "Institution detail",
-    own_detail_idle = "Select an institution (法人) in the list to view details.",
+    own_detail_idle = "Select an institution in the list to view details.",
     own_detail_intro_generic = paste0(
       "No free filing-backed profile for this holder. ",
       "Top-5 shareholders and cross-holding stay empty until a disclosed source is available."
@@ -3089,7 +3089,7 @@ locale_for_market <- function(mode = get_market_mode()) {
       "Top-5 shareholders and cross-holding use Yahoo ownership when available; otherwise left empty."
     ),
     own_detail_intro_tw_mapped = paste0(
-      "Mapped to a Taiwan-listed 金控／銀行 ticker. ",
+      "Mapped to a Taiwan-listed financial-holding or bank ticker. ",
       "Top-5 uses Yahoo ownership when present, else MOPS t187ap11 for that issuer; ",
       "cross-holding only when those lists disclose the searched company."
     ),
@@ -3103,14 +3103,14 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     own_detail_intro_tw_ndf = paste0(
       "Listed as a director / insider holder via MOPS open data (t187ap11). ",
-      "This is Taiwan’s National Development Fund (行政院國家發展基金管理會). ",
+      "This is Taiwan’s National Development Fund. ",
       "Its own top-5 shareholders are not a free open-data feed — left empty."
     ),
     own_detail_intro_tw_institution = paste0(
-      "Listed as an institution / 法人 holder via MOPS open data (t187ap11). ",
+      "Listed as an institution holder via MOPS open data (t187ap11). ",
       "Top-5 shareholders of this institution stay empty unless a public ticker mapping discloses them."
     ),
-    own_note_volume_twse = "Historical volume uses TWSE STOCK_DAY (official 成交股數) because Yahoo history was empty.",
+    own_note_volume_twse = "Historical volume uses TWSE STOCK_DAY (official share volume) because Yahoo history was empty.",
     own_detail_top5_title = "Top 5 shareholders of this institution",
     own_detail_top5_empty = "Top-5 shareholders not disclosed in available free sources.",
     own_cross_title = "Cross-holding with searched company",
@@ -4330,7 +4330,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     fni_kicker = "Financial Narrative Analysis",
     fni_page_title = "Financial Narrative Analysis",
     fni_page_sub = paste0(
-      "Crawl/ingest earnings-call or 法說 text, then run the traditional qualitative workflow: ",
+      "Crawl/ingest earnings-call text, then run the traditional qualitative workflow: ",
       "normalize → paragraph segment → term lexicon and associations → qualitative dimensions (no LLM). ",
       "Association scoring stays internal and is not shown as a table. ",
       "Free on Lite and Full. Does not auto-overwrite WACC, Ke, g, or price."
@@ -8245,7 +8245,7 @@ locale_for_market <- function(mode = get_market_mode()) {
       "台股當地 Yahoo 無機構持股名單；",
       "改以對應 ADR 報價之流通股相關持股顯示（標示 Yahoo）。"
     ),
-    own_note_tw_insiders_structure = "結構面內部人占比仍參考公開資訊觀測站 t187ap11；持股人表在有 Yahoo 時優先流通股相關名單。",
+    own_note_tw_insiders_structure = "結構面內部人佔比仍參考公開資訊觀測站 t187ap11；持股人表在有 Yahoo 時優先流通股相關名單。",
     own_note_volume_empty = "無法載入歷年成交量（Yahoo 歷史為空或受流量限制）。",
     own_note_holders_empty = "此代號尚無 MOPS／Yahoo 持股人清單。",
     own_sources_label = "資料來源：",
@@ -9661,8 +9661,8 @@ locale_for_market <- function(mode = get_market_mode()) {
     bblab_or_supply_report_suppliers_constrained = "最新法說提到供給受限，例如缺料、產能瓶頸或交期拉長。",
     bblab_or_supply_report_suppliers_mixed = "最新法說同時提到供應商狀態，以及缺料、瓶頸或交期拉長。",
     bblab_or_supply_report_customers_mentioned = "最新法說提到客戶或客戶集中。",
-    bblab_or_supply_report_filing_customers_table = "年報或 10-K 有客戶集中表。占比留在該圖，此處不重述。",
-    bblab_or_supply_report_filing_suppliers_table = "年報或 10-K 有供應商集中表。占比留在該圖，此處不重述。",
+    bblab_or_supply_report_filing_customers_table = "年報或 10-K 有客戶集中表。佔比留在該圖，此處不重述。",
+    bblab_or_supply_report_filing_suppliers_table = "年報或 10-K 有供應商集中表。佔比留在該圖，此處不重述。",
     bblab_or_supply_report_filing_customers_threshold = "財報載明沒有客戶高於其所揭露的集中門檻。",
     bblab_or_supply_report_filing_suppliers_threshold = "財報載明沒有供應商高於其所揭露的集中門檻。",
     bblab_or_focus_orders = "訂單數量",
@@ -9691,7 +9691,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     bblab_or_us_ec_method_note = paste0(
       "目的：補足「業務拆解」訂單研究（訂單量／主要供應商／重大客戶）的狀態事實。",
       "閱讀架構（財報狗 Statementdog 方法論啟發）：優先公司 IR、SEC 8-K Item 2.02、授權逐字稿 API；",
-      "僅在來源明列時擷取 backlog、bookings、CapEx 與具名客戶／供應商占比——不外推、不虛構。"
+      "僅在來源明列時擷取 backlog、bookings、CapEx 與具名客戶／供應商佔比——不外推、不虛構。"
     ),
     bblab_or_us_ec_sa_note = paste0(
       "Seeking Alpha 網頁 HTML 僅在 IR／SEC／授權路徑皆空時作為最後備援，",
@@ -9700,7 +9700,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     bblab_or_us_ec_source_link = "開啟來源文件",
     bblab_or_us_ec_sec_link = "SEC EDGAR 8-K 搜尋",
     bblab_or_us_ec_ir_link = "公司 IR 搜尋",
-    bblab_or_us_ec_sa_link = "Seeking Alpha Transcripts",
+    bblab_or_us_ec_sa_link = "Seeking Alpha 逐字稿",
     bblab_or_tw_ec_title = "台股法說會結論",
     bblab_or_tw_ec_empty = paste0(
       "此 ticker 未自動擷取含訂單、供應商或客戶事實的台股法說結論。",
@@ -9730,7 +9730,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     bblab_or_tw_ec_alphamemo_link = "AlphaMemo 公開法說逐字稿（人工）",
     bblab_or_tw_ec_search_link = "以 ticker 搜尋 AlphaMemo（人工）",
-    bblab_or_tw_ec_sa_link = "Seeking Alpha Transcripts（最後備援）",
+    bblab_or_tw_ec_sa_link = "Seeking Alpha 逐字稿（最後備援）",
     bblab_or_ec_kw_title = "訂單研究導向法說線索（狀態摘錄）",
     bblab_or_ec_kw_orders = "訂單／在手（狀態摘錄）",
     bblab_or_ec_kw_suppliers = "主要供應商（狀態摘錄）",
