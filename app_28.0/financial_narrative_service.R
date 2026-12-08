@@ -30,7 +30,7 @@ ynow_fni_service_status <- function() {
       ai_available = FALSE,
       message = paste(
         "Traditional qualitative workflow: ingest → normalize → paragraph segment →",
-        "詞庫／關聯庫 → dimension aggregate. LLM narrative is unavailable.",
+        "term lexicon and associations → dimension aggregate. LLM narrative is unavailable.",
         "Earnings-call sources use deterministic fetch + slow-disk cache."
       ),
       docling = list(ok = FALSE, status = "unused", message = "Not used in traditional mode."),

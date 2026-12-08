@@ -48,8 +48,8 @@ financial_narrative_ui <- function(id = "fni") {
         id = "ynow_fni_page_sub",
         class = "ynow-fni__deck",
         paste0(
-          "Crawl/ingest earnings-call or 法說 text, then run the traditional qualitative workflow: ",
-          "normalize → paragraph segment → 詞庫／關聯庫 → dimension aggregate (no LLM). ",
+          "Crawl/ingest earnings-call text, then run the traditional qualitative workflow: ",
+          "normalize → paragraph segment → term lexicon and associations → dimension aggregate (no LLM). ",
           "Free on Lite and Full. Does not auto-overwrite WACC, Ke, g, or price."
         )
       )
