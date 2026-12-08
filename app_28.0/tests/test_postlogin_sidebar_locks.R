@@ -23,7 +23,6 @@ check <- function(label, cond) {
 }
 
 source(file.path(app_dir, "tests", "ynow_test_sources.R"))
-# Lock glyph CSS and SyncGuest live in www assets, not only ynow_ui.R.
 ui <- ynow_test_ui_sources(app_dir)$shipped
 source(file.path(app_dir, "lock_catalog_shared.R"), local = TRUE)
 source(file.path(app_dir, "membership_locks.R"), local = TRUE)

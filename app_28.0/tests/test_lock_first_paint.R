@@ -31,7 +31,6 @@ src_ui <- paste(
   collapse = "\n"
 )
 source(file.path(app_dir, "tests", "ynow_test_sources.R"))
-# Guest-lock CSS and SyncGuest live in www/ynow_chrome.css and www/ynow_app.js.
 src_shipped <- ynow_test_ui_sources(app_dir)$shipped
 
 check("stamp helper defined in auth_account.R", {

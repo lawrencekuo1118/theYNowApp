@@ -76,16 +76,12 @@ check("ynow_ui injects JS lock map", grepl("__YNOW_SIDEBAR_GUEST_LOCK_TABS", ui,
 check("ynow_ui uses guest lock label helper", grepl("ynow_sidebar_guest_lock_label", ui, fixed = TRUE))
 check("JS map helper referenced", grepl("ynow_sidebar_guest_lock_js_map", ui, fixed = TRUE))
 check("Lite omit list includes price_alerts", "price_alerts" %in% ynow_sidebar_lite_omit_tabs())
-# The fallback map is JS object literal. Spaces after the colon are optional.
-guest_lock_true <- function(tab) {
-  grepl(sprintf("%s\\s*:\\s*true", tab), ui, perl = TRUE)
-}
-check("fallback loginTabs keep lab_notes", guest_lock_true("lab_notes"))
-check("fallback loginTabs keep decision_checklist", guest_lock_true("decision_checklist"))
-check("fallback loginTabs keep mos_assumptions", guest_lock_true("mos_assumptions"))
-check("fallback loginTabs keep price_alerts", guest_lock_true("price_alerts"))
-check("fallback loginTabs keep asset_transmission", guest_lock_true("asset_transmission"))
-check("fallback loginTabs keep global_prediction", guest_lock_true("global_prediction"))
+check("fallback loginTabs keep lab_notes", grepl("lab_notes\\s*:\\s*true", ui, perl = TRUE))
+check("fallback loginTabs keep decision_checklist", grepl("decision_checklist\\s*:\\s*true", ui, perl = TRUE))
+check("fallback loginTabs keep mos_assumptions", grepl("mos_assumptions\\s*:\\s*true", ui, perl = TRUE))
+check("fallback loginTabs keep price_alerts", grepl("price_alerts\\s*:\\s*true", ui, perl = TRUE))
+check("fallback loginTabs keep asset_transmission", grepl("asset_transmission\\s*:\\s*true", ui, perl = TRUE))
+check("fallback loginTabs keep global_prediction", grepl("global_prediction\\s*:\\s*true", ui, perl = TRUE))
 
 check(
   "JS map keys match guest-lock tab set",

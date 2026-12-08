@@ -28,7 +28,6 @@ source(file.path(app_dir, "industry_standards.R"), local = FALSE)
 source(file.path(app_dir, "lab_industry_method.R"), local = FALSE)
 
 source(file.path(app_dir, "tests", "ynow_test_sources.R"))
-# Lock handler, locked class, and locale hint wiring live in www/ynow_app.js and CSS.
 ui <- ynow_test_ui_sources(app_dir)$shipped
 srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 

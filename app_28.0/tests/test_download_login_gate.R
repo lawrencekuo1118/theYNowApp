@@ -46,7 +46,6 @@ check("Lite guest never denied downloads", {
 
 srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 source(file.path(app_dir, "tests", "ynow_test_sources.R"))
-# Click gate and auth modal live in www/ynow_app.js. Shipped includes ynow_ui.R.
 ui <- ynow_test_ui_sources(app_dir)$shipped
 bb <- paste(readLines(file.path(app_dir, "business_breakdown_module.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 loc <- paste(readLines(file.path(app_dir, "ui_locale.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")

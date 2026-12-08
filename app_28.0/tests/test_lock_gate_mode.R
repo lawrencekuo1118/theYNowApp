@@ -85,7 +85,6 @@ check("client row hide drops unlock fields", {
 })
 
 source(file.path(app_dir, "tests", "ynow_test_sources.R"))
-# Gate mode functions and spend/top-up classes live in www/ynow_app.js.
 ui <- ynow_test_ui_sources(app_dir)$shipped
 check("UI defines ynowResolveLockGateMode", {
   grepl("ynowResolveLockGateMode", ui, fixed = TRUE)
