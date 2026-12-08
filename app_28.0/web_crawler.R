@@ -145,20 +145,6 @@ my_cache <- .ynow_fast_cache
   logo = "slow"
 )
 
-ynow_cache_tier_of <- function(kind) {
-  kind <- tolower(trimws(as.character(kind)[1]))
-  if (is.na(kind)) kind <- ""
-  tier <- unname(.YNOW_CACHE_KIND_TIER[[kind]])
-  if (is.null(tier) || !nzchar(tier)) {
-    stop("Unknown cache kind: ", kind, call. = FALSE)
-  }
-  tier
-}
-
-ynow_cache_for_kind <- function(kind) {
-  if (identical(ynow_cache_tier_of(kind), "fast")) .ynow_fast_cache else .ynow_slow_cache
-}
-
 .ynow_cache_on_slow_tier <- function(cache) {
   if (identical(cache, .ynow_slow_cache)) return(TRUE)
   info <- tryCatch(cache$info(), error = function(e) NULL)
@@ -177,8 +163,15 @@ ynow_cache_for_kind <- function(kind) {
 
 #' Return the cache for `kind`. A fast kind on the slow statement cache errors.
 ynow_cache_bind <- function(kind, cache = NULL) {
-  tier <- ynow_cache_tier_of(kind)
-  if (is.null(cache)) cache <- ynow_cache_for_kind(kind)
+  kind <- tolower(trimws(as.character(kind)[1]))
+  if (is.na(kind)) kind <- ""
+  tier <- unname(.YNOW_CACHE_KIND_TIER[[kind]])
+  if (is.null(tier) || !nzchar(tier)) {
+    stop("Unknown cache kind: ", kind, call. = FALSE)
+  }
+  if (is.null(cache)) {
+    cache <- if (identical(tier, "fast")) .ynow_fast_cache else .ynow_slow_cache
+  }
   if (identical(tier, "fast") && isTRUE(.ynow_cache_on_slow_tier(cache))) {
     stop(structure(
       list(
@@ -197,13 +190,6 @@ ynow_cache_bind <- function(kind, cache = NULL) {
 #' Memoise `fn` on the tier for `kind`.
 ynow_memoise <- function(fn, kind) {
   memoise::memoise(fn, cache = ynow_cache_bind(kind))
-}
-
-#' Store `value` on the tier for `kind`. Refuses quote, Rf, and FX on slow.
-ynow_cache_put <- function(kind, key, value, cache = NULL) {
-  cache <- ynow_cache_bind(kind, cache)
-  cache$set(key, value)
-  invisible(TRUE)
 }
 
 # ==========================================

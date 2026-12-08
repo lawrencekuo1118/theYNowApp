@@ -130,49 +130,31 @@ check(
   !identical(.ynow_fast_cache, .ynow_slow_cache)
 )
 
-# Observable tier contract. Source greps above stay for wiring that has no
-# runtime object (server call sites). These checks fail when a quote, Rf, or
-# FX value is bound to the slow statement cache.
-.memo_cache <- function(fn) {
-  if (!is.function(fn)) return(NULL)
-  environment(fn)$`_cache`
-}
-
-check("ynow_cache_bind exists", exists("ynow_cache_bind", mode = "function"))
-check("ynow_cache_put exists", exists("ynow_cache_put", mode = "function"))
-check("ynow_memoise exists", exists("ynow_memoise", mode = "function"))
+# Live memoised functions. A quote, Rf, or FX value bound to the slow
+# statement cache fails these checks.
+.memo_cache <- function(fn) environment(fn)$`_cache`
 
 fast_kinds <- c("quote", "rf", "fx")
 slow_kinds <- c("statement", "sec", "industry", "logo")
-if (exists("ynow_cache_bind", mode = "function")) {
-  for (kind in fast_kinds) {
-    err <- tryCatch(
-      ynow_cache_bind(kind, .ynow_slow_cache),
-      error = function(e) e
-    )
-    check(
-      paste0(kind, " bind refuses slow statement cache"),
-      inherits(err, "ynow_cache_tier_error")
-    )
-    check(
-      paste0(kind, " bind returns fast cache"),
-      identical(ynow_cache_bind(kind), .ynow_fast_cache)
-    )
-  }
-  for (kind in slow_kinds) {
-    check(
-      paste0(kind, " bind returns slow cache"),
-      identical(ynow_cache_bind(kind), .ynow_slow_cache)
-    )
-  }
-} else {
-  for (kind in fast_kinds) {
-    check(paste0(kind, " bind refuses slow statement cache"), FALSE)
-    check(paste0(kind, " bind returns fast cache"), FALSE)
-  }
-  for (kind in slow_kinds) {
-    check(paste0(kind, " bind returns slow cache"), FALSE)
-  }
+for (kind in fast_kinds) {
+  err <- tryCatch(
+    ynow_cache_bind(kind, .ynow_slow_cache),
+    error = function(e) e
+  )
+  check(
+    paste0(kind, " bind refuses slow statement cache"),
+    inherits(err, "ynow_cache_tier_error")
+  )
+  check(
+    paste0(kind, " bind returns fast cache"),
+    identical(ynow_cache_bind(kind), .ynow_fast_cache)
+  )
+}
+for (kind in slow_kinds) {
+  check(
+    paste0(kind, " bind returns slow cache"),
+    identical(ynow_cache_bind(kind), .ynow_slow_cache)
+  )
 }
 
 fast_fns <- c(
@@ -189,13 +171,16 @@ slow_fns <- c(
   ".cached_get_corp_logo_colors_memo"
 )
 for (nm in fast_fns) {
-  got <- .memo_cache(get(nm, inherits = TRUE))
-  check(paste0(nm, " is bound to fast cache"), identical(got, .ynow_fast_cache))
-  check(paste0(nm, " is not bound to slow cache"), !identical(got, .ynow_slow_cache))
+  check(
+    paste0(nm, " is bound to fast cache"),
+    identical(.memo_cache(get(nm, inherits = TRUE)), .ynow_fast_cache)
+  )
 }
 for (nm in slow_fns) {
-  got <- .memo_cache(get(nm, inherits = TRUE))
-  check(paste0(nm, " is bound to slow cache"), identical(got, .ynow_slow_cache))
+  check(
+    paste0(nm, " is bound to slow cache"),
+    identical(.memo_cache(get(nm, inherits = TRUE)), .ynow_slow_cache)
+  )
 }
 
 n_memoise <- length(unlist(regmatches(
@@ -206,80 +191,65 @@ check(
   identical(n_memoise, 1L)
 )
 
-if (exists("ynow_cache_put", mode = "function")) {
-  slow_dir <- .ynow_slow_cache_dir()
-  .slow_files <- function() {
-    sort(list.files(slow_dir, recursive = TRUE, all.files = TRUE))
-  }
-  forbid <- function(kind) {
-    key <- paste0("ynow_test_", kind, "_forbidden_", as.integer(Sys.time()))
-    before <- .slow_files()
-    err <- tryCatch(
-      ynow_cache_put(kind, key, list(px = 10, rf = 4.25), cache = .ynow_slow_cache),
-      error = function(e) e
-    )
-    after <- .slow_files()
-    check(
-      paste0(kind, " put on slow cache raises ynow_cache_tier_error"),
-      inherits(err, "ynow_cache_tier_error")
-    )
-    check(
-      paste0(kind, " refused put leaves slow dir unchanged"),
-      identical(before, after)
-    )
-    check(
-      paste0(kind, " refused key is absent from slow cache"),
-      isFALSE(.ynow_slow_cache$exists(key))
-    )
-    extra <- cachem::cache_disk(
-      dir = slow_dir,
-      max_age = .YNOW_CACHE_SLOW_TTL_SEC,
-      destroy_on_finalize = FALSE
-    )
-    before_extra <- .slow_files()
-    err_extra <- tryCatch(
-      ynow_cache_put(kind, key, list(px = 10, rf = 4.25), cache = extra),
-      error = function(e) e
-    )
-    check(
-      paste0(kind, " put on a second slow-dir handle raises ynow_cache_tier_error"),
-      inherits(err_extra, "ynow_cache_tier_error")
-    )
-    check(
-      paste0(kind, " second slow-dir handle does not store the key"),
-      isFALSE(extra$exists(key)) && identical(before_extra, .slow_files())
-    )
-  }
-  forbid("quote")
-  forbid("rf")
-
-  qkey <- paste0("ynow_test_quote_fast_", as.integer(Sys.time()))
-  before_ok <- .slow_files()
-  put_ok <- tryCatch(ynow_cache_put("quote", qkey, list(px = 10)), error = function(e) e)
-  check(
-    "quote put lands on fast cache",
-    isTRUE(put_ok) && isTRUE(.ynow_fast_cache$exists(qkey)) &&
-      identical(.ynow_fast_cache$get(qkey)$px, 10)
-  )
-  check("quote put is absent from slow cache", isFALSE(.ynow_slow_cache$exists(qkey)))
-  check("quote put does not add a slow-tier file", identical(before_ok, .slow_files()))
-  .ynow_fast_cache$remove(qkey)
-
-  rfkey <- paste0("ynow_test_rf_fast_", as.integer(Sys.time()))
-  put_rf <- tryCatch(ynow_cache_put("rf", rfkey, 4.25), error = function(e) e)
-  check(
-    "rf put lands on fast cache",
-    isTRUE(put_rf) && isTRUE(.ynow_fast_cache$exists(rfkey)) &&
-      identical(.ynow_fast_cache$get(rfkey), 4.25)
-  )
-  check("rf put is absent from slow cache", isFALSE(.ynow_slow_cache$exists(rfkey)))
-  .ynow_fast_cache$remove(rfkey)
-} else {
-  check("quote put on slow cache raises ynow_cache_tier_error", FALSE)
-  check("rf put on slow cache raises ynow_cache_tier_error", FALSE)
-  check("quote put lands on fast cache", FALSE)
-  check("rf put lands on fast cache", FALSE)
+slow_dir <- .ynow_slow_cache_dir()
+.slow_files <- function() {
+  sort(list.files(slow_dir, recursive = TRUE, all.files = TRUE))
 }
+forbid <- function(kind) {
+  before <- .slow_files()
+  err <- tryCatch(
+    ynow_cache_bind(kind, .ynow_slow_cache),
+    error = function(e) e
+  )
+  check(
+    paste0(kind, " bind on slow cache raises ynow_cache_tier_error"),
+    inherits(err, "ynow_cache_tier_error")
+  )
+  check(
+    paste0(kind, " refused bind leaves slow dir unchanged"),
+    identical(before, .slow_files())
+  )
+  extra <- cachem::cache_disk(
+    dir = slow_dir,
+    max_age = .YNOW_CACHE_SLOW_TTL_SEC,
+    destroy_on_finalize = FALSE
+  )
+  before_extra <- .slow_files()
+  err_extra <- tryCatch(
+    ynow_cache_bind(kind, extra),
+    error = function(e) e
+  )
+  check(
+    paste0(kind, " bind on a second slow-dir handle raises ynow_cache_tier_error"),
+    inherits(err_extra, "ynow_cache_tier_error")
+  )
+  check(
+    paste0(kind, " second slow-dir handle leaves slow dir unchanged"),
+    identical(before_extra, .slow_files())
+  )
+}
+forbid("quote")
+forbid("rf")
+
+qkey <- paste0("ynow_test_quote_fast_", as.integer(Sys.time()))
+before_ok <- .slow_files()
+ynow_cache_bind("quote")$set(qkey, list(px = 10))
+check(
+  "quote bind lands on fast cache",
+  isTRUE(.ynow_fast_cache$exists(qkey)) && identical(.ynow_fast_cache$get(qkey)$px, 10)
+)
+check("quote bind is absent from slow cache", isFALSE(.ynow_slow_cache$exists(qkey)))
+check("quote bind does not add a slow-tier file", identical(before_ok, .slow_files()))
+.ynow_fast_cache$remove(qkey)
+
+rfkey <- paste0("ynow_test_rf_fast_", as.integer(Sys.time()))
+ynow_cache_bind("rf")$set(rfkey, 4.25)
+check(
+  "rf bind lands on fast cache",
+  isTRUE(.ynow_fast_cache$exists(rfkey)) && identical(.ynow_fast_cache$get(rfkey), 4.25)
+)
+check("rf bind is absent from slow cache", isFALSE(.ynow_slow_cache$exists(rfkey)))
+.ynow_fast_cache$remove(rfkey)
 
 if (fail > 0L) {
   cat("FAILED ", fail, " checks\n", sep = "")

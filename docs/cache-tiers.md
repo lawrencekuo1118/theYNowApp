@@ -17,8 +17,6 @@ Add the payload name to `.YNOW_CACHE_KIND_TIER` with value `fast` or `slow`. Cal
 
 `ynow_cache_bind(kind, cache = NULL)` returns the cache for `kind`. When `kind` is `quote`, `rf`, or `fx`, and `cache` is `.ynow_slow_cache` or any cache whose directory is the slow directory, it signals `ynow_cache_tier_error`. It does not write.
 
-`ynow_cache_put(kind, key, value, cache = NULL)` runs the same check, then `$set`.
-
 ## Keys and empty results
 
 Memoise hashes the function arguments. A different ticker is a different key. US Rf and TW Rf are separate functions, so a market switch does not read the other market's yield.
