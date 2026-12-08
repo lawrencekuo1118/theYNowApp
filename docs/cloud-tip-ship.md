@@ -9,7 +9,7 @@ Land helper: `bash scripts/tip_ship_land_commits.sh`
 
 ## How auto-deploy works (no UI click)
 
-1. Merge (or push) to **`master`** changes under `app_28.0/**` or `scripts/**` (Mac handoff marker paths and a `tip-ship.yml`-only edit do not upload a bundle; use **Run workflow** if that YAML change still needs a ship).
+1. Merge (or push) to **`master`** changes under `app_28.0/**` or `scripts/**` (Mac handoff marker paths, `app_28.0/tests/**`, `scripts/tests/**`, and a `tip-ship.yml`-only edit do not upload a bundle; use **Run workflow** if that YAML change still needs a ship). A push that also changes other app or script paths still ships.
 2. **Live-line CI** runs offline checks on that push.
 3. On **success**, Tip-ship starts via `workflow_run` (no `workflow_dispatch`, no PAT).
 4. Gate skips: `github-actions[bot]` pushes (bump/baseline land → no ship loop), chore bump/baseline messages, and non-ship paths (e.g. README/CHANGELOG-only).
