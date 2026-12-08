@@ -103,7 +103,11 @@ check("listing controls sit left of refresh in the title cluster", {
     grepl("ynow_lab_im_us_listed_hint", chunk, fixed = TRUE) &&
     !grepl("ynow-full-only", chunk, fixed = TRUE)
 })
-check("applyUiLocale download", grepl("btn_lab_im_download", ui, fixed = TRUE))
+check("applyUiLocale download", grepl(
+  "btn_lab_im_download",
+  paste(readLines(file.path(app_dir, "www", "ynow_app.js"), warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
+  fixed = TRUE
+))
 check("applyUiLocale query title", grepl("lab_im_query_title", ui, fixed = TRUE))
 
 srv <- paste(readLines(file.path(app_dir, "ynow_server.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")

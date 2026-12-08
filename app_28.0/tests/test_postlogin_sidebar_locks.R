@@ -22,7 +22,8 @@ check <- function(label, cond) {
   }
 }
 
-ui <- paste(readLines(file.path(app_dir, "ynow_ui.R"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+source(file.path(app_dir, "tests", "ynow_test_sources.R"))
+ui <- ynow_test_ui_sources(app_dir)$shipped
 source(file.path(app_dir, "lock_catalog_shared.R"), local = TRUE)
 source(file.path(app_dir, "membership_locks.R"), local = TRUE)
 source(file.path(app_dir, "auth_account.R"), local = TRUE)
