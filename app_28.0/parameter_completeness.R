@@ -1,7 +1,7 @@
 # Required model inputs, manual-fill guidance, and reference assumptions.
 # Full suggestions are display-only; Lite applies available references with an assumption ledger.
 ynow_parameter_input_ids <- function() {
-  c("bridge_cash", "bridge_debt", "bridge_shares", "bridge_revenue", "bridge_other_claims", "bridge_fx", "years", "sgr", "g_growth_method", "custom_g",
+  c("bridge_cash", "bridge_debt", "bridge_shares", "bridge_revenue", "bridge_other_claims", "years", "sgr", "g_growth_method", "custom_g",
     "dcf_mode", "dcf_claim", "wacc_gordon", "wacc_stage1", "wacc_stage2", "wacc_re",
     "wacc_rd", "wacc_tax", "yr_stage1", "g_stage1", "g_stage2",
     paste0("mod_fcf-", c("fcf_nopat", "fcf_depreciation", "fcf_capex", "fcf_delta_nwc", "fcf_invested_capital")),
