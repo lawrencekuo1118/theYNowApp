@@ -27,7 +27,9 @@ ok "skips github-actions[bot] + tip-ship baseline land messages"
 grep -Fq 'auto-gate:' "$TIP" || fail "auto-gate job missing"
 grep -Fq 'app_28.0/*' "$TIP" || fail "ship-path filter must include app_28.0/*"
 grep -Fq 'scripts/*' "$TIP" || fail "ship-path filter must include scripts/*"
+grep -Fq 'app_28.0/tests/*|scripts/tests/*' "$TIP" || fail "test paths must be excluded from shinyapps ship"
 ok "auto-gate + ship-path filter present"
+ok "test paths do not shinyapps-ship"
 
 # Live-line CI must remain deploy-free (reusable call would also need this relaxed).
 if grep -Ei 'deployApp|deploy_app_21|shinyapps' "$CI_YML" >/dev/null 2>&1; then

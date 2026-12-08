@@ -69,7 +69,7 @@ Lite 免費就能用的功能，完整版**不能**鎖上（登入閘、選單�
 
 - **Debug = auto-verify (required):** on any bugfix / debug session, run targeted verification tests automatically before claiming done. Do not wait for the user to ask. See `.cursor/rules/auto-verify-on-debug.mdc`.
 - Run targeted tests under `app_28.0/tests/` when changing valuation or FCF logic, and when debugging related failures.
-- **Cache tiers (required):** keep **fast** (prices / Rf / FX — `cache_mem`, ≤15m) separate from **slow** (statements / SEC / industry — `cache_disk` ≥24h). Never park live quotes or Rf on the slow statement cache. See `web_crawler.R` / `tests/test_cache_tiers.R`.
+- **Cache tiers (required):** keep **fast** (prices / Rf / FX — `cache_mem`, ≤15m) separate from **slow** (statements / SEC / industry — `cache_disk` ≥24h). Never park live quotes or Rf on the slow statement cache. New memoised fetches in `web_crawler.R` go through `ynow_memoise()` / `ynow_cache_bind()`, which refuse a fast kind on the slow cache. See `docs/cache-tiers.md` and `tests/test_cache_tiers.R`.
 - **Render performance:** prefer native `plotly::plot_ly` (avoid `ggplotly` on long series); statement DTs use `DT::renderDT(..., server = TRUE)` + `deferRender`; route Lab/BBLab summaries through `cached_get_summary_data`. See `tests/test_perf_render.R`.
 - Non-trivial UI changes: manual/browser verification when the environment supports it.
 - Offline valuation check (no network): `cd app_28.0/tests && Rscript test_valuation_formulas.R`
