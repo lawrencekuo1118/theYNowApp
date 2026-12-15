@@ -98,9 +98,38 @@ check(
     grepl("get_beta_unlever_inputs_batch", wc, fixed = TRUE)
 )
 
-# Pure helper checks via Python (no network)
-py <- Sys.which("python3")
-if (!nzchar(py)) py <- Sys.which("python")
+# Pure helper checks via Python (no network). Prefer app venv (pandas);
+# skip honestly when the interpreter cannot import deep_scraper deps.
+.py_candidates <- function() {
+  cands <- c(
+    file.path(root, ".ynow_venv", "bin", "python"),
+    file.path(root, ".ynow_venv", "bin", "python3"),
+    Sys.which("python3"),
+    Sys.which("python")
+  )
+  unique(cands[nzchar(cands) & file.exists(cands)])
+}
+.py_can_import_scraper <- function(py) {
+  # system2("-c", …) drops quoting around parentheses; probe via a temp file.
+  tf <- tempfile(fileext = ".py")
+  on.exit(unlink(tf), add = TRUE)
+  writeLines(
+    c(
+      sprintf("import sys; sys.path.insert(0, %s)", encodeString(root, quote = "'")),
+      "import pandas",
+      "import deep_scraper"
+    ),
+    tf
+  )
+  identical(as.integer(system2(py, tf, stdout = FALSE, stderr = FALSE)), 0L)
+}
+py <- ""
+for (cand in .py_candidates()) {
+  if (isTRUE(.py_can_import_scraper(cand))) {
+    py <- cand
+    break
+  }
+}
 if (nzchar(py)) {
   cache_tmp <- file.path(tempdir(), paste0("ynow_beta_cache_", as.integer(Sys.time())))
   dir.create(cache_tmp, recursive = TRUE, showWarnings = FALSE)
@@ -144,7 +173,7 @@ if (nzchar(py)) {
   }
   unlink(py_file)
 } else {
-  cat("SKIP python helper checks (no python3)\n")
+  cat("SKIP python helper checks (need .ynow_venv or pandas-ready python)\n")
 }
 
 if (fail > 0L) {

@@ -28,9 +28,9 @@ check("period months 5d", identical(.tpex_index_period_months("5d"), 1L))
 toy_row <- list("113/10/01", "887,960", "97,634,980", "731,030", 270.28, 1.83)
 check("fixture close is numeric", is.finite(as.numeric(toy_row[[5]])))
 
-live <- identical(Sys.getenv("YNOW_TPEX_INDEX_LIVE"), "0")
-if (isTRUE(live)) {
-  cat("SKIP live TPEx index fetch (YNOW_TPEX_INDEX_LIVE=0)\n")
+# Live network is opt-in (same pattern as corp_events / macro bubble / TPEx smoke).
+if (!identical(Sys.getenv("YNOW_TPEX_INDEX_LIVE"), "1")) {
+  cat("SKIP live TPEx index fetch (set YNOW_TPEX_INDEX_LIVE=1 to enable)\n")
 } else {
   one <- tryCatch(.tpex_index_fetch_month(as.Date("2024-10-01")), error = function(e) e)
   check(
