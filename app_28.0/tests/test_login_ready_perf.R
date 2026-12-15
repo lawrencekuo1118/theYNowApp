@@ -1,13 +1,16 @@
 #!/usr/bin/env Rscript
 # Login→ready perf contracts: schema cache + deferred heavy path wiring.
-# Run: cd app_28.0 && YNOW_DEBUG_SKIP_PY=1 Rscript tests/test_login_ready_perf.R
+# Run: cd app_28.0/tests && YNOW_DEBUG_SKIP_PY=1 Rscript test_login_ready_perf.R
+# Also: cd app_28.0 && YNOW_DEBUG_SKIP_PY=1 Rscript tests/test_login_ready_perf.R
 options(warn = 1)
 app_dir <- if (file.exists("points_wallet.R")) {
   normalizePath(".")
+} else if (file.exists("../points_wallet.R")) {
+  normalizePath("..")
 } else if (file.exists("app_28.0/points_wallet.R")) {
   normalizePath("app_28.0")
 } else {
-  stop("run from repo root or app_28.0/")
+  stop("run from repo root, app_28.0/, or app_28.0/tests/")
 }
 setwd(app_dir)
 Sys.setenv(YNOW_DEBUG_SKIP_PY = "1")
@@ -177,7 +180,11 @@ check(
   grepl('tab = "testing"', enter_body, fixed = TRUE) ||
     grepl("\"testing\"", enter_body, fixed = TRUE)
 )
-ui_src <- paste(readLines("ynow_ui.R", warn = FALSE), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path("tests", "ynow_test_sources.R"), local = FALSE)
+}
+# Foot/gotoTab/self-view chrome lives in www/ after first-paint extract.
+ui_src <- ynow_test_ui_sources(".")$shipped
 check(
   "sysadmin foot hide exempts unlocked portal",
   grepl("body.ynow-authed:not(.ynow-sysadmin-on)", ui_src, fixed = TRUE) &&

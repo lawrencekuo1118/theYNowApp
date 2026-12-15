@@ -2,6 +2,10 @@
 
 suppressPackageStartupMessages({
   if (!requireNamespace("testthat", quietly = TRUE)) stop("testthat required")
+  # local_edition registers withr::deferred_run on exit; attach so cleanup finds it.
+  if (requireNamespace("withr", quietly = TRUE)) {
+    library(withr)
+  }
 })
 
 testthat::local_edition(3)
@@ -15,7 +19,11 @@ root <- if (file.exists("ynow_ui.R")) {
 }
 setwd(root)
 
-ui_txt <- paste(readLines("ynow_ui.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+if (!exists("ynow_test_ui_sources", mode = "function")) {
+  source(file.path("tests", "ynow_test_sources.R"), local = FALSE)
+}
+# CSS/JS for the header logo live in www/ after first-paint extract.
+ui_txt <- ynow_test_ui_sources(".")$shipped
 srv_txt <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 loc_txt <- paste(readLines("ui_locale.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 lazy_txt <- paste(readLines("lazy_tabs.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
@@ -128,11 +136,13 @@ testthat::test_that("focus click accelerates spin and cancels other tabs", {
   testthat::expect_match(obs, "if (!isTRUE(focus_click))", fixed = TRUE)
   testthat::expect_false(grepl("if (isTRUE(focus)) return()", obs, fixed = TRUE))
 
+  # Sidebar focus cancel sits between this helper and the logo refresh observer.
   cancel <- regmatches(srv_txt, regexpr(
-    "\\.ynow_cancel_other_tab_work <- function\\(keep\\)[\\s\\S]*?\\n  \\}\n  observeEvent\\(input\\$ynow_tab_refresh",
+    "\\.ynow_cancel_other_tab_work <- function\\(keep\\)[\\s\\S]*?invisible\\(NULL\\)\\s*\\n  \\}",
     srv_txt,
     perl = TRUE
   ))
+  testthat::expect_true(grepl("observeEvent(input$ynow_tab_refresh", srv_txt, fixed = TRUE))
   testthat::expect_match(cancel, "ynow_logo_cancel_plan", fixed = TRUE)
   testthat::expect_match(cancel, "ticker_search_discard_gen", fixed = TRUE)
   testthat::expect_match(cancel, "lab_im_eval_pending(NULL)", fixed = TRUE)
