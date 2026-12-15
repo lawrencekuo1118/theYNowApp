@@ -98,8 +98,9 @@ check(
     grepl("get_beta_unlever_inputs_batch", wc, fixed = TRUE)
 )
 
-# Pure helper checks via Python (no network). Prefer app venv (pandas);
-# skip honestly when the interpreter cannot import deep_scraper deps.
+# Pure helper checks via Python (no network). Prefer app venv (pandas).
+# Skip only for missing third-party deps (ModuleNotFoundError / pandas).
+# Syntax or broken app imports (deep_scraper / source_deadline) fail the test.
 .py_candidates <- function() {
   cands <- c(
     file.path(root, ".ynow_venv", "bin", "python"),
@@ -109,26 +110,66 @@ check(
   )
   unique(cands[nzchar(cands) & file.exists(cands)])
 }
-.py_can_import_scraper <- function(py) {
+.py_probe_scraper <- function(py) {
   # system2("-c", …) drops quoting around parentheses; probe via a temp file.
   tf <- tempfile(fileext = ".py")
   on.exit(unlink(tf), add = TRUE)
   writeLines(
     c(
-      sprintf("import sys; sys.path.insert(0, %s)", encodeString(root, quote = "'")),
-      "import pandas",
-      "import deep_scraper"
+      "import sys",
+      sprintf("sys.path.insert(0, %s)", encodeString(root, quote = "'")),
+      "try:",
+      "    import pandas",
+      "except ModuleNotFoundError as e:",
+      "    print('YNOW_PROBE_MISSING:' + (e.name or 'pandas'))",
+      "    raise SystemExit(2)",
+      "try:",
+      "    import deep_scraper",
+      "except ModuleNotFoundError as e:",
+      "    name = e.name or ''",
+      "    # App-local modules must fail; only third-party gaps are env-limit skips.",
+      "    if name in ('deep_scraper', 'source_deadline') or name.startswith('source_'):",
+      "        print('YNOW_PROBE_FAIL:ModuleNotFoundError:' + name)",
+      "        raise SystemExit(1)",
+      "    print('YNOW_PROBE_MISSING:' + name)",
+      "    raise SystemExit(2)",
+      "except Exception as e:",
+      "    print('YNOW_PROBE_FAIL:' + type(e).__name__ + ':' + str(e))",
+      "    raise SystemExit(1)",
+      "print('YNOW_PROBE_OK')"
     ),
     tf
   )
-  identical(as.integer(system2(py, tf, stdout = FALSE, stderr = FALSE)), 0L)
+  out <- tryCatch(
+    system2(py, tf, stdout = TRUE, stderr = TRUE),
+    error = function(e) structure(paste("error:", conditionMessage(e)), status = 1L)
+  )
+  text <- paste(as.character(out), collapse = "\n")
+  if (any(grepl("YNOW_PROBE_OK", out, fixed = TRUE))) {
+    return(list(ok = TRUE, missing = FALSE, detail = text))
+  }
+  if (any(grepl("YNOW_PROBE_MISSING:", out, fixed = TRUE))) {
+    return(list(ok = FALSE, missing = TRUE, detail = text))
+  }
+  list(ok = FALSE, missing = FALSE, detail = text)
 }
 py <- ""
+saw_missing_dep <- FALSE
+probe_broke <- FALSE
 for (cand in .py_candidates()) {
-  if (isTRUE(.py_can_import_scraper(cand))) {
+  pr <- .py_probe_scraper(cand)
+  if (isTRUE(pr$ok)) {
     py <- cand
     break
   }
+  if (isTRUE(pr$missing)) {
+    saw_missing_dep <- TRUE
+    next
+  }
+  probe_broke <- TRUE
+  check("python import deep_scraper (not env-limit)", FALSE)
+  cat(pr$detail, "\n", sep = "")
+  break
 }
 if (nzchar(py)) {
   cache_tmp <- file.path(tempdir(), paste0("ynow_beta_cache_", as.integer(Sys.time())))
@@ -172,8 +213,12 @@ if (nzchar(py)) {
     cat(paste(out, collapse = "\n"), "\n")
   }
   unlink(py_file)
-} else {
-  cat("SKIP python helper checks (need .ynow_venv or pandas-ready python)\n")
+} else if (!isTRUE(probe_broke)) {
+  if (isTRUE(saw_missing_dep) || !length(.py_candidates())) {
+    cat("SKIP python helper checks (need .ynow_venv or pandas-ready python)\n")
+  } else {
+    check("python available for helper checks", FALSE)
+  }
 }
 
 if (fail > 0L) {
