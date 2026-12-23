@@ -8,8 +8,9 @@
 # =========================================================
 
 # 蒐集財報警訊／體質警訊（Schilit + 盈餘品質紅旗；只列「警示」）
-collect_fraud_warnings <- function(d_cf, d_is, d_bs, industry_key = NULL) {
+collect_fraud_warnings <- function(d_cf, d_is, d_bs, industry_key = NULL, locale = "zh-TW") {
   out <- character(0)
+  en <- identical(as.character(locale)[1], "en")
   if (exists("evaluate_shenanigans", mode = "function")) {
     ev <- tryCatch(
       evaluate_shenanigans(d_is, d_bs, d_cf, industry_key = industry_key),
@@ -18,13 +19,24 @@ collect_fraud_warnings <- function(d_cf, d_is, d_bs, industry_key = NULL) {
     if (!is.null(ev) && isTRUE(ev$ok) && !is.null(ev$items) && nrow(ev$items) >= 1L) {
       al <- ev$items[ev$items$status == "警示", , drop = FALSE]
       if (nrow(al) >= 1L) {
-        out <- c(out, paste0(al$code, " ", al$name, "：", al$reason))
+        nm <- if (en && exists(".sh_localize_text", mode = "function")) {
+          .sh_localize_text(al$name, "en")
+        } else {
+          al$name
+        }
+        why <- if (en && exists(".sh_localize_text", mode = "function")) {
+          .sh_localize_text(al$reason, "en")
+        } else {
+          al$reason
+        }
+        sep <- if (en) ": " else "："
+        out <- c(out, paste0(al$code, " ", nm, sep, why))
       }
     }
   }
   if (exists("collect_earnings_quality_warnings", mode = "function")) {
     eq_flags <- tryCatch(
-      collect_earnings_quality_warnings(d_is, d_bs, d_cf),
+      collect_earnings_quality_warnings(d_is, d_bs, d_cf, locale = locale),
       error = function(e) character(0)
     )
     if (length(eq_flags) > 0L) out <- c(out, eq_flags)
@@ -190,7 +202,7 @@ compute_report_f_score <- function(d_is, d_bs, d_cf) {
 }
 
 # 建立 KPI 摘要表（對應研究報告「關鍵財務指標」區塊）
-build_report_kpi_df <- function(d_is, d_bs, d_cf) {
+build_report_kpi_df <- function(d_is, d_bs, d_cf, locale = "zh-TW") {
   pct <- function(x) if (is.na(x)) "N/A" else paste0(sprintf("%.1f", x), "%")
   num <- function(x) if (is.na(x)) "N/A" else format_dollar_abbr(x)
   
@@ -210,15 +222,25 @@ build_report_kpi_df <- function(d_is, d_bs, d_cf) {
   roe <- if (!is.na(net) && !is.na(equity) && equity != 0) net / equity * 100 else NA
   fcf_margin <- if (!is.na(fcf) && !is.na(rev) && rev != 0) fcf / rev * 100 else NA
   gm_pct <- suppressWarnings(as.numeric(gm_m$margin_pct)[1])
+  en <- identical(normalize_ui_locale_safe(locale), "en")
   gm_label <- if (identical(as.character(gm_m$mode %||% "")[1], "bank_nii")) {
-    "淨利息收入／營收（銀行啟發式）"
+    if (en) "Net interest income / revenue (bank heuristic)" else "淨利息收入／營收（銀行啟發式）"
+  } else if (en) {
+    "Gross margin"
   } else {
     "毛利率"
   }
+  metric_labs <- if (en) {
+    c(gm_label, "Net margin", "Revenue growth (avg)", "ROA", "ROE", "FCF margin", "Operating cash flow (avg)", "Free cash flow (avg)")
+  } else {
+    c(gm_label, "淨利率", "營收成長率 (年均)", "ROA", "ROE", "FCF 利潤率", "營業現金流 (均)", "自由現金流 (均)")
+  }
+  metric_col <- if (en) "Metric" else "指標"
+  value_col <- if (en) "Value" else "數值"
   
-  data.frame(
-    指標 = c(gm_label, "淨利率", "營收成長率 (年均)", "ROA", "ROE", "FCF 利潤率", "營業現金流 (均)", "自由現金流 (均)"),
-  數值 = c(
+  out <- data.frame(
+    metric_labs,
+    c(
       pct(gm_pct),
       pct(if (!is.na(net) && !is.na(rev) && rev != 0) net / rev * 100 else NA),
       pct(rev_g),
@@ -228,6 +250,8 @@ build_report_kpi_df <- function(d_is, d_bs, d_cf) {
     stringsAsFactors = FALSE,
     check.names = FALSE
   )
+  names(out) <- c(metric_col, value_col)
+  out
 }
 
 # 報告用：只列 MOS／價差，不作券商 Buy／Reduce 門檻（非 Graham／CFA 約束）

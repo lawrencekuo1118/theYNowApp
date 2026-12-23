@@ -63,7 +63,7 @@ pb_asset_module_shell_ui <- function(id) {
           )
         ),
         ynow_calc_reset_row(
-          ynow_calc_btn(ns("btn_calc_pb"), "試算 Jst. P/B"),
+          ynow_calc_btn(ns("btn_calc_pb"), ui_i18n("btn_calc_pb")),
           ynow_reset_defaults_btn(ns("btn_reset_pb"))
         ),
         fluidRow(
@@ -219,15 +219,15 @@ pb_asset_module_shell_ui <- function(id) {
       )
     ),
     tabPanel(
-      "目標倍數", value = "target_pb", icon = icon("bullseye"),
+      ui_i18n("pb_tab_target"), value = "target_pb", icon = icon("bullseye"),
       h4(tags$b(ui_i18n("pb_target_tab_title"))),
       tags$p(class = "help-block", ui_i18n("pb_target_tab_lead")),
       radioButtons(
         ns("target_mode"),
         label = tags$span(style = "font-weight:bold;", ui_i18n("pb_target_mode_label")),
         choices = c(
-          "產業／歷史倍數（無需 SGR）" = "multiples",
-          "Justified P/B（需 ROE、Ke、SGR／g；主要給 BVPS）" = "justified"
+          "Industry / historical multiples (no SGR)" = "multiples",
+          "Justified P/B (needs ROE, Ke, SGR / g; mainly for BVPS)" = "justified"
         ),
         selected = APP_DEFAULTS$pb_target_mode %||% "justified",
         inline = TRUE
@@ -285,7 +285,7 @@ pb_asset_module_body_ui <- function(id) {
   # Overview lives in the shell Settings tabBox; body keeps formula sensitivity only.
   tagList(
     .model_param_sensitivity_box(
-      "P/B 公式參數：每股估值貢獻與敏感度",
+      ui_i18n("pb_formula_contrib_title"),
       ns("param_sensitivity_table")
     )
   )
@@ -326,6 +326,18 @@ pb_asset_module_server <- function(id,
     .loc <- function() {
       tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "zh-TW")
     }
+    observeEvent(ui_locale(), {
+      loc <- .loc()
+      sel <- isolate(input$target_mode) %||% (APP_DEFAULTS$pb_target_mode %||% "justified")
+      updateRadioButtons(
+        session, "target_mode",
+        choices = stats::setNames(
+          c("multiples", "justified"),
+          c(ui_str("pb_target_multiples", loc), ui_str("pb_target_justified", loc))
+        ),
+        selected = sel
+      )
+    }, ignoreInit = FALSE)
     
     nav_shares <- reactiveVal(NA_real_)
     nav_components <- reactiveVal(NULL)
@@ -470,14 +482,14 @@ pb_asset_module_server <- function(id,
       kind <- if (has_mtm) "navps" else "adjusted_bvps"
       note <- if (!has_mtm) {
         if (inv_use > 0 && disc > 0) {
-          sprintf("無市價重估 → Adjusted BVPS＝權益 − %.0f%%×投資", disc * 100)
+          gsub("{pct}", sprintf("%.0f", disc * 100), ui_str("pb_note_adj_disc", .loc()), fixed = TRUE)
         } else {
-          "無市價重估 ΔAsset／ΔLiability → 標為 Adjusted BVPS（非完整 NAVPS）"
+          ui_str("pb_note_adj", .loc())
         }
       } else if (isTRUE(apply_hc) && inv_use > 0 && disc > 0) {
-        sprintf("NAV＝Equity＋ΔA−ΔL − %.0f%%×投資（勿與 P/NAV 重複折價）", disc * 100)
+        gsub("{pct}", sprintf("%.0f", disc * 100), ui_str("pb_note_nav_disc", .loc()), fixed = TRUE)
       } else {
-        "NAV＝Equity＋ΔAsset−ΔLiability；HoldCo 由 Target P/NAV 反映"
+        ui_str("pb_note_nav", .loc())
       }
       nav_components(list(
         cash = NA_real_,
@@ -517,7 +529,7 @@ pb_asset_module_server <- function(id,
     sync_navps <- function(df_bs, shares, share_method = "balance_sheet") {
       disc_pct <- suppressWarnings(as.numeric(input$holdco_discount)[1])
       if (!is.finite(disc_pct)) disc_pct <- APP_DEFAULTS$pb_holdco_discount * 100
-      navc <- extract_nav_components(df_bs, holdco_discount = disc_pct / 100)
+      navc <- extract_nav_components(df_bs, holdco_discount = disc_pct / 100, locale = .loc())
       nav_components(navc)
       inv_q <- .pb_money_to_quote(navc$investments, df_bs, share_method = share_method)
       if (is.finite(inv_q)) {
@@ -614,11 +626,11 @@ pb_asset_module_server <- function(id,
       basis <- as.character(input$basis %||% "bvps")[1]
       mult <- .pb_active_multiple_name(basis)
       txt <- if (identical(mode, "multiples")) {
-        sprintf("本模式只用產業帶與／或歷史倍數合成目標 %s，不套用 Justified，亦不需要 SGR。", mult)
+        gsub("{mult}", mult, ui_str("pb_help_multiples", .loc()), fixed = TRUE)
       } else if (!identical(basis, "bvps")) {
-        sprintf("Justified 公式主要服務 BVPS×P/B；目前子模型改以產業／歷史合成目標 %s。", mult)
+        gsub("{mult}", mult, ui_str("pb_help_just_other", .loc()), fixed = TRUE)
       } else {
-        "Justified P/B ≈ (ROE − g)/(Ke − g)；g 取中央 SGR。可再與產業／歷史合成。"
+        ui_str("pb_help_just", .loc())
       }
       tags$p(style = "font-size:12px; color:#64748b; margin:0 0 10px 0;", txt)
     })
@@ -754,7 +766,8 @@ pb_asset_module_server <- function(id,
         market_cap = mcap,
         ticker = tk,
         quote_currency = tryCatch(quote_currency(), error = function(e) NULL),
-        financial_currency = tryCatch(financial_currency(), error = function(e) NULL)
+        financial_currency = tryCatch(financial_currency(), error = function(e) NULL),
+        locale = .loc()
       )
 
       auto_adj <- shares_auto_adjust_method(sh_adj$method)
@@ -769,7 +782,7 @@ pb_asset_module_server <- function(id,
         infer_statement_currency(f_ccy0, q_ccy0, sh_adj$method), q_ccy0
       ))) {
         shares <- NA_real_
-        shares_resolve_note("報價幣≠財報幣且無法約當 ADR 股數，不顯示每股淨值")
+        shares_resolve_note(ui_str("shares_ccy_mismatch_pb", .loc()))
       } else {
         if (is.finite(shares_bs) && shares_bs > 0) {
           shares <- shares_bs
@@ -855,10 +868,10 @@ pb_asset_module_server <- function(id,
           sync_navps(df_bs, shares, share_method = meth)
           # ADR／股數級距 toast 僅由 Search 發出一次；此處只更新頁內 shares_resolve_note
         } else {
-          showNotification("無法從財報推算 BVPS（匯率／ADR 股數未對齊）", type = "warning", duration = 6)
+          showNotification(ui_str("pb_err_bvps_fx", .loc()), type = "warning", duration = 6)
         }
       } else {
-        showNotification("無法從財報推算 BVPS，請手動輸入淨值與股數相關科目", type = "warning", duration = 6)
+        showNotification(ui_str("pb_err_bvps", .loc()), type = "warning", duration = 6)
       }
     }
     
@@ -875,7 +888,7 @@ pb_asset_module_server <- function(id,
     observeEvent(input$btn_sync_bv, {
       sync_book_values()
       .pb_apply_recommend(force = FALSE)
-      showNotification("已從財報帶入 BVPS／TBVPS／NAVPS", type = "message")
+      showNotification(ui_str("pb_synced", .loc()), type = "message")
     })
 
     # Component edits → refresh only that mode’s per-share result.
@@ -924,7 +937,7 @@ pb_asset_module_server <- function(id,
           "font-size: 12px; margin: 0 0 10px 0; padding: 8px 10px; border-left: 3px solid #e67e22;",
           " background: #fff8e6; color: #b85c00;"
         ),
-        paste0("已自動對齊報價股：", note)
+        gsub("{note}", note, ui_str("nav_shares_aligned", .loc()), fixed = TRUE)
       )
     })
     
@@ -964,7 +977,7 @@ pb_asset_module_server <- function(id,
       if (!is.null(tgt) && is.finite(tgt$mid)) {
         .pb_write_multiples(input$basis %||% APP_DEFAULTS$pb_basis, tgt$low, tgt$mid, tgt$high)
       }
-      showNotification("🔁 Asset-Based 參數已回復預設", type = "message")
+      showNotification(ui_str("pb_reset", .loc()), type = "message")
     })
     
     output$alert_missing_bv <- renderUI({
@@ -993,14 +1006,17 @@ pb_asset_module_server <- function(id,
       }
       ui_missing_data_alert(
         check_list = check_list,
-        fallback_msg = "請先載入財報或手動輸入每股淨值，否則無法計算合理價。"
+        fallback_msg = ui_str("pb_missing_fallback", .loc()),
+        locale = .loc()
       )
     })
 
     output$tbl_nav_breakdown <- renderTable({
       navc <- nav_components()
       if (is.null(navc) || !is.finite(navc$equity)) {
-        return(data.frame(科目 = "NAV 拆解", 金額 = "載入財報後顯示", check.names = FALSE))
+        out <- data.frame(ui_str("pb_bd_empty_item", .loc()), ui_str("pb_bd_empty_amt", .loc()), check.names = FALSE)
+        names(out) <- c(ui_str("nav_col_item", .loc()), ui_str("nav_col_amount", .loc()))
+        return(out)
       }
       sh <- suppressWarnings(as.numeric(nav_shares())[1])
       navps <- if (is.finite(navc$nav) && is.finite(sh) && sh > 0) navc$nav / sh else NA_real_
@@ -1009,9 +1025,13 @@ pb_asset_module_server <- function(id,
         format(round(x, 0), big.mark = ",", scientific = FALSE)
       }
       metric_lbl <- if (identical(navc$kind %||% "adjusted_bvps", "navps")) "NAVPS" else "Adjusted BVPS"
-      data.frame(
-        科目 = c("股東權益", "ΔAsset", "ΔLiability", "已辨識投資", "控股折價", "NAV／調整後權益", metric_lbl, "說明"),
-        金額 = c(
+      out <- data.frame(
+        c(
+          ui_str("pb_bd_equity", .loc()), "ΔAsset", "ΔLiability",
+          ui_str("pb_bd_invest", .loc()), ui_str("pb_bd_holdco", .loc()),
+          ui_str("pb_bd_nav", .loc()), metric_lbl, ui_str("pb_bd_note", .loc())
+        ),
+        c(
           fmt(navc$equity),
           fmt(navc$delta_asset %||% NA_real_),
           fmt(navc$delta_liability %||% NA_real_),
@@ -1023,6 +1043,8 @@ pb_asset_module_server <- function(id,
         ),
         check.names = FALSE
       )
+      names(out) <- c(ui_str("nav_col_item", .loc()), ui_str("nav_col_amount", .loc()))
+      out
     }, striped = TRUE, hover = TRUE, bordered = TRUE, width = "100%")
     
     .pb_calc_requested <- function() {
@@ -1052,16 +1074,16 @@ pb_asset_module_server <- function(id,
       }
       basis_val <- .pb_basis_val()
       if (is.na(basis_val) || basis_val <= 0) {
-        return(list(status = "error", message = "計算無效：請先提供有效的 BVPS／TBVPS／NAVPS（須 > 0）。"))
+        return(list(status = "error", message = ui_str("pb_err_metric", .loc())))
       }
       mult <- .pb_active_multiples(basis)
       lo <- mult$low; mid <- mult$mid; hi <- mult$high
       mult_name <- .pb_active_multiple_name(basis)
       if (lo <= 0 || mid <= 0 || hi <= 0) {
-        return(list(status = "error", message = sprintf("目標 %s 倍數必須大於 0。", mult_name)))
+        return(list(status = "error", message = gsub("{mult}", mult_name, ui_str("pb_err_mult", .loc()), fixed = TRUE)))
       }
       if (lo > mid || mid > hi) {
-        return(list(status = "error", message = sprintf("請維持 保守 ≤ 基準 ≤ 樂觀 的 %s 順序。", mult_name)))
+        return(list(status = "error", message = gsub("{mult}", mult_name, ui_str("pb_err_order", .loc()), fixed = TRUE)))
       }
       
       px <- suppressWarnings(as.numeric(current_price()))
@@ -1106,22 +1128,22 @@ pb_asset_module_server <- function(id,
       
       div(style = "display: flex; justify-content: space-between; align-items: stretch; gap: 10px; padding: 20px; background-color: #fcfcfc; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); flex-wrap: wrap;",
           div(style = "text-align: center; flex: 1; min-width: 120px;",
-              p(style = "font-size: 13px; color: #7f8c8d; margin-bottom: 5px; font-weight: bold;", "估值基礎"),
+              p(style = "font-size: 13px; color: #7f8c8d; margin-bottom: 5px; font-weight: bold;", ui_str("pb_result_basis", .loc())),
               p(style = "font-size: 22px; color: #2c3e50; font-weight: bold; margin: 0;", paste0(money_prefix(quote_currency()), round(res$basis_val, 2))),
               p(style = "font-size: 12px; color: #95a5a6;", res$basis_label %||% .pb_basis_label(res$basis))
           ),
           div(style = "text-align: center; flex: 1; min-width: 120px;",
-              p(style = "font-size: 13px; color: #7f8c8d; margin-bottom: 5px; font-weight: bold;", "基準目標價"),
+              p(style = "font-size: 13px; color: #7f8c8d; margin-bottom: 5px; font-weight: bold;", ui_str("pb_result_base", .loc())),
               p(style = "font-size: 28px; color: #1a1a1a; font-weight: bold; margin: 0;", paste0(money_prefix(quote_currency()), round(res$fair_mid, 2))),
               p(style = "font-size: 12px; color: #95a5a6;", sprintf("@ %.2f× %s", res$pb_mid, res$multiple_name %||% "P/B"))
           ),
           div(style = "text-align: center; flex: 1; min-width: 120px;",
-              p(style = "font-size: 13px; color: #7f8c8d; margin-bottom: 5px; font-weight: bold;", "市價／市價本淨比"),
+              p(style = "font-size: 13px; color: #7f8c8d; margin-bottom: 5px; font-weight: bold;", ui_str("pb_result_mkt", .loc())),
               p(style = "font-size: 22px; color: #2c3e50; font-weight: bold; margin: 0;", mkt_txt),
               p(style = "font-size: 12px; color: #95a5a6;", mkt_pb_txt)
           ),
           div(style = "text-align: center; flex: 1; min-width: 140px; background-color: #f5f5f5; padding: 12px; border-radius: 8px; border-left: 4px solid #1a1a1a;",
-              p(style = "font-size: 13px; color: #2471a3; margin-bottom: 5px; font-weight: bold;", "相對基準潛在報酬"),
+              p(style = "font-size: 13px; color: #2471a3; margin-bottom: 5px; font-weight: bold;", ui_str("pb_result_upside", .loc())),
               p(style = paste0("font-size: 28px; font-weight: bold; margin: 0; color: ", upside_color, ";"), upside_txt)
           )
       )
@@ -1172,14 +1194,14 @@ pb_asset_module_server <- function(id,
       req(.pb_calc_requested())
       res <- pb_calc()
       req(res$status == "success")
-      mult_col <- paste0("目標 ", res$multiple_name %||% "P/B")
+      mult_col <- gsub("{mult}", res$multiple_name %||% "P/B", ui_str("pb_col_target_mult", .loc()), fixed = TRUE)
       out <- data.frame(
-        情境 = c("保守", "基準", "樂觀"),
-        Multiple = sprintf("%.2f×", c(res$pb_low, res$pb_mid, res$pb_high)),
-        `合理股價` = sprintf("$%.2f", c(res$fair_low, res$fair_mid, res$fair_high)),
+        c(ui_str("scenario_bear", .loc()), ui_str("scenario_base", .loc()), ui_str("scenario_bull", .loc())),
+        sprintf("%.2f×", c(res$pb_low, res$pb_mid, res$pb_high)),
+        sprintf("$%.2f", c(res$fair_low, res$fair_mid, res$fair_high)),
         check.names = FALSE
       )
-      names(out)[2] <- mult_col
+      names(out) <- c(ui_str("band_col_scenario", .loc()), mult_col, ui_str("band_col_fair", .loc()))
       out
     }, striped = TRUE, hover = TRUE, bordered = TRUE, align = "c", width = "100%")
     
@@ -1188,25 +1210,30 @@ pb_asset_module_server <- function(id,
       res <- pb_calc()
       req(res$status == "success")
       
+      sc_labs <- c(ui_str("scenario_bear", .loc()), ui_str("scenario_base", .loc()), ui_str("scenario_bull", .loc()))
       df <- data.frame(
-        Scenario = factor(c("保守", "基準", "樂觀"), levels = c("保守", "基準", "樂觀")),
+        Scenario = factor(sc_labs, levels = sc_labs),
         Price = c(res$fair_low, res$fair_mid, res$fair_high)
       )
       
       p <- ggplot(df, aes(x = Scenario, y = Price, fill = Scenario)) +
         geom_col(width = 0.55, alpha = 0.85) +
         geom_text(aes(label = format_dollar_abbr(Price)), vjust = -0.4, fontface = "bold", size = 4.2) +
-        scale_fill_manual(values = c("保守" = "#7f8c8d", "基準" = "#2980b9", "樂觀" = "#27ae60")) +
+        scale_fill_manual(values = stats::setNames(c("#7f8c8d", "#2980b9", "#27ae60"), sc_labs)) +
         scale_y_continuous(labels = label_chart_number(prefix = money_prefix(quote_currency()))) +
         theme_minimal(base_size = 14) +
-        labs(title = "P/B 合理價區間", x = NULL, y = paste0("每股合理價 (", money_label(), ")")) +
+        labs(
+          title = ui_str("pb_chart_title", .loc()),
+          x = NULL,
+          y = gsub("{ccy}", money_label(), ui_str("nav_chart_y", .loc()), fixed = TRUE)
+        ) +
         theme(legend.position = "none", plot.title = element_text(face = "bold")) +
         expand_limits(y = max(df$Price, na.rm = TRUE) * 1.15)
       
       if (!is.na(res$market_price)) {
         p <- p + geom_hline(yintercept = res$market_price, linetype = "dashed", color = "#c0392b", linewidth = 1) +
           annotate("text", x = 1.2, y = res$market_price,
-                   label = paste0("市價 ", format_dollar_abbr(res$market_price)),
+                   label = gsub("{px}", format_dollar_abbr(res$market_price), ui_str("chart_market_price", .loc()), fixed = TRUE),
                    vjust = -0.6, color = "#c0392b", fontface = "bold")
       }
       p
@@ -1236,9 +1263,11 @@ pb_asset_module_server <- function(id,
       mult_name <- .pb_active_multiple_name()
       .p <- function(basis_u = 1, pb = mid0) .pb_formula_p(basis = basis_u, pb = pb)
       v0 <- .p()
+      loc <- .loc()
+      ps <- function(key) ui_str(key, loc)
       validate(need(
         is.finite(v0),
-        sprintf("基準公式尚未就緒：請先提供目標 %s（選定每股指標僅影響顯示基準值）。", mult_name)
+        sprintf(ps("pb_sens_need"), mult_name)
       ))
       .rel <- function(x, sign = -1) .param_rel_shock(x, sign = sign, shock = shock_pct)
       basis_show <- if (is.finite(basis0) && basis0 > 0) basis0 else 1
@@ -1248,14 +1277,16 @@ pb_asset_module_server <- function(id,
           .pb_basis_label(),
           basis_show, basis_unit, v0,
           .p(basis_u = 1 - shock_pct), .p(basis_u = 1 + shock_pct),
-          "P ∝ 選定基礎 ⇒ |ε|=1（公式；與帳面金額／股價無關）"
+          ps("pb_sens_note_basis"),
+          locale = loc
         )
       )
       if (.param_sensitivity_rel_ok(mid0) && mid0 > 0) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          paste0("基準目標 ", mult_name), mid0, "x", v0,
+          sprintf(ps("pb_sens_target"), mult_name), mid0, "x", v0,
           .p(pb = .rel(mid0, -1)), .p(pb = .rel(mid0, +1)),
-          sprintf("P ∝ 目標 %s ⇒ |ε|=1（公式；與個股無關）", mult_name)
+          sprintf(ps("pb_sens_note_target"), mult_name),
+          locale = loc
         )
       }
       roe0 <- tryCatch(current_roe_pct(), error = function(e) NA_real_)
@@ -1301,21 +1332,24 @@ pb_asset_module_server <- function(id,
           rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
             "Justified ROE", roe0, "%", v0,
             .p_tgt(roe = .rel(roe0, -1)), .p_tgt(roe = .rel(roe0, +1)),
-            "目標 P/B：(ROE−g)/(Ke−g) 再與產業／歷史合成"
+            ps("pb_sens_note_just_roe"),
+            locale = loc
           )
         }
         if (.param_sensitivity_rel_ok(ke0)) {
           rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-            "股權成本 Ke", ke0, "%", v0,
+            ps("ri_sens_ke"), ke0, "%", v0,
             .p_tgt(ke = .rel(ke0, -1)), .p_tgt(ke = .rel(ke0, +1)),
-            "Justified P/B 分母 Ke−g（合成後目標）"
+            ps("pb_sens_note_just_ke"),
+            locale = loc
           )
         }
         if (.param_sensitivity_rel_ok(g0)) {
           rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-            "永續成長率 g", g0, "%", v0,
+            ps("pb_sens_g"), g0, "%", v0,
             .p_tgt(g = .rel(g0, -1)), .p_tgt(g = .rel(g0, +1)),
-            "Justified P/B：(ROE−g)/(Ke−g)"
+            ps("pb_sens_note_just_g"),
+            locale = loc
           )
         }
         if (isTRUE(use_estimated_re())) {
@@ -1324,7 +1358,7 @@ pb_asset_module_server <- function(id,
           rm0 <- suppressWarnings(as.numeric(capm_rm())[1])
           capm_rows <- .param_sensitivity_capm_ke_rows(
             v0, function(ke_pct) .p_tgt(ke = ke_pct),
-            rf0, beta0, rm0, shock = shock_pct
+            rf0, beta0, rm0, shock = shock_pct, locale = loc
           )
           if (length(capm_rows)) rows <- c(rows, capm_rows)
         }
@@ -1337,10 +1371,11 @@ pb_asset_module_server <- function(id,
           b
         }
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "產業本淨比", ind_mid, "x", v0,
+          ps("pb_sens_ind"), ind_mid, "x", v0,
           .p_tgt(band = .band_at(.rel(ind_mid, -1))),
           .p_tgt(band = .band_at(.rel(ind_mid, +1))),
-          "derive_pb_targets 產業權重來源"
+          ps("pb_sens_note_ind"),
+          locale = loc
         )
       }
       .param_sensitivity_sort_by_abs_eps(do.call(rbind, rows))

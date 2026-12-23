@@ -220,7 +220,7 @@ server <- function(input, output, session) {
     sidebar_tab_order = c(),
     user_settings = NULL
   )
-  corp_industry_text <- reactiveVal("等待搜尋...")
+  corp_industry_text <- reactiveVal("Waiting for search...")
   corp_display_name <- reactiveVal("")
   # 台股雙語：英文全稱（中文在 corp_display_name）；美股維持空字串
   corp_display_name_en <- reactiveVal("")
@@ -335,7 +335,7 @@ server <- function(input, output, session) {
   beta_apply_choices_updating <- reactiveVal(FALSE)
 
   # 搜尋建議／Blue Chip 狀態（市場切換會提早寫入）
-  sc_datalist_choices <- reactiveVal(ticker_presets_for_market("US"))
+  sc_datalist_choices <- reactiveVal(ticker_presets_for_market("US", locale = "en"))
   lab_im_catalog_nonce <- reactiveVal(0L)
   # Session catalog ownership: reactiveVal filled by deferred ensure (not a
   # live rebuild on every Search / ynq stats read — US build is multi-second).
@@ -4219,7 +4219,7 @@ server <- function(input, output, session) {
         style = "font-size:12px; margin-top:0;",
         .lab(
           "maint_window_preview_help",
-          "Users see: Under maintenance / 維護中, then Expected: / 預計時間: start-end."
+          .loc_txt("Users see: Under maintenance, then Expected: start-end.", "Users see: Under maintenance / 維護中, then Expected: / 預計時間: start-end.")
         )
       )
     )
@@ -4517,6 +4517,31 @@ server <- function(input, output, session) {
       }
     }
     msg
+  }
+
+  .loc_txt <- function(en, zh, loc = NULL) {
+    if (is.null(loc)) {
+      loc <- tryCatch(ui_locale(), error = function(e) "en")
+    }
+    loc <- tryCatch(normalize_ui_locale(loc), error = function(e) "en")
+    if (identical(loc, "en")) en else zh
+  }
+
+  .hfv_bucket_disp <- function(b, loc = NULL) {
+    b <- as.character(b %||% "")[1]
+    if (!nzchar(b) || is.na(b)) return("—")
+    loc <- tryCatch(normalize_ui_locale(loc %||% ui_locale()), error = function(e) "en")
+    if (!identical(loc, "en")) return(b)
+    switch(
+      b,
+      "偏貴 MOS<-10%" = "Rich MOS<-10%",
+      "偏貴 MOS[-10%,0)" = "Rich MOS[-10%,0)",
+      "近公允 MOS[0,10%)" = "Near fair MOS[0,10%)",
+      "便宜 MOS[10%,30%)" = "Cheap MOS[10%,30%)",
+      "便宜 MOS[30%,50%)" = "Cheap MOS[30%,50%)",
+      "便宜 MOS≥50%" = "Cheap MOS≥50%",
+      b
+    )
   }
 
   # g ≥ WACC／Ke gate: toast + open sidebar + pulse Model Dashboard + jump to SGR
@@ -5064,7 +5089,7 @@ server <- function(input, output, session) {
       if (identical(as.character(tab %||% "")[1], "dashboard")) {
         tryCatch({
           mode <- normalize_market_mode(isolate(market_mode()))
-          ch <- is_metric_choices_for_locale(mode)
+          ch <- is_metric_choices_for_locale(isolate(ui_locale()), mode)
           sel <- isolate(input$is_type)
           if (is.null(sel) || !sel %in% unname(ch)) sel <- unname(ch)[1]
           updateSelectInput(session, "is_type", choices = ch, selected = sel)
@@ -5447,6 +5472,12 @@ server <- function(input, output, session) {
     pick <- normalize_ui_locale(input$ui_locale_pick)
     ui_locale_user_picked(TRUE)
     .push_ui_locale(pick, sync_picker = FALSE, force = TRUE)
+    tryCatch({
+      ch <- is_metric_choices_for_locale(pick, isolate(market_mode()))
+      sel <- isolate(input$is_type)
+      if (is.null(sel) || !sel %in% unname(ch)) sel <- unname(ch)[1]
+      updateSelectInput(session, "is_type", choices = ch, selected = sel)
+    }, error = function(e) NULL)
   }, ignoreInit = TRUE)
 
   # Client asks for a locale re-broadcast after reconnect / missed custom messages.
@@ -5538,9 +5569,9 @@ server <- function(input, output, session) {
     # 市場切換：不覆寫使用者語言；僅刷新 chrome 的 market class／美股｜台股按鈕
     .push_ui_locale(isolate(ui_locale()), sync_picker = FALSE)
 
-    # 損益表圖表選單：台股顯示台灣中文標籤（值仍為英文，供比對）
+    # 損益表圖表選單：標籤跟 UI locale；值仍為英文，供比對
     tryCatch({
-      ch <- is_metric_choices_for_locale(mode)
+      ch <- is_metric_choices_for_locale(isolate(ui_locale()), mode)
       sel <- isolate(input$is_type)
       if (is.null(sel) || !sel %in% unname(ch)) sel <- unname(ch)[1]
       updateSelectInput(session, "is_type", choices = ch, selected = sel)
@@ -5564,7 +5595,7 @@ server <- function(input, output, session) {
       server = FALSE
     )
 
-    sc_datalist_choices(ticker_presets_for_market(mode))
+    sc_datalist_choices(ticker_presets_for_market(mode, locale = tryCatch(ui_locale(), error = function(e) "en")))
     lab_im_scores(NULL)
     lab_im_auto_start_armed(FALSE)
     lab_im_ind_mcap_auto_armed(FALSE)
@@ -5628,7 +5659,7 @@ server <- function(input, output, session) {
     corp_display_name("")
     corp_display_name_en("")
     corp_name_logo_colors(character(0))
-    corp_industry_text("等待搜尋...")
+    corp_industry_text(ui_str("corp_industry_waiting", isolate(ui_locale())))
     company_profile(NULL)
     company_key_dates(NULL)
     company_board_election(NULL)
@@ -5654,8 +5685,16 @@ server <- function(input, output, session) {
     showNotification(
       .ui_msg(
         "notif_market_switched",
-        market = prof$label_zh %||% as.character(mode),
-        rf = prof$rf_label_zh %||% "",
+        market = if (exists("market_mode_label", mode = "function")) {
+          market_mode_label(mode, tryCatch(ui_locale(), error = function(e) "en"))
+        } else {
+          prof$label_zh %||% as.character(mode)
+        },
+        rf = if (exists("market_rf_label", mode = "function")) {
+          market_rf_label(mode, tryCatch(ui_locale(), error = function(e) "en"))
+        } else {
+          prof$rf_label_zh %||% ""
+        },
         ccy = prof$session_currency
       ),
       type = "message", duration = 8
@@ -5695,7 +5734,7 @@ server <- function(input, output, session) {
 
   .ynow_ticker_suggest_div <- function(div_id, choices, mode, err_msg = NULL) {
     ch <- choices
-    if (is.null(ch) || length(ch) == 0) ch <- ticker_presets_for_market(mode)
+    if (is.null(ch) || length(ch) == 0) ch <- ticker_presets_for_market(mode, locale = tryCatch(ui_locale(), error = function(e) "en"))
     labs <- names(ch)
     if (is.null(labs)) labs <- unname(ch)
     labs[!nzchar(labs)] <- unname(ch)[!nzchar(labs)]
@@ -5835,7 +5874,7 @@ server <- function(input, output, session) {
     ticker_typeahead_gen(my_gen)
     if (!nzchar(q)) {
       tryCatch({
-        base <- ticker_presets_for_market(mode)
+        base <- ticker_presets_for_market(mode, locale = tryCatch(ui_locale(), error = function(e) "en"))
         recent <- values$recentsearch
         if (length(recent)) {
           recent <- unique(toupper(trimws(recent)))
@@ -5854,7 +5893,10 @@ server <- function(input, output, session) {
       return()
     }
     tryCatch({
-      hits <- search_ticker_choices(q, market = mode)
+      hits <- search_ticker_choices(
+        q, market = mode,
+        locale = tryCatch(ui_locale(), error = function(e) "en")
+      )
       if (!identical(isolate(as.integer(ticker_typeahead_gen()) %||% 0L), my_gen)) {
         return()
       }
@@ -5879,7 +5921,7 @@ server <- function(input, output, session) {
     req(nzchar(tk))
     mode <- market_mode()
     base <- sc_datalist_choices()
-    if (is.null(base)) base <- ticker_presets_for_market(mode)
+    if (is.null(base)) base <- ticker_presets_for_market(mode, locale = tryCatch(ui_locale(), error = function(e) "en"))
     if (!(tk %in% unname(base))) {
       disp <- display_ticker_for_market(tk, mode)
       sc_datalist_choices(c(stats::setNames(tk, disp), base))
@@ -5940,15 +5982,37 @@ server <- function(input, output, session) {
         lookup_tw_universe_company_name(stock_code),
         error = function(e) ""
       )
-      corp_display_name(official_name)
-      corp_display_name_en("")
+      loc_now <- tryCatch(normalize_ui_locale(isolate(ui_locale())), error = function(e) "en")
+      en_guess <- ""
+      if (identical(loc_now, "en") && exists("TICKER_PRESETS_TW_EN", inherits = TRUE)) {
+        hit <- names(TICKER_PRESETS_TW_EN)[unname(TICKER_PRESETS_TW_EN) == stock_code]
+        if (length(hit) && nzchar(hit[[1]])) {
+          en_guess <- sub("^[0-9A-Za-z.]+\\s+[—-]\\s+", "", hit[[1]])
+        }
+      }
+      if (identical(loc_now, "en")) {
+        corp_display_name(if (nzchar(en_guess)) en_guess else official_name)
+        corp_display_name_en(en_guess)
+      } else {
+        corp_display_name(official_name)
+        corp_display_name_en("")
+      }
       if (exists("lookup_tw_universe_industry_raw", mode = "function")) {
         tw_raw <- tryCatch(
           lookup_tw_universe_industry_raw(stock_code),
           error = function(e) ""
         )
         if (nzchar(as.character(tw_raw %||% "")[1])) {
-          corp_industry_text(paste0("TW industry: ", tw_raw))
+          if (identical(loc_now, "en") && exists("query_has_cjk", mode = "function") &&
+              isTRUE(query_has_cjk(tw_raw)) &&
+              exists("lookup_tw_universe_industry_key", mode = "function") &&
+              exists("industry_label", mode = "function")) {
+            ik <- tryCatch(lookup_tw_universe_industry_key(stock_code), error = function(e) "")
+            lab <- tryCatch(industry_label(ik, locale = "en"), error = function(e) "")
+            corp_industry_text(if (nzchar(lab)) lab else "TW industry")
+          } else {
+            corp_industry_text(paste0("TW industry: ", tw_raw))
+          }
         }
       }
     }
@@ -6031,7 +6095,23 @@ server <- function(input, output, session) {
               error = function(e) ""
             )
             if (nzchar(as.character(tw_raw %||% "")[1])) {
-              disp <- paste0("TW industry: ", tw_raw)
+              loc_ind <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+              if (identical(loc_ind, "en") && exists("query_has_cjk", mode = "function") &&
+                  isTRUE(query_has_cjk(tw_raw)) &&
+                  exists("industry_label", mode = "function")) {
+                ik <- tryCatch(
+                  if (exists("lookup_tw_universe_industry_key", mode = "function")) {
+                    lookup_tw_universe_industry_key(stock_code)
+                  } else {
+                    ""
+                  },
+                  error = function(e) ""
+                )
+                lab <- tryCatch(industry_label(ik, locale = "en"), error = function(e) "")
+                disp <- if (nzchar(lab)) lab else "TW industry"
+              } else {
+                disp <- paste0("TW industry: ", tw_raw)
+              }
               ind_info$display_text <- disp
               if (!nzchar(as.character(ind_info$industry %||% "")[1]) ||
                   identical(as.character(ind_info$industry)[1], "N/A")) {
@@ -6302,7 +6382,7 @@ server <- function(input, output, session) {
       }
       active_prog <<- prog
       tryCatch({
-        incProgress(0.5, detail = "正在擷取財報明細（yfinance）...")
+        incProgress(0.5, detail = ui_str("search_progress_statements", tryCatch(ui_locale(), error = function(e) "en")))
         # cached_scrape_financials already runs normalize_all_financials — do not re-normalize
         res <- cached_scrape_financials(stock_code)
 
@@ -6334,7 +6414,7 @@ server <- function(input, output, session) {
           if (grepl("\\.TWO$", stock_code, ignore.case = TRUE) &&
               exists("should_try_tpex_financial_fallback", mode = "function") &&
               isTRUE(should_try_tpex_financial_fallback(stock_code, res))) {
-            incProgress(0.55, detail = "Yahoo 年報缺漏，改試櫃買季報彙總…")
+            incProgress(0.55, detail = ui_str("search_progress_tpex", tryCatch(ui_locale(), error = function(e) "en")))
           }
           fb <- ynow_soft_fill_statements_post_fetch(res, stock_code, allow_tpex = TRUE)
           if (isTRUE(fb$used)) {
@@ -6494,14 +6574,16 @@ server <- function(input, output, session) {
           )
           sh_res <- resolve_valuation_shares(
             bs_df, sum_df, ticker = stock_code,
-            quote_currency = q_ccy, financial_currency = f_ccy
+            quote_currency = q_ccy, financial_currency = f_ccy,
+            locale = tryCatch(ui_locale(), error = function(e) "en")
           )
           if (shares_auto_adjust_method(sh_res$method)) {
             msg <- sh_res$note
             if (is.null(msg) || !nzchar(msg)) {
-              msg <- sprintf(
-                "已自動換算報價股約當股數（方法：%s）",
-                sh_res$method
+              msg <- gsub(
+                "{method}", as.character(sh_res$method %||% ""),
+                ui_str("shares_auto_note", tryCatch(ui_locale(), error = function(e) "en")),
+                fixed = TRUE
               )
             }
             showNotification(
@@ -6519,7 +6601,7 @@ server <- function(input, output, session) {
           }
         }, error = function(e) NULL)
 
-        incProgress(0.9, detail = "資料同步完成！✅")
+        incProgress(0.9, detail = ui_str("search_progress_done", tryCatch(ui_locale(), error = function(e) "en")))
       }, error = function(e) {
         fs_all_empty(FALSE)
         # 興櫃旗標若已偵測仍保留短註（Summary 失敗也可能是興櫃）
@@ -6542,8 +6624,10 @@ server <- function(input, output, session) {
       prog <- shiny::Progress$new(session, min = 0, max = 1)
       active_prog <<- prog
       prog$set(
-        message = paste(
-          "🚀 正在取得", display_ticker_for_market(stock_code, .mm()), "的最新資料..."
+        message = gsub(
+          "{ticker}", display_ticker_for_market(stock_code, .mm()),
+          ui_str("search_progress_start", tryCatch(ui_locale(), error = function(e) "en")),
+          fixed = TRUE
         ),
         value = 0
       )
@@ -6572,7 +6656,7 @@ server <- function(input, output, session) {
           tw_is_esb(TRUE)
         }
 
-        incProgress(0.2, detail = "正在讀取 Summary（yfinance）...")
+        incProgress(0.2, detail = ui_str("search_progress_summary", tryCatch(ui_locale(), error = function(e) "en")))
         sum_df <- tryCatch(cached_get_summary_data(stock_code), error = function(e) e)
         # All-N/A Yahoo tables (wrong .TW for OTC) are not usable quotes.
         sum_usable <- isTRUE(summary_quote_usable(sum_df))
@@ -6587,7 +6671,7 @@ server <- function(input, output, session) {
             showNotification(
               paste0(
                 display_ticker_for_market(stock_code, "TW"),
-                " 無資料，改試上櫃代號 ", alt_disp, "…"
+                .loc_txt(" no data; trying OTC ticker ", " 無資料，改試上櫃代號 "), alt_disp, "…"
               ),
               type = "message", duration = 5
             )
@@ -6814,9 +6898,30 @@ server <- function(input, output, session) {
     }
     if (!nzchar(nm) && !nzchar(en)) return(NULL)
 
+    loc_nm <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    # English UI: show the English company name only. Chinese legal names stay
+    # on the zh-TW stack below.
+    if (identical(loc_nm, "en") && identical(mode, "TW")) {
+      show <- ""
+      if (nzchar(en) && !(exists("query_has_cjk", mode = "function") && isTRUE(query_has_cjk(en)))) {
+        show <- en
+      } else if (nzchar(nm) && !(exists("query_has_cjk", mode = "function") && isTRUE(query_has_cjk(nm)))) {
+        show <- nm
+      } else {
+        tk <- tryCatch(current_ticker(), error = function(e) "")
+        if (!is.null(tk) && nzchar(as.character(tk)[1])) {
+          show <- display_ticker_for_market(tk, mode)
+        }
+      }
+      if (nzchar(show)) {
+        nm <- show
+        en <- ""
+      }
+    }
+
     # 台股：中文上、英文下。
     # 雙色品牌：中／英各一色；單色品牌：中英皆用同一品牌主色（勿再補黑／白）。
-    if (identical(mode, "TW") && nzchar(nm) && nzchar(en) &&
+    if (!identical(loc_nm, "en") && identical(mode, "TW") && nzchar(nm) && nzchar(en) &&
         isTRUE(query_has_cjk(nm)) && !isTRUE(query_has_cjk(en))) {
       zh_style <- NULL
       en_cls <- "ynow-corpname-en"
@@ -6889,7 +6994,40 @@ server <- function(input, output, session) {
       mono = FALSE
     ))
   })
-  output$search_results <- renderText({ corp_industry_text() })
+  observe({
+    loc <- ui_locale()
+    cur <- isolate(corp_industry_text())
+    waiting <- c(
+      .loc_txt("Waiting for search...", "等待搜尋..."),
+      "Waiting for search...",
+      ui_str("corp_industry_waiting", "en"),
+      ui_str("corp_industry_waiting", "zh-TW")
+    )
+    if (!nzchar(cur) || cur %in% waiting) {
+      corp_industry_text(ui_str("corp_industry_waiting", loc))
+    }
+  })
+  observe({
+    loc <- ui_locale()
+    sel <- isolate(input$industry_choice)
+    ch <- tryCatch(industry_picker_choices(loc), error = function(e) NULL)
+    if (is.null(ch) || !length(ch)) return()
+    if (is.null(sel) || !nzchar(as.character(sel)[1]) || !(as.character(sel)[1] %in% unname(ch))) {
+      sel <- APP_DEFAULTS$industry_choice
+    }
+    tryCatch(
+      shinyWidgets::updatePickerInput(
+        session, "industry_choice",
+        choices = ch,
+        selected = sel
+      ),
+      error = function(e) NULL
+    )
+  })
+  output$search_results <- renderText({
+    ui_locale()
+    corp_industry_text()
+  })
 
   # Dashboard：FINANCIAL REPORT 上方 — 個股基本資訊總說明（一秒認識公司）
   .fmt_company_employees <- function(n) {
@@ -7271,6 +7409,7 @@ server <- function(input, output, session) {
     tpex_fb <- isTRUE(tw_tpex_fs_fallback())
     if (!empty_fs && !esb && !tpex_fb) return(NULL)
 
+    loc_gap <- tryCatch(ui_locale(), error = function(e) "en")
     blocks <- list()
     if (empty_fs) {
       mops_url <- if (exists("YNOW_MOPS_HOME_URL", inherits = TRUE)) {
@@ -7289,16 +7428,17 @@ server <- function(input, output, session) {
           "margin: 6px 0 8px 0; padding: 10px 12px; border-left: 4px solid #c0392b;",
           " background: #fdf2f2; color: #5a1a1a; font-size: 13px; line-height: 1.55;"
         ),
-        tags$b("Yahoo 尚無年報，基本面模型不可用。"),
-        " IS／BS／CF 皆空（常見於新上櫃／新掛牌）；請勿將空結果視為已完成估值。",
+        tags$b(ui_str("gap_empty_fs_title", loc_gap)),
+        ui_str("gap_empty_fs_body", loc_gap),
         tags$br(),
-        "完整財報請至",
+        ui_str("gap_empty_fs_full", loc_gap),
+        " ",
         tags$a(href = mops_url, target = "_blank", rel = "noopener noreferrer",
-               "公開資訊觀測站（MOPS）"),
-        "／",
+               ui_str("gap_mops", loc_gap)),
+        " / ",
         tags$a(href = tpex_url, target = "_blank", rel = "noopener noreferrer",
-               "櫃買中心"),
-        "查詢。"
+               ui_str("gap_tpex", loc_gap)),
+        "."
       )
     }
     if (tpex_fb && !empty_fs) {
@@ -7313,13 +7453,12 @@ server <- function(input, output, session) {
           "margin: 6px 0 8px 0; padding: 10px 12px; border-left: 4px solid #2980b9;",
           " background: #f0f7fc; color: #1a3a5a; font-size: 13px; line-height: 1.55;"
         ),
-        tags$b("已改用櫃買「財務資料簡報」摘要："),
-        " Yahoo 年報三表為空時，以官方上櫃／興櫃季報彙總補齊營收、營業利益、稅後純益、股本、EPS、每股淨值等。",
-        "此非完整 IS／BS／CF（現金流量表仍空；CapEx／FCF／現金／負債等未提供項目不會捏造）。",
-        "可支援 P/B、RI 與部分簡單投入；完整年報請至 MOPS／",
+        tags$b(ui_str("gap_tpex_title", loc_gap)),
+        ui_str("gap_tpex_body", loc_gap),
+        " ",
         tags$a(href = sum_url, target = "_blank", rel = "noopener noreferrer",
-               "櫃買財務資料簡報"),
-        "核對。"
+               ui_str("gap_tpex_summary", loc_gap)),
+        "."
       )
     }
     if (esb) {
@@ -7329,19 +7468,22 @@ server <- function(input, output, session) {
           "margin: 0 0 8px 0; padding: 8px 12px; border-left: 4px solid #f39c12;",
           " background: #fff8ef; color: #5a3a10; font-size: 12.5px; line-height: 1.5;"
         ),
-        tags$b("興櫃（ESB）："),
-        "可估，但 Yahoo Summary β 常缺；Blue Chip 僅上市＋上櫃、不納興櫃。",
-        "建議改用產業／手動／Rolling β（標明為工程啟發式）。"
+        tags$b(ui_str("gap_esb_title", loc_gap)),
+        " ",
+        ui_str("gap_esb_body", loc_gap)
       )
     }
     do.call(tagList, blocks)
   })
 
   .capm_rf_source_note_ui <- function() {
-    prof <- tryCatch(active_market_profile(), error = function(e) NULL)
-    note <- if (!is.null(prof)) as.character(prof$data_source_note_zh %||% "")[1] else ""
-    if (!nzchar(note)) {
-      note <- as.character(prof$rf_label_zh %||% "")[1]
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    mode <- tryCatch(normalize_market_mode(market_mode()), error = function(e) "US")
+    note <- if (exists("market_data_source_note", mode = "function")) {
+      market_data_source_note(mode, loc)
+    } else {
+      prof <- tryCatch(active_market_profile(), error = function(e) NULL)
+      if (!is.null(prof)) as.character(prof$data_source_note_zh %||% "")[1] else ""
     }
     if (!nzchar(note)) return(NULL)
     helpText(style = "margin-top:-6px; margin-bottom:8px; font-size:12px;", note)
@@ -7354,7 +7496,7 @@ server <- function(input, output, session) {
     if (!identical(mode, "TW")) return(NULL)
     helpText(
       style = "margin-top:-6px; margin-bottom:8px; font-size:12px;",
-      "台股市場預設法定 T＝20%（可覆寫）；估值主源 Yahoo。"
+      ui_str("wacc_tax_note_tw", tryCatch(ui_locale(), error = function(e) "en"))
     )
   })
 
@@ -7496,7 +7638,7 @@ server <- function(input, output, session) {
       fp_lab <- if (exists("ui_str", mode = "function")) {
         tryCatch({
           k <- paste0("fund_profile_", fp_id)
-          s <- ui_str(k)
+          s <- ui_str(k, loc)
           if (identical(s, k) || !nzchar(s)) {
             .fundamental_profile_label_fallback(fp_id, loc)
           } else {
@@ -7509,7 +7651,7 @@ server <- function(input, output, session) {
       fp_why <- if (exists("ui_str", mode = "function")) {
         tryCatch({
           k <- paste0("fund_profile_why_", fp_id)
-          s <- ui_str(k)
+          s <- ui_str(k, loc)
           if (identical(s, k) || !nzchar(s)) {
             .fundamental_profile_why_fallback(fp_id, loc)
           } else {
@@ -7527,22 +7669,23 @@ server <- function(input, output, session) {
       show_title = FALSE,
       embedded = TRUE,
       empty_message = if (exists("ui_str", mode = "function")) {
-        tryCatch(ui_str("industry_picker_empty"), error = function(e) {
-          "尚未選擇比較產業（請於上方產業選單選取）。"
+        tryCatch(ui_str("industry_picker_empty", loc), error = function(e) {
+          "No comparison industry selected (use the industry picker above)."
         })
       } else {
-        "尚未選擇比較產業（請於上方產業選單選取）。"
+        "No comparison industry selected (use the industry picker above)."
       },
       profile_id = if (nzchar(fp_id)) fp_id else NULL,
       profile_label = if (nzchar(fp_lab)) fp_lab else NULL,
-      profile_title = if (nzchar(fp_why)) fp_why else NULL
+      profile_title = if (nzchar(fp_why)) fp_why else NULL,
+      locale = loc
     )
   })
 
   output$dashboard_industry_metric_chips <- renderUI({
     ui_locale()
     input$industry_choice
-    industry_standard_metric_chips_ui(input$industry_choice)
+    industry_standard_metric_chips_ui(input$industry_choice, locale = ui_locale())
   })
 
   # Statement → industry_key candidates (Apply-gated; never silent overwrite)
@@ -7594,7 +7737,7 @@ server <- function(input, output, session) {
       .stmt_ind_ui_str(
         "stmt_ind_applied", locale = loc_now,
         fallback_en = "Applied statement-inferred industry to the picker.",
-        fallback_zh = "已將財報推知產業套用至產業選單。"
+        fallback_zh = .loc_txt("Applied statement-inferred industry to the picker.", "已將財報推知產業套用至產業選單。")
       )
     } else if (exists("ui_str", mode = "function")) {
       tryCatch(
@@ -7725,7 +7868,7 @@ server <- function(input, output, session) {
     use_zh_fs <- should_localize_fs_zh_tw(mode = market_mode(), locale = ui_locale())
     fp <- tryCatch(fundamental_profile_rec(), error = function(e) NULL)
     fp_id <- as.character(fp$profile %||% "")[1]
-    focus_tip <- tryCatch(ui_str("kpi_legend_focus_metric"), error = function(e) "本財報屬性關鍵指標")
+    focus_tip <- tryCatch(ui_str("kpi_legend_focus_metric", ui_locale()), error = function(e) "Vine · Financial-report attribute key metric")
     tk_fs <- tryCatch(as.character(current_ticker() %||% "")[1], error = function(e) "")
     searched_fs <- isTRUE(user_has_searched())
     mk_card <- function(item, value, raw_item = item, raw_value = NA) {
@@ -7790,8 +7933,13 @@ server <- function(input, output, session) {
       class = "ynow-fs-wrap",
       tags$p(
         style = "margin:0 0 8px 0; font-size:11px; color:#888;",
-        paste0("金額已換算為 session 幣別：", money_label(session_currency()),
-               "（報價 ", quote_currency(), " → 顯示 ", session_currency(), "）")
+        {
+          loc_fs <- tryCatch(ui_locale(), error = function(e) "en")
+          msg <- ui_str("fs_session_ccy_note", loc_fs)
+          msg <- gsub("{ccy}", money_label(session_currency()), msg, fixed = TRUE)
+          msg <- gsub("{quote}", as.character(quote_currency() %||% ""), msg, fixed = TRUE)
+          gsub("{disp}", as.character(session_currency() %||% ""), msg, fixed = TRUE)
+        }
       ),
       sections
     )
@@ -7820,7 +7968,7 @@ server <- function(input, output, session) {
     is_df <- tryCatch(d_income_statement(), error = function(e) NULL)
     cf_df <- tryCatch(d_cash_flow(), error = function(e) NULL)
     if (is.null(is_df) || is.null(cf_df)) {
-      bt_filter_state(list(status = "empty", message = "尚無財報資料，請先搜尋並載入公司。"))
+      bt_filter_state(list(status = "empty", message = .ui_msg("bt_filter_no_fs")))
       showNotification(.ui_msg("notif_bt_filter_no_fs"), type = "warning", duration = 6)
       return()
     }
@@ -7829,7 +7977,7 @@ server <- function(input, output, session) {
       error = function(e) NULL
     )
     if (is.null(metrics)) {
-      bt_filter_state(list(status = "empty", message = "指標計算失敗。"))
+      bt_filter_state(list(status = "empty", message = .ui_msg("bt_filter_calc_fail")))
       showNotification(.ui_msg("notif_bt_filter_fail"), type = "error", duration = 6)
       return()
     }
@@ -7859,24 +8007,24 @@ server <- function(input, output, session) {
     if (is.null(st)) {
       return(tags$span(
         style = "font-size:12px;color:#888;padding:4px 10px;border:1px solid #ddd;border-radius:4px;background:#f7f7f7;",
-        "尚未比對"
+        .ui_msg("bt_filter_idle")
       ))
     }
     if (identical(st$status, "empty")) {
       return(tags$span(
         style = "font-size:12px;font-weight:600;color:#666;padding:4px 10px;border:1px solid #ccc;border-radius:4px;background:#eee;",
-        "尚無資料"
+        .ui_msg("bt_filter_empty")
       ))
     }
     if (identical(st$status, "pass")) {
       tags$span(
         style = "font-size:12px;font-weight:700;color:#fff;padding:4px 12px;border-radius:4px;background:#1e8449;",
-        "達標"
+        .ui_msg("bt_filter_pass")
       )
     } else {
       tags$span(
         style = "font-size:12px;font-weight:700;color:#fff;padding:4px 12px;border-radius:4px;background:#c0392b;",
-        "未達標"
+        .ui_msg("bt_filter_fail")
       )
     }
   })
@@ -7905,7 +8053,7 @@ server <- function(input, output, session) {
         tags$td(paste0(r$op, " ", fmt(r$threshold))),
         tags$td(
           style = if (ok) "color:#1e8449;font-weight:600;" else "color:#c0392b;font-weight:600;",
-          if (ok) "過" else "未過"
+          if (ok) .ui_msg("bt_filter_cell_pass") else .ui_msg("bt_filter_cell_fail")
         )
       )
     })
@@ -7913,14 +8061,15 @@ server <- function(input, output, session) {
       style = "margin:0 0 14px 0;padding:10px 12px;background:#f8fafc;border:1px solid #dce3ea;border-radius:4px;",
       tags$div(
         style = "font-size:12px;color:#444;margin-bottom:6px;",
-        tags$b("回測濾鏡明細"),
+        tags$b(.ui_msg("bt_filter_detail_title")),
         if (nzchar(st$ticker %||% "")) paste0(" · ", st$ticker) else NULL,
-        "（對照「持倉回測條件」門檻；虧損期淨利率／NI 成長可放寬，同回測引擎）"
+        .ui_msg("bt_filter_detail_help")
       ),
       tags$table(
         style = "width:100%;font-size:12px;border-collapse:collapse;",
         tags$thead(tags$tr(
-          tags$th("指標"), tags$th("實際"), tags$th("門檻"), tags$th("結果")
+          tags$th(.ui_msg("bt_filter_col_metric")), tags$th(.ui_msg("bt_filter_col_actual")),
+          tags$th(.ui_msg("bt_filter_col_threshold")), tags$th(.ui_msg("bt_filter_col_result"))
         )),
         tags$tbody(cells)
       )
@@ -8180,7 +8329,7 @@ server <- function(input, output, session) {
       return(list(
         profile = "fallback",
         signals = list(),
-        reason = "請先搜尋載入財報。",
+        reason = ui_str("fund_profile_need_search", tryCatch(ui_locale(), error = function(e) "en")),
         focus_metrics = character(0)
       ))
     }
@@ -8315,17 +8464,17 @@ server <- function(input, output, session) {
       } else if (!mark_roles) {
         NULL
       } else if (identical(key, prim)) {
-        "主模型"
+        ui_str("ms_role_primary", tryCatch(ui_locale(), error = function(e) "en"))
       } else if (nzchar(sec) && identical(key, sec)) {
-        "副模型"
+        ui_str("ms_role_secondary", tryCatch(ui_locale(), error = function(e) "en"))
       } else {
         NULL
       }
       kind <- if (!is.null(role_kind)) {
         role_kind
-      } else if (identical(role, "主模型")) {
+      } else if (identical(role, ui_str("ms_role_primary", tryCatch(ui_locale(), error = function(e) "en")))) {
         "primary"
-      } else if (identical(role, "副模型")) {
+      } else if (identical(role, ui_str("ms_role_secondary", tryCatch(ui_locale(), error = function(e) "en")))) {
         "secondary"
       } else {
         NULL
@@ -8380,15 +8529,16 @@ server <- function(input, output, session) {
       )
     }
 
+    loc_type <- tryCatch(ui_locale(), error = function(e) "en")
     type_lab <- switch(
       as.character(rec$company_type %||% ""),
-      "financial" = "金融／帳面驅動",
-      "holding_asset" = "控股／資產導向",
-      "growth" = "高成長",
-      "mature" = "成熟穩定",
-      "fallback" = "資料受限",
-      "pending" = "待搜尋",
-      "待分類"
+      "financial" = ui_str("ms_type_financial", loc_type),
+      "holding_asset" = ui_str("ms_type_holding", loc_type),
+      "growth" = ui_str("ms_type_growth", loc_type),
+      "mature" = ui_str("ms_type_mature", loc_type),
+      "fallback" = ui_str("ms_type_fallback", loc_type),
+      "pending" = ui_str("ms_type_pending", loc_type),
+      ui_str("ms_type_unclassified", loc_type)
     )
     fp <- tryCatch(fundamental_profile_rec(), error = function(e) NULL)
     fp_id <- as.character(fp$profile %||% "fallback")[1]
@@ -8471,7 +8621,7 @@ server <- function(input, output, session) {
       ")),
       tags$div(
         class = "ynow-model-selector-summary",
-        tags$b("公司分類："),
+        tags$b(ui_str("ms_company_class", loc)),
         if (exists(".ynow_data_limited_flow_span", mode = "function")) {
           .ynow_data_limited_flow_span(type_lab)
         } else {
@@ -8479,17 +8629,20 @@ server <- function(input, output, session) {
         },
         if (mark_roles) tagList(
           tags$span(style = "margin:0 8px; color:#bbb;", "|"),
-          tags$b("主模型："), .model_label(prim),
+          tags$b(ui_str("ms_primary", loc)), .model_label(prim),
           if (nzchar(sec)) tagList(
             tags$span(style = "margin:0 8px; color:#bbb;", "|"),
-            tags$b("副模型："), .model_label(sec)
+            tags$b(ui_str("ms_secondary", loc)), .model_label(sec)
           )
         ) else tagList(
           tags$span(style = "margin:0 8px; color:#bbb;", "|"),
-          tags$b("主模型："), "尚未標示"
+          tags$b(ui_str("ms_primary", loc)), ui_str("ms_unmarked", loc)
         ),
         tags$br(),
-        tags$b(id = "ynow_fund_profile_label", "財報屬性："),
+        tags$b(
+          id = "ynow_fund_profile_label",
+          paste0(ui_str("fund_profile_label", loc), if (identical(loc, "en")) ": " else "：")
+        ),
         if (exists(".ynow_data_limited_flow_span", mode = "function")) {
           # Resolved profiles (Mature dividend, …) → logo-flow; Data-limited stays plain.
           .ynow_data_limited_flow_span(fp_lab, force = !identical(fp_id, "fallback"))
@@ -8510,15 +8663,15 @@ server <- function(input, output, session) {
       # L→R 對齊側欄：NAV → Justified P/B → DCF → DDM → RI → Multiples → SOTP
       tags$div(
         class = "ynow-model-selector-row",
-        make_card("NAV", "nav", "sitemap", "#d81b60", "P = NAVPS × NAV multiple", "控股／綜合：帳面控股 NAV；無需 SGR。"),
+        make_card("NAV", "nav", "sitemap", "#d81b60", "P = NAVPS × NAV multiple", ui_str("ms_card_nav_notes", loc)),
         make_card(
           "Justified P/B", "pb", "landmark", "#1a5276",
           ui_str("ms_card_pb_formula", loc),
           ui_str("ms_card_pb_notes", loc)
         ),
-        make_card("DCF", "dcf", "calculator", "#00a65a", "FCFF／WACC 或 FCFE／Ke", "適合 FCF 為正且相對穩定的企業。"),
-        make_card("DDM", "ddm", "hand-holding-usd", "#f39c12", "Gordon／SPM／二階段 P0 = PV(股利)", "適合持續且穩定配息的企業。"),
-        make_card("RI", "ri", "gem", "#605ca8", "Value = Book Value + Σ Residual Income / (1+Ke)^t", "適合帳面價值與 ROE 具參考性的企業。"),
+        make_card("DCF", "dcf", "calculator", "#00a65a", ui_str("ms_card_dcf_formula", loc), ui_str("ms_card_dcf_notes", loc)),
+        make_card("DDM", "ddm", "hand-holding-usd", "#f39c12", ui_str("ms_card_ddm_formula", loc), ui_str("ms_card_ddm_notes", loc)),
+        make_card("RI", "ri", "gem", "#605ca8", "Value = Book Value + Σ Residual Income / (1+Ke)^t", ui_str("ms_card_ri_notes", loc)),
         {
           meth <- tryCatch({
             if (exists("rel_results", inherits = TRUE) && !is.null(rel_results$active_method_key)) {
@@ -8559,9 +8712,9 @@ server <- function(input, output, session) {
             NULL
           }
           role_lab <- if (identical(role_kind, "primary")) {
-            "主模型"
+            ui_str("ms_pos_primary", loc)
           } else if (identical(role_kind, "secondary")) {
-            "副模型"
+            ui_str("ms_pos_secondary", loc)
           } else if (identical(role_kind, "reference")) {
             ui_str("ms_card_role_reference", loc)
           } else {
@@ -9127,6 +9280,20 @@ server <- function(input, output, session) {
 
     df <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
     names(df) <- c("Section", "Parameter", "Key", "Default Value", "Note")
+    loc_def <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    if (identical(loc_def, "en")) {
+      han <- function(x) grepl("[\u4e00-\u9fff]", as.character(x))
+      sec_map <- c(
+        "基本設定" = "Basic Setup", "永續成長" = "Perpetual growth",
+        "Two-Stage" = "Two-Stage", "Beta（舊版相容）" = "Beta (legacy)",
+        "彈性表" = "Sensitivity"
+      )
+      hit <- df$Section %in% names(sec_map)
+      df$Section[hit] <- unname(sec_map[df$Section[hit]])
+      df$Section[han(df$Section)] <- "Other"
+      df$Parameter[han(df$Parameter)] <- df$Key[han(df$Parameter)]
+      df$Note[han(df$Note)] <- "APP_DEFAULTS / UI default"
+    }
     df
   })
 
@@ -9177,10 +9344,10 @@ server <- function(input, output, session) {
     parts <- c(
       if (use_zh) paste0("Ticker：", tk) else paste0("Ticker: ", tk),
       if (is.finite(px)) {
-        if (use_zh) paste0("DCF 每股估價 ≈ ", round(px, 2))
+        if (use_zh) paste0(.loc_txt("DCF per-share ≈ ", "DCF 每股估價 ≈ "), round(px, 2))
         else paste0("DCF per-share ≈ ", round(px, 2))
       } else {
-        if (use_zh) "DCF 每股估價：尚未試算" else "DCF per-share: not yet run"
+        if (use_zh) .loc_txt("DCF per-share: not yet run", "DCF 每股估價：尚未試算") else "DCF per-share: not yet run"
       },
       if (is.finite(wacc)) paste0("WACC ", round(wacc * 100, 2), "%") else NULL,
       if (is.finite(sgr)) paste0("SGR / terminal g ", round(sgr, 2), "%") else NULL
@@ -9300,7 +9467,7 @@ server <- function(input, output, session) {
     out <- localize_financial_df_zh_tw(out, enabled = use_zh)
     list(
       df = out,
-      caption = fs_thousands_unit_caption(session_currency(), enabled = use_thou)
+      caption = fs_thousands_unit_caption(session_currency(), enabled = use_thou, locale = ui_locale())
     )
   }
 
@@ -9415,7 +9582,8 @@ server <- function(input, output, session) {
     generate_safe_line_plot(
       data = selected_is_data(), 
       ticker_name = current_ticker(), 
-      metric_name = input$is_type
+      metric_name = input$is_type,
+      locale = tryCatch(ui_locale(), error = function(e) "en")
     )
   })
 
@@ -9654,9 +9822,9 @@ server <- function(input, output, session) {
 
     # 序列色對齊 logo 藍／金／綠（勿用紫系 AI 預設）
     spec <- list(
-      ocf = list(keys = CASHFLOW_OCF_PATTERNS, label = "營業現金流 OCF", color = "#0C5484", symbol = "circle"),
-      icf = list(keys = CASHFLOW_ICF_PATTERNS, label = "投資現金流 ICF", color = "#C9A227", symbol = "diamond"),
-      fcf = list(keys = CASHFLOW_FIN_PATTERNS, label = "籌資現金流 FCF", color = "#249C60", symbol = "square")
+      ocf = list(keys = CASHFLOW_OCF_PATTERNS, label = .ui_msg("cf_series_ocf"), color = "#0C5484", symbol = "circle"),
+      icf = list(keys = CASHFLOW_ICF_PATTERNS, label = .ui_msg("cf_series_icf"), color = "#C9A227", symbol = "diamond"),
+      fcf = list(keys = CASHFLOW_FIN_PATTERNS, label = .ui_msg("cf_series_fin"), color = "#249C60", symbol = "square")
     )
 
     cf <- d_cash_flow()
@@ -9679,9 +9847,9 @@ server <- function(input, output, session) {
     }
 
     if (length(parts) < 1) {
-      return(empty_plot("⚠️ 找不到現金流資料（OCF／ICF／融資 FCF）"))
+      return(empty_plot(paste0("⚠️ ", .ui_msg("cf_plot_missing"))))
     }
-    if (length(x_levels) < 1) return(empty_plot("⚠️ 無可繪製期間"))
+    if (length(x_levels) < 1) return(empty_plot(paste0("⚠️ ", .ui_msg("cf_plot_no_period"))))
 
     p <- plotly::plot_ly()
     for (dfl in parts) {
@@ -9704,7 +9872,7 @@ server <- function(input, output, session) {
       )
     }
 
-    title_main <- paste0(current_ticker(), " · Cash Flow 三線疊圖")
+    title_main <- .ui_msg("cf_plot_title", ticker = current_ticker())
     # 圖內不放副標字樣（會與水平圖例重疊）
     legend_cfg <- list(
       orientation = "h",
@@ -9724,7 +9892,7 @@ server <- function(input, output, session) {
           font = list(size = 15, color = "#856404", family = "Arial, sans-serif")
         ),
         xaxis = list(
-          title = "期間", tickangle = -30,
+          title = .ui_msg("cf_plot_x"), tickangle = -30,
           categoryorder = "array", categoryarray = x_levels
         ),
         yaxis = list(
@@ -10011,7 +10179,8 @@ server <- function(input, output, session) {
     capm_rf = reactive(suppressWarnings(as.numeric(input$capm_rf)[1])),
     capm_beta = reactive(suppressWarnings(as.numeric(input$capm_beta)[1])),
     capm_rm = reactive(suppressWarnings(as.numeric(input$capm_rm)[1])),
-    use_estimated_re = reactive(isTRUE(input$use_estimated_re))
+    use_estimated_re = reactive(isTRUE(input$use_estimated_re)),
+    ui_locale = ui_locale
   )
   
   # ==========================================
@@ -10111,7 +10280,10 @@ server <- function(input, output, session) {
     tag <- dcf_cf_tag(claim)
     updateSelectInput(
       session, "g_growth_method",
-      label = sprintf("預估營收成長率（驅動 %s 預測）", tag)
+      label = gsub("{tag}", tag, ui_str(
+        if (identical(claim, "fcfe")) "fcf_g_method_label_fcfe" else "fcf_g_method_label",
+        tryCatch(ui_locale(), error = function(e) "en")
+      ), fixed = TRUE)
     )
   }, ignoreInit = FALSE)
 
@@ -10131,19 +10303,21 @@ server <- function(input, output, session) {
       fcff_to_fcfe(last_fcff, interest_after_tax = br$iat, debt0 = br$debt, g_path = 0)[1],
       error = function(e) NA_real_
     )
+    loc_claim <- tryCatch(ui_locale(), error = function(e) "en")
     rec <- recommend_dcf_claim(
       d_bs = d_balance_sheet(),
       fcff = last_fcff,
-      fcfe = last_fcfe
+      fcfe = last_fcfe,
+      locale = loc_claim
     )
     cur <- as.character(input$dcf_claim %||% "fcff")[1]
     if (isTRUE(rec$fcfe_ok)) {
-      head <- "建議：負債比相對穩定，FCFF 與 FCFE 皆可用（預設仍為 FCFF；不自動切換）。"
+      head <- ui_str("dcf_claim_suggest_fcfe_ok", loc_claim)
     } else {
-      head <- "建議採用 FCFF／WACC（不自動切換）。"
+      head <- ui_str("dcf_claim_suggest_fcff", loc_claim)
     }
     if (identical(cur, "fcfe") && !isTRUE(rec$fcfe_ok)) {
-      head <- paste0(head, " 目前選 FCFE：請確認淨舉債假設與 Ke 配對。")
+      head <- paste0(head, ui_str("dcf_claim_suggest_fcfe_now", loc_claim))
     }
     tags$div(
       class = "ynow-dcf-claim-suggest",
@@ -10157,8 +10331,9 @@ server <- function(input, output, session) {
 
   output$dcf_chart_help <- renderUI({
     tag <- dcf_cf_tag(input$dcf_claim %||% "fcff")
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
     helpText(sprintf(
-      "提示：圖含歷史現金流與預測 %s；折現線為各年現金流以 %s 折現的現值（不含永續終值）。終值現值見圖下註，不會疊進最後一年以免壓扁軸距。",
+      ui_str("dcf_chart_help", loc),
       tag, dcf_disc_tag(input$dcf_claim %||% "fcff")
     ))
   })
@@ -10174,8 +10349,8 @@ server <- function(input, output, session) {
     if (!dcf_claim_is_fcfe(input$dcf_claim)) return(NULL)
     tags$div(
       style = "background:#f5f5f5; border-left:4px solid #222222; padding:10px 12px; margin-bottom:12px; font-size:13px;",
-      tags$b("FCFE 模式："),
-      "本頁折現率為 Ke（下方 rₑ／CAPM）。WACC 僅供對照；FCFE＝FCFF−稅後利息＋淨舉債，轉換仍使用 rᵈ 與稅率。"
+      tags$b(ui_str("dcf_fcfe_mode_title", tryCatch(ui_locale(), error = function(e) "en"))),
+      ui_str("dcf_fcfe_mode_body", tryCatch(ui_locale(), error = function(e) "en"))
     )
   })
 
@@ -10185,7 +10360,7 @@ server <- function(input, output, session) {
       tagList(
         div("Ke = Rf + β × (Rm − Rf)", style = banner_style),
         div(
-          "WACC = E / (E + D) × rₑ + D / (E + D) × rᵈ × (1 - T)　（對照；FCFE 轉換仍用 rᵈ、T）",
+          .loc_txt("WACC = E / (E + D) × rₑ + D / (E + D) × rᵈ × (1 - T)  (reference only; FCFE conversion still uses rᵈ and T)", "WACC = E / (E + D) × rₑ + D / (E + D) × rᵈ × (1 - T)　（對照；FCFE 轉換仍用 rᵈ、T）"),
           style = "font-size: 14px; color: #555; text-align: center; margin-bottom: 15px;"
         )
       )
@@ -10296,7 +10471,7 @@ server <- function(input, output, session) {
       method = input$perpetual_g_method %||% APP_DEFAULTS$perpetual_g_method,
       rf_pct = rf_det$rf_pct,
       rf_source = rf_det$source,
-      rf_label = rf_det$label,
+      rf_label = if (exists("market_rf_label", mode = "function")) market_rf_label(market_mode(), loc) else rf_det$label,
       locale = loc,
       d_is = d_is,
       d_bs = d_bs,
@@ -10541,7 +10716,11 @@ server <- function(input, output, session) {
     sel_id <- as.character(life$selectedStage %||% "")[1]
     sec_id <- as.character(life$secondaryCandidate %||% "")[1]
     rec_primary <- as.character(rec$primary %||% "")[1]
-    rec_summary <- as.character(rec$summary_method %||% "")[1]
+    rec_summary <- if (identical(loc, "en")) {
+      as.character(rec$summary_method_en %||% rec$summary_method %||% "")[1]
+    } else {
+      as.character(rec$summary_method %||% "")[1]
+    }
     adopted <- as.character(input$dcf_claim %||% rec_primary)[1]
     g_txt <- if (!is.null(est) && is.finite(est$g_pct)) sprintf("%.2f%%", est$g_pct) else "—"
     tags$div(
@@ -10843,7 +11022,8 @@ server <- function(input, output, session) {
         summary_data(),
         ticker = current_ticker() %||% "",
         quote_currency = quote_currency(),
-        financial_currency = statement_currency()
+        financial_currency = statement_currency(),
+        locale = tryCatch(ui_locale(), error = function(e) "en")
       ),
       error = function(e) list(shares = NA_real_, method = "none", note = NULL, shares_bs = NA_real_)
     )
@@ -11745,7 +11925,7 @@ server <- function(input, output, session) {
     shown <- if (is.finite(rd)) rd else raw
     HTML(glue::glue(
       "<div style='padding:8px;border-left:4px solid #222222;background:#f5f5f5;font-size:13px;'>
-         rᵈ = 利息費用 ÷ 有息負債 = <b>{sprintf('%.2f%%', shown)}</b>
+         {htmltools::htmlEscape(.loc_txt('rᵈ = Interest expense / Interest-bearing debt', 'rᵈ = 利息費用 ÷ 有息負債'))} = <b>{sprintf('%.2f%%', shown)}</b>
        </div>"
     ))
   })
@@ -11760,7 +11940,8 @@ server <- function(input, output, session) {
       d_balance_sheet(), df_sum,
       ticker = current_ticker() %||% "",
       quote_currency = quote_currency(),
-      financial_currency = statement_currency()
+      financial_currency = statement_currency(),
+      locale = tryCatch(ui_locale(), error = function(e) "en")
     )
     shares <- suppressWarnings(as.numeric(sh$shares)[1])
     if (!is.finite(shares) || shares <= 0) shares <- NA_real_
@@ -11856,10 +12037,10 @@ server <- function(input, output, session) {
     
     if (!is.null(input$capm_rm) && abs(as.numeric(input$capm_rm) - default_rm) < 1e-4) {
       updateNumericInput(session, "capm_rm", 
-                         label = HTML("Rm <span style='color: #1a1a1a; font-size: 12px;'>[套用產業平均值]</span>"))
+                         label = HTML(.loc_txt("Rm <span style='color: #1a1a1a; font-size: 12px;'>[industry average applied]</span>", "Rm <span style='color: #1a1a1a; font-size: 12px;'>[套用產業平均值]</span>")))
     } else {
       updateNumericInput(session, "capm_rm", 
-                         label = HTML("Rm <span style='color: #e67e22; font-size: 12px;'>[自訂數值]</span>"))
+                         label = HTML(.loc_txt("Rm <span style='color: #e67e22; font-size: 12px;'>[custom]</span>", "Rm <span style='color: #e67e22; font-size: 12px;'>[自訂數值]</span>")))
     }
   }, ignoreInit = FALSE)
   
@@ -12084,11 +12265,16 @@ server <- function(input, output, session) {
   output$ddm_beta_ke_status <- renderUI({
     ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
     b <- suppressWarnings(as.numeric(input$capm_beta)[1])
+    src_lab <- if (isTRUE(input$use_estimated_re)) {
+      .loc_txt("CAPM estimate", "CAPM 估算")
+    } else {
+      .loc_txt("Manual / WACC-tab rₑ override", "手動／WACC 分頁 rₑ 覆寫")
+    }
     HTML(glue::glue(
       "<div style='padding:8px;border-left:4px solid #222222;background:#f5f5f5;font-size:13px;line-height:1.6;'>
-         <b>目前 CAPM β</b>：{if (is.finite(b)) sprintf('%.3f', b) else 'N/A'}<br/>
-         <b>目前 Ke（供 DDM）</b>：{if (is.finite(ke)) sprintf('%.2f%%', ke) else 'N/A'}<br/>
-         <span style='color:#666;font-size:12px;'>來源：{if (isTRUE(input$use_estimated_re)) 'CAPM 估算' else '手動／WACC 分頁 rₑ 覆寫'}</span>
+         <b>{htmltools::htmlEscape(.loc_txt('Current CAPM β', '目前 CAPM β'))}</b>: {if (is.finite(b)) sprintf('%.3f', b) else 'N/A'}<br/>
+         <b>{htmltools::htmlEscape(.loc_txt('Current Ke (for DDM)', '目前 Ke（供 DDM）'))}</b>: {if (is.finite(ke)) sprintf('%.2f%%', ke) else 'N/A'}<br/>
+         <span style='color:#666;font-size:12px;'>{htmltools::htmlEscape(.loc_txt('Source', '來源'))}: {htmltools::htmlEscape(src_lab)}</span>
        </div>"
     ))
   })
@@ -12187,7 +12373,7 @@ server <- function(input, output, session) {
     stk <- .fetch_beta_prices(current_ticker(), "5y")
     mkt <- .fetch_beta_prices(bench, "5y")
     if (is.null(stk) || is.null(mkt) || nrow(stk) < 40 || nrow(mkt) < 40) {
-      return(list(ok = FALSE, reason = "無法取得足夠的股價／基準指數歷史（需約 5 年）。"))
+      return(list(ok = FALSE, reason = .loc_txt("Not enough price / benchmark history (about 5 years needed).", "無法取得足夠的股價／基準指數歷史（需約 5 年）。")))
     }
     # Align by date
     merged <- merge(
@@ -12197,7 +12383,7 @@ server <- function(input, output, session) {
     )
     merged <- merged[order(merged$Date), , drop = FALSE]
     if (nrow(merged) < 40) {
-      return(list(ok = FALSE, reason = "標的與基準交易日對齊後樣本不足。"))
+      return(list(ok = FALSE, reason = .loc_txt("Too few overlapping trading days after aligning the ticker and benchmark.", "標的與基準交易日對齊後樣本不足。")))
     }
     as_of <- max(merged$Date, na.rm = TRUE)
 
@@ -12216,19 +12402,19 @@ server <- function(input, output, session) {
       lookback_months = lookback, min_obs = min_obs
     )
     if (!is.finite(beta)) {
-      return(list(ok = FALSE, reason = "Rolling β 估計失敗（變異過低或觀測不足）。"))
+      return(list(ok = FALSE, reason = .loc_txt("Rolling β estimate failed (variance too low or too few observations).", "Rolling β 估計失敗（變異過低或觀測不足）。")))
     }
 
     # Month-end returns for scatter (same preference as estimate_rolling_beta)
     ym <- format(merged$Date, "%Y-%m")
     mth <- merged[!duplicated(ym, fromLast = TRUE), , drop = FALSE]
     mth <- utils::tail(mth, lookback + 1L)
-    method <- "月末報酬"
+    method <- .loc_txt("Month-end returns", "月末報酬")
     if (nrow(mth) < min_obs + 1L) {
       yw <- format(merged$Date, "%Y-%W")
       mth <- merged[!duplicated(yw, fromLast = TRUE), , drop = FALSE]
       mth <- utils::tail(mth, max(lookback * 4L, 52L) + 1L)
-      method <- "週報酬（月末樣本不足）"
+      method <- .loc_txt("Weekly returns (month-end sample too thin)", "週報酬（月末樣本不足）")
     }
     rs <- diff(mth$S) / head(mth$S, -1)
     rm <- diff(mth$M) / head(mth$M, -1)
@@ -12249,7 +12435,7 @@ server <- function(input, output, session) {
   }
 
   observeEvent(input$calc_beta_est, {
-    withProgress(message = "估計 Rolling β…", value = 0.3, {
+    withProgress(message = .loc_txt("Estimating rolling β…", "估計 Rolling β…"), value = 0.3, {
       res <- tryCatch(.estimate_session_beta(), error = function(e) {
         list(ok = FALSE, reason = e$message)
       })
@@ -12309,14 +12495,15 @@ server <- function(input, output, session) {
   .vbx_beta_industry_content <- function() {
     b <- .industry_beta_value()
     ind_key <- as.character(input$industry_choice %||% "")[1]
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
     ind_lab <- if (nzchar(ind_key)) {
-      as.character(industry_labels[[ind_key]] %||% ind_key)[1]
+      tryCatch(industry_label(ind_key, locale = loc), error = function(e) ind_key)
     } else {
-      "未選產業"
+      ui_str("beta_opt_industry_none", loc)
     }
     valueBox(
       if (is.finite(b)) round(b, 2) else "N/A",
-      paste0("產業預設 β（", ind_lab, "）"),
+      gsub("{ind}", ind_lab, ui_str("beta_opt_industry_title", loc), fixed = TRUE),
       icon = icon("industry"),
       color = "aqua"
     )
@@ -12327,7 +12514,7 @@ server <- function(input, output, session) {
     res <- beta_est_result()
     valueBox(
       if (!is.null(res) && isTRUE(res$ok)) res$beta else "—",
-      "Rolling β（對照用）",
+      ui_str("beta_vbx_rolling", ui_locale()),
       icon = icon("chart-line"),
       color = "yellow"
     )
@@ -12347,10 +12534,10 @@ server <- function(input, output, session) {
     ke <- if (is.finite(rf) && is.finite(rm)) rf + res$beta * (rm - rf) else NA_real_
     HTML(glue::glue(
       "<div style='padding:10px;border-left:4px solid #f39c12;background:#fdf6e3;font-size:13px;'>
-         <b>β = {res$beta}</b> · {res$method} · n={res$n_obs}<br/>
-         基準 {res$bench} · 回溯 {res$lookback} 月 · as-of {res$as_of}<br/>
-         <span style='color:#666;'>僅供與估值 β 對照，不會寫入 CAPM／Ke。</span>
-         （若誤用）Ke ≈ <b>{if (is.finite(ke)) sprintf('%.2f%%', ke) else 'N/A'}</b>
+         <b>β = {res$beta}</b> · {htmltools::htmlEscape(as.character(res$method))} · n={res$n_obs}<br/>
+         {htmltools::htmlEscape(.loc_txt('Benchmark', '基準'))} {res$bench} · {htmltools::htmlEscape(.loc_txt('lookback', '回溯'))} {res$lookback} {htmltools::htmlEscape(.loc_txt('months', '月'))} · as-of {res$as_of}<br/>
+         <span style='color:#666;'>{htmltools::htmlEscape(.loc_txt('For comparison with valuation β only; not written into CAPM / Ke.', '僅供與估值 β 對照，不會寫入 CAPM／Ke。'))}</span>
+         {htmltools::htmlEscape(.loc_txt('(If misused) Ke ≈', '（若誤用）Ke ≈'))} <b>{if (is.finite(ke)) sprintf('%.2f%%', ke) else 'N/A'}</b>
        </div>"
     ))
   }
@@ -12360,7 +12547,7 @@ server <- function(input, output, session) {
     res <- beta_est_result()
     if (is.null(res) || !isTRUE(res$ok) || length(res$rs) < 5) {
       plot.new()
-      text(0.5, 0.5, "估計成功後顯示月／週報酬散佈與回歸線", cex = 1.1, col = "#888")
+      text(0.5, 0.5, .loc_txt("Month/week return scatter and regression appear after a successful estimate", "估計成功後顯示月／週報酬散佈與回歸線"), cex = 1.1, col = "#888")
       return(invisible(NULL))
     }
     df <- data.frame(rm = res$rm * 100, rs = res$rs * 100)
@@ -12371,9 +12558,9 @@ server <- function(input, output, session) {
       geom_vline(xintercept = 0, color = "#bbb") +
       theme_minimal(base_size = 13) +
       labs(
-        title = glue::glue("報酬回歸：β ≈ {res$beta}（{res$method}）"),
-        x = paste0(res$bench, " 報酬 (%)"),
-        y = paste0(current_ticker(), " 報酬 (%)")
+        title = glue::glue(.loc_txt("Return regression: β ≈ {res$beta} ({res$method})", "報酬回歸：β ≈ {res$beta}（{res$method}）")),
+        x = paste0(res$bench, .loc_txt(" return (%)", " 報酬 (%)")),
+        y = paste0(current_ticker(), .loc_txt(" return (%)", " 報酬 (%)"))
       )
   }
   output$plt_beta_scatter <- renderPlot({ .plt_beta_scatter_draw() })
@@ -12447,7 +12634,7 @@ server <- function(input, output, session) {
       if (identical(which, "rolling")) {
         res <- beta_est_result()
         if (!is.null(res) && isTRUE(res$ok) && is.finite(res$beta)) {
-          return(list(beta = res$beta, label = "Rolling 估計"))
+          return(list(beta = res$beta, label = .loc_txt("Rolling estimate", "Rolling 估計")))
         }
         return(NULL)
       }
@@ -12464,11 +12651,11 @@ server <- function(input, output, session) {
         got <- pick(w)
         if (!is.null(got)) return(got)
       }
-      return(list(beta = NA_real_, label = "無可用 β_L"))
+      return(list(beta = NA_real_, label = .loc_txt("No usable β_L", "無可用 β_L")))
     }
     got <- pick(src)
     if (!is.null(got)) return(got)
-    list(beta = NA_real_, label = paste0(src, " 無資料"))
+    list(beta = NA_real_, label = sprintf(ui_str("beta_src_no_data", ui_locale()), src))
   }
   .industry_unlever_proxy <- function(tax) {
     ind <- input$industry_choice
@@ -12485,7 +12672,10 @@ server <- function(input, output, session) {
       beta_l = bl,
       de = de,
       beta_u = bu,
-      label = paste0("產業基準（", industry_labels[[ind]] %||% ind, "）")
+      label = sprintf(
+        ui_str("beta_industry_proxy", ui_locale()),
+        tryCatch(industry_label(ind, locale = ui_locale()), error = function(e) ind)
+      )
     )
   }
 
@@ -12533,7 +12723,7 @@ server <- function(input, output, session) {
       if (is.null(proxy) || !isTRUE(proxy$ok)) {
         beta_bottomup_result(list(
           ok = FALSE,
-          reason = "未指定同業，且產業基準無法去槓桿（缺 β 或負債比）。請輸入同業代號後再算。"
+          reason = .loc_txt("No peers specified, and the industry benchmark cannot be unlevered (missing β or leverage). Enter peer tickers, then calculate.", "未指定同業，且產業基準無法去槓桿（缺 β 或負債比）。請輸入同業代號後再算。")
         ))
         showNotification(.ui_msg("notif_bottomup_need_peers"), type = "warning", duration = 7)
         return(invisible(NULL))
@@ -12561,7 +12751,7 @@ server <- function(input, output, session) {
       return(invisible(NULL))
     }
 
-    withProgress(message = "擷取同業 β／D/E…", value = 0.2, {
+    withProgress(message = .loc_txt("Fetching peer β / D/E…", "擷取同業 β／D/E…"), value = 0.2, {
       raw <- tryCatch(fetch_beta_unlever_inputs_batch(peers), error = function(e) list())
       incProgress(0.7)
     })
@@ -12571,7 +12761,7 @@ server <- function(input, output, session) {
       if (is.null(x)) {
         return(data.frame(
           代號 = peers[i], β_L = NA_real_, D_E = NA_real_, β_u = NA_real_,
-          狀態 = "擷取失敗", stringsAsFactors = FALSE
+          狀態 = .loc_txt("Fetch failed", "擷取失敗"), stringsAsFactors = FALSE
         ))
       }
       # reticulate may return named list
@@ -12581,7 +12771,7 @@ server <- function(input, output, session) {
       ok <- isTRUE(x[["ok"]]) || (is.finite(bl) && is.finite(de))
       bu <- if (ok) .unlever_beta(bl, tax, de) else NA_real_
       err <- as.character(x[["error"]] %||% "")
-      st <- if (is.finite(bu)) "OK" else if (nzchar(err)) err else "缺 β 或 D/E"
+      st <- if (is.finite(bu)) "OK" else if (nzchar(err)) err else .loc_txt("Missing β or D/E", "缺 β 或 D/E")
       data.frame(
         代號 = tk_i,
         β_L = if (is.finite(bl)) round(bl, 3) else NA_real_,
@@ -12599,7 +12789,7 @@ server <- function(input, output, session) {
     if (length(ok_u) == 0) {
       beta_bottomup_result(list(
         ok = FALSE,
-        reason = "同業皆無法去槓桿（缺 Yahoo β 或 D/E）。",
+        reason = .loc_txt("None of the peers could be unlevered (missing Yahoo β or D/E).", "同業皆無法去槓桿（缺 Yahoo β 或 D/E）。"),
         peers_df = peers_df
       ))
       showNotification(.ui_msg("notif_bottomup_fail"), type = "error", duration = 8)
@@ -12607,7 +12797,7 @@ server <- function(input, output, session) {
     }
     agg <- as.character(input$beta_bottomup_agg %||% "mean")[1]
     bu_avg <- if (identical(agg, "median")) stats::median(ok_u) else mean(ok_u)
-    agg_lab <- if (identical(agg, "median")) "同業中位數" else "同業平均"
+    agg_lab <- if (identical(agg, "median")) .loc_txt("Peer median", "同業中位數") else .loc_txt("Peer average", "同業平均")
     tgt <- .target_relever_de()
     rel <- if (isTRUE(tgt$ok)) .relever_beta(bu_avg, tax, tgt$de) else NA_real_
     beta_bottomup_result(list(
@@ -12668,7 +12858,7 @@ server <- function(input, output, session) {
       if (!is.finite(b)) {
         return(list(ok = FALSE, reason = "no_industry", src = src))
       }
-      return(.ok(b, "產業預設 β", "levered"))
+      return(.ok(b, ui_str("beta_src_industry_short", ui_locale()), "levered"))
     }
     if (identical(src, "bottomup")) {
       res <- beta_bottomup_result()
@@ -12677,7 +12867,7 @@ server <- function(input, output, session) {
       }
       return(.ok(
         res$beta_u_avg,
-        "自選公司平均 Bottom-Up βᵤ",
+        ui_str("beta_vbx_bottomup", ui_locale()),
         "unlever",
         beta_u = res$beta_u_avg
       ))
@@ -12690,7 +12880,7 @@ server <- function(input, output, session) {
       }
       return(.ok(
         bu,
-        "去槓桿化 βᵤ（Hamada）",
+        ui_str("beta_src_unlever_hamada", ui_locale()),
         "unlever",
         beta_u = bu,
         de = if (!is.null(f$de_info)) f$de_info$de else NA_real_
@@ -12701,7 +12891,7 @@ server <- function(input, output, session) {
       if (!is.finite(b) || b < 0) {
         return(list(ok = FALSE, reason = "no_manual", src = src))
       }
-      return(.ok(b, "手動 β", "manual"))
+      return(.ok(b, ui_str("beta_src_manual", ui_locale()), "manual"))
     }
     list(ok = FALSE, reason = "unknown_source", src = src)
   }
@@ -12715,13 +12905,13 @@ server <- function(input, output, session) {
       if (!isTRUE(silent)) {
         msg <- switch(
           got$reason %||% "",
-          "sentiment_blocked" = "Rolling 估計不可寫入 CAPM。請改用 Summary／產業預設／Bottom-Up／去槓桿化 βᵤ。",
-          "no_summary" = "尚無 Summary β（請先搜尋標的並載入 Finance Summary）。",
-          "no_firm_unlever" = "去槓桿化 βᵤ 尚未就緒（需 β_L 與市值 D/E）。請先搜尋標的。",
-          "no_bottomup" = "請先成功計算自選公司平均 Bottom-Up βᵤ（建議先填同業）。",
-          "no_industry" = "尚無產業預設 β（請先選擇產業）。",
-          "no_manual" = "請先在「手動 β」輸入有效數值。",
-          "未知的 β 來源或尚未就緒。"
+          "sentiment_blocked" = .loc_txt("Rolling β cannot be written into CAPM. Use Summary / industry default / Bottom-Up / unlevered βᵤ.", "Rolling 估計不可寫入 CAPM。請改用 Summary／產業預設／Bottom-Up／去槓桿化 βᵤ。"),
+          "no_summary" = .loc_txt("No Summary β yet. Search a ticker and load Finance Summary first.", "尚無 Summary β（請先搜尋標的並載入 Finance Summary）。"),
+          "no_firm_unlever" = .loc_txt("Unlevered βᵤ is not ready (needs β_L and market-cap D/E). Search a ticker first.", "去槓桿化 βᵤ 尚未就緒（需 β_L 與市值 D/E）。請先搜尋標的。"),
+          "no_bottomup" = .loc_txt("Calculate peer-average Bottom-Up βᵤ first (peers recommended).", "請先成功計算自選公司平均 Bottom-Up βᵤ（建議先填同業）。"),
+          "no_industry" = .loc_txt("No industry default β yet. Choose an industry first.", "尚無產業預設 β（請先選擇產業）。"),
+          "no_manual" = .loc_txt("Enter a valid value in Manual β first.", "請先在「手動 β」輸入有效數值。"),
+          .loc_txt("Unknown β source, or the source is not ready.", "未知的 β 來源或尚未就緒。")
         )
         showNotification(msg, type = "warning", duration = 7)
       }
@@ -12802,7 +12992,7 @@ server <- function(input, output, session) {
     man_b <- suppressWarnings(as.numeric(input$beta_u_manual)[1])
     ind_key <- as.character(input$industry_choice %||% "")[1]
     ind_lab <- if (nzchar(ind_key)) {
-      as.character(industry_labels[[ind_key]] %||% ind_key)[1]
+      tryCatch(industry_label(ind_key, locale = loc), error = function(e) ind_key)
     } else {
       ui_str("beta_opt_industry_none", loc)
     }
@@ -12978,7 +13168,7 @@ server <- function(input, output, session) {
     lab <- if (identical(loc, "en")) {
       "Unlevered βᵤ (Hamada)"
     } else {
-      "去槓桿化 βᵤ（Hamada）"
+      .loc_txt("Unlevered βᵤ (Hamada)", "去槓桿化 βᵤ（Hamada）")
     }
     bu <- suppressWarnings(as.numeric(f$beta_u)[1])
     tk <- tryCatch(as.character(current_ticker() %||% "")[1], error = function(e) "")
@@ -13007,7 +13197,7 @@ server <- function(input, output, session) {
     res <- beta_bottomup_result()
     valueBox(
       if (!is.null(res) && isTRUE(res$ok)) res$beta_u_avg else "—",
-      "自選公司平均 Bottom-Up βᵤ",
+      ui_str("beta_vbx_bottomup", ui_locale()),
       icon = icon("users"),
       color = "teal"
     )
@@ -13024,15 +13214,15 @@ server <- function(input, output, session) {
     if (!isTRUE(f$de_info$ok)) {
       return(HTML(glue::glue(
         "<div style='padding:10px;border-left:4px solid #e67e22;background:#fef5e7;font-size:13px;'>
-           β_L = <b>{round(f$bl, 3)}</b>（{f$bl_label}）· T = {sprintf('%.1f%%', f$tax * 100)}<br/>
-           <span style='color:#c0392b;'>無法計算 D/E（缺 Total Debt 或股權市值）。</span>
+           β_L = <b>{round(f$bl, 3)}</b> ({htmltools::htmlEscape(as.character(f$bl_label))}) · T = {sprintf('%.1f%%', f$tax * 100)}<br/>
+           <span style='color:#c0392b;'>{htmltools::htmlEscape(.loc_txt('Cannot compute D/E (missing Total Debt or equity market value).', '無法計算 D/E（缺 Total Debt 或股權市值）。'))}</span>
          </div>"
       )))
     }
     HTML(glue::glue(
       "<div style='padding:10px;border-left:4px solid #e67e22;background:#fef5e7;font-size:13px;'>
-         <b>βᵤ = β_L / (1+(1−T)·D/E)</b>（Hamada；可選為 CAPM「去槓桿化 βᵤ」）<br/>
-         β_L = {round(f$bl, 3)}（{f$bl_label}）· T = {sprintf('%.1f%%', f$tax * 100)} ·
+         <b>βᵤ = β_L / (1+(1−T)·D/E)</b> {htmltools::htmlEscape(.loc_txt('(Hamada; optional CAPM unlevered βᵤ)', '（Hamada；可選為 CAPM「去槓桿化 βᵤ」）'))}<br/>
+         β_L = {round(f$bl, 3)} ({htmltools::htmlEscape(as.character(f$bl_label))}) · T = {sprintf('%.1f%%', f$tax * 100)} ·
          D/E = {sprintf('%.3f', f$de_info$de)}<br/>
          → <b>βᵤ = {if (is.finite(f$beta_u)) sprintf('%.3f', f$beta_u) else 'N/A'}</b>
        </div>"
@@ -13044,7 +13234,7 @@ server <- function(input, output, session) {
     res <- beta_bottomup_result()
     if (is.null(res)) {
       return(tags$p(style = "color:#888;font-size:13px;",
-                    "輸入同業後按「計算 Bottom-Up βᵤ」；或留空以產業基準估算。"))
+                    .loc_txt("Enter peers, then Calculate Bottom-Up βᵤ; or leave blank to use the industry benchmark.", "輸入同業後按「計算 Bottom-Up βᵤ」；或留空以產業基準估算。")))
     }
     if (!isTRUE(res$ok)) {
       return(tags$p(style = "color:#c0392b;", res$reason %||% .ui_msg("beta_calc_fail")))
@@ -13052,8 +13242,8 @@ server <- function(input, output, session) {
     # glue 不支援多行 if/else 區塊；先組字串再嵌入
     HTML(glue::glue(
       "<div style='padding:10px;border-left:4px solid #27ae60;background:#eafaf1;font-size:13px;'>
-         <b>{res$label}</b> · T = {sprintf('%.1f%%', res$tax * 100)}<br/>
-         βᵤ = <b>{res$beta_u_avg}</b>（寫入 CAPM 時直接使用此值）
+         <b>{htmltools::htmlEscape(as.character(res$label))}</b> · T = {sprintf('%.1f%%', res$tax * 100)}<br/>
+         βᵤ = <b>{res$beta_u_avg}</b> {htmltools::htmlEscape(.loc_txt('(written into CAPM as-is)', '（寫入 CAPM 時直接使用此值）'))}
        </div>"
     ))
   }
@@ -13062,12 +13252,21 @@ server <- function(input, output, session) {
   .beta_bottomup_peers_table_df <- function() {
     res <- beta_bottomup_result()
     if (is.null(res) || is.null(res$peers_df) || nrow(res$peers_df) == 0) {
-      return(data.frame(說明 = "尚無同業明細（產業參考模式或未計算）", stringsAsFactors = FALSE))
+      return(data.frame(說明 = .loc_txt("No peer detail yet (industry reference mode, or not calculated)", "尚無同業明細（產業參考模式或未計算）"), stringsAsFactors = FALSE))
     }
     res$peers_df
   }
   output$beta_bottomup_peers_table <- renderTable({
-    .beta_bottomup_peers_table_df()
+    df <- .beta_bottomup_peers_table_df()
+    loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    if (identical(loc, "en") && is.data.frame(df)) {
+      nms <- names(df)
+      nms[nms == "代號"] <- "Ticker"
+      nms[nms == "狀態"] <- "Status"
+      nms[nms == "說明"] <- "Note"
+      names(df) <- nms
+    }
+    df
   }, striped = TRUE, bordered = TRUE, spacing = "s", width = "100%")
 
   # ---------- β 決策樹：用途 → 建議來源 → CAPM ----------
@@ -13093,9 +13292,9 @@ server <- function(input, output, session) {
         purpose = purpose,
         source = "summary",
         ready = TRUE,
-        title = "預設來源：Summary β",
-        rationale = "採用 Yahoo Finance Summary「Beta (5Y Monthly)」作為 CAPM 預設 β。",
-        next_steps = "可改選產業預設、自選公司平均 Bottom-Up、去槓桿化 βᵤ 或手動定義。"
+        title = .loc_txt("Default source: Summary β", "預設來源：Summary β"),
+        rationale = .loc_txt("Uses Yahoo Finance Summary Beta (5Y Monthly) as the CAPM default β.", "採用 Yahoo Finance Summary「Beta (5Y Monthly)」作為 CAPM 預設 β。"),
+        next_steps = .loc_txt("You can switch to the industry default, peer-average Bottom-Up, unlevered βᵤ, or a manual value.", "可改選產業預設、自選公司平均 Bottom-Up、去槓桿化 βᵤ 或手動定義。")
       ))
     }
 
@@ -13104,9 +13303,9 @@ server <- function(input, output, session) {
         purpose = purpose,
         source = "industry",
         ready = TRUE,
-        title = "備援：產業預設 β",
-        rationale = "尚無 Summary β 時，改用所選產業結構 β。",
-        next_steps = "請先搜尋標的載入 Summary，或改用 Bottom-Up／去槓桿化 βᵤ。"
+        title = .loc_txt("Fallback: industry default β", "備援：產業預設 β"),
+        rationale = .loc_txt("When Summary β is missing, use the selected industry β.", "尚無 Summary β 時，改用所選產業結構 β。"),
+        next_steps = .loc_txt("Search a ticker to load Summary, or use Bottom-Up / unlevered βᵤ.", "請先搜尋標的載入 Summary，或改用 Bottom-Up／去槓桿化 βᵤ。")
       ))
     }
 
@@ -13116,18 +13315,18 @@ server <- function(input, output, session) {
           purpose = purpose,
           source = "bottomup",
           ready = TRUE,
-          title = "備援：自選公司平均 Bottom-Up βᵤ",
-          rationale = "以同業去槓桿平均／中位 βᵤ 供 CAPM／Ke／WACC。",
-          next_steps = "可按下方按鈕套用。Rolling 估計只供對照，不會寫入 CAPM。"
+          title = .loc_txt("Fallback: peer-average Bottom-Up βᵤ", "備援：自選公司平均 Bottom-Up βᵤ"),
+          rationale = .loc_txt("Peer unlevered average/median βᵤ for CAPM / Ke / WACC.", "以同業去槓桿平均／中位 βᵤ 供 CAPM／Ke／WACC。"),
+          next_steps = .loc_txt("Apply with the button below. Rolling estimates are for comparison only and are not written into CAPM.", "可按下方按鈕套用。Rolling 估計只供對照，不會寫入 CAPM。")
         ))
       }
       return(list(
         purpose = purpose,
         source = "bottomup",
         ready = FALSE,
-        title = "備援：Bottom-Up（請先計算）",
-        rationale = "已指定同業，但尚未算出 Bottom-Up βᵤ。",
-        next_steps = "請至「同業去槓桿」分頁按「計算 Bottom-Up βᵤ」。"
+        title = .loc_txt("Fallback: Bottom-Up (calculate first)", "備援：Bottom-Up（請先計算）"),
+        rationale = .loc_txt("Peers are set, but Bottom-Up βᵤ has not been calculated yet.", "已指定同業，但尚未算出 Bottom-Up βᵤ。"),
+        next_steps = .loc_txt("Open the Peer unlever tab and click Calculate Bottom-Up βᵤ.", "請至「同業去槓桿」分頁按「計算 Bottom-Up βᵤ」。")
       ))
     }
 
@@ -13136,9 +13335,9 @@ server <- function(input, output, session) {
         purpose = purpose,
         source = "unlever_firm",
         ready = TRUE,
-        title = "備援：去槓桿化 βᵤ（Hamada）",
-        rationale = "以本公司 β_L 經 Hamada 去槓桿得到 βᵤ 供 CAPM。",
-        next_steps = "建議補齊 Summary／產業後改回預設來源。"
+        title = .loc_txt("Fallback: unlevered βᵤ (Hamada)", "備援：去槓桿化 βᵤ（Hamada）"),
+        rationale = .loc_txt("Unlever this firm's β_L with Hamada to get βᵤ for CAPM.", "以本公司 β_L 經 Hamada 去槓桿得到 βᵤ 供 CAPM。"),
+        next_steps = .loc_txt("After Summary / industry data is available, switch back to the default source.", "建議補齊 Summary／產業後改回預設來源。")
       ))
     }
 
@@ -13146,9 +13345,9 @@ server <- function(input, output, session) {
       purpose = purpose,
       source = "manual",
       ready = FALSE,
-      title = "待輸入：手動 βe 或補齊 Summary／產業",
-      rationale = "Summary、產業預設、Bottom-Up 與去槓桿化 βᵤ 皆未就緒。",
-      next_steps = "請搜尋標的、選擇產業、填同業計算 Bottom-Up，或手動輸入 βe。"
+      title = .loc_txt("Waiting: enter manual βe, or complete Summary / industry", "待輸入：手動 βe 或補齊 Summary／產業"),
+      rationale = .loc_txt("Summary, industry default, Bottom-Up, and unlevered βᵤ are all not ready.", "Summary、產業預設、Bottom-Up 與去槓桿化 βᵤ 皆未就緒。"),
+      next_steps = .loc_txt("Search a ticker, choose an industry, enter peers for Bottom-Up, or type βe manually.", "請搜尋標的、選擇產業、填同業計算 Bottom-Up，或手動輸入 βe。")
     ))
   }
 
@@ -13165,17 +13364,17 @@ server <- function(input, output, session) {
       tags$div(style = "margin-top:6px;", rec$rationale),
       tags$div(
         style = "margin-top:6px;color:#555;",
-        tags$span("決策節點："),
+        tags$span(.ui_msg("beta_decision_node")),
         if (identical(rec$source, "summary")) {
-          "內在價值 → Summary β（預設）"
+          .ui_msg("beta_node_summary")
         } else if (identical(rec$source, "industry")) {
-          "內在價值 → 產業預設 β"
+          .ui_msg("beta_node_industry")
         } else if (identical(rec$source, "bottomup")) {
-          "內在價值 → 自選公司平均 Bottom-Up βᵤ"
+          .ui_msg("beta_node_bottomup")
         } else if (identical(rec$source, "unlever_firm")) {
-          "內在價值 → 去槓桿化 βᵤ（Hamada）"
+          .ui_msg("beta_node_unlever")
         } else {
-          "內在價值 → 待 Summary／產業／Bottom-Up／手動（Rolling 禁用）"
+          .ui_msg("beta_node_pending")
         }
       ),
       tags$div(style = "margin-top:6px;", tags$i(rec$next_steps))
@@ -13242,7 +13441,7 @@ server <- function(input, output, session) {
         ";background:", if (warn) "#fdedec" else "#f5f5f5",
         ";font-size:12.5px;line-height:1.5;"
       ),
-      tags$b("與估值 β 對照"),
+      tags$b(.ui_msg("beta_crosscheck_title")),
       tags$br(),
       HTML(glue::glue(
         "Bottom-Up βᵤ = <b>{sprintf('%.3f', be)}</b> · Rolling β = <b>{sprintf('%.3f', rb)}</b> · |Δ| = <b>{sprintf('%.3f', gap)}</b>"
@@ -13251,10 +13450,10 @@ server <- function(input, output, session) {
       if (warn) {
         tags$span(
           style = "color:#922b21;",
-          "差距偏大：請回頭檢查可比公司是否選錯、資本結構是否異常、期間是否含重大事件、股價流動性是否不足。"
+          .ui_msg("beta_crosscheck_gap_high")
         )
       } else {
-        tags$span(style = "color:#222222;", "差距可控；CAPM 仍用 Bottom-Up βᵤ，Rolling 只作對照。")
+        tags$span(style = "color:#222222;", .ui_msg("beta_crosscheck_gap_ok"))
       }
     )
   })
@@ -13262,12 +13461,14 @@ server <- function(input, output, session) {
   output$beta_window_table <- renderTable({
     res <- beta_est_result()
     if (is.null(res) || !isTRUE(res$ok)) {
-      return(data.frame(
-        期間 = c("1Y (12m)", "2Y (24m)", "5Y (60m)"),
-        Rollingβ = c("尚未估計", "尚未估計", "尚未估計"),
-        用途提示 = c("近期敏感度", "中期變化", "對齊 Yahoo／長期"),
+      out <- data.frame(
+        c("1Y (12m)", "2Y (24m)", "5Y (60m)"),
+        c(.ui_msg("beta_win_not_est"), .ui_msg("beta_win_not_est"), .ui_msg("beta_win_not_est")),
+        c(.ui_msg("beta_win_hint_1y"), .ui_msg("beta_win_hint_2y"), .ui_msg("beta_win_hint_5y")),
         stringsAsFactors = FALSE
-      ))
+      )
+      names(out) <- c(.ui_msg("beta_win_col_period"), .ui_msg("beta_win_col_beta"), .ui_msg("beta_win_col_hint"))
+      return(out)
     }
     wins <- res$windows %||% list()
     fmt <- function(k) {
@@ -13275,13 +13476,15 @@ server <- function(input, output, session) {
       if (is.finite(v)) sprintf("%.3f", v) else "n/a"
     }
     main_lb <- as.integer(res$lookback %||% NA_integer_)
-    mark <- function(m) if (is.finite(main_lb) && identical(as.integer(m), main_lb)) "← 主期間" else ""
-    data.frame(
-      期間 = c("1Y (12m)", "2Y (24m)", "5Y (60m)"),
-      Rollingβ = c(fmt("12m"), fmt("24m"), fmt("60m")),
-      備註 = c(mark(12L), mark(24L), mark(60L)),
+    mark <- function(m) if (is.finite(main_lb) && identical(as.integer(m), main_lb)) .ui_msg("beta_win_primary") else ""
+    out <- data.frame(
+      c("1Y (12m)", "2Y (24m)", "5Y (60m)"),
+      c(fmt("12m"), fmt("24m"), fmt("60m")),
+      c(mark(12L), mark(24L), mark(60L)),
       stringsAsFactors = FALSE
     )
+    names(out) <- c(.ui_msg("beta_win_col_period"), .ui_msg("beta_win_col_beta"), .ui_msg("beta_win_col_note"))
+    out
   }, striped = TRUE, bordered = TRUE, spacing = "s", width = "100%")
 
   # 保留：切換產業時刷新 Rm／成長／P/B；Beta 僅在基礎設定來源為產業且同步開啟時由上方處理
@@ -13449,11 +13652,11 @@ server <- function(input, output, session) {
     if (is.null(source_lab)) {
       source_lab <- switch(
         method,
-        "cagr" = "營收 CAGR",
-        "mean" = "營收 YoY 平均",
-        "median" = "營收 YoY 中位",
-        "last_year" = "營收最近一年",
-        "custom" = "自訂",
+        "cagr" = .ui_msg("fcf_g_source_cagr"),
+        "mean" = .ui_msg("fcf_g_source_mean"),
+        "median" = .ui_msg("fcf_g_source_median"),
+        "last_year" = .ui_msg("fcf_g_source_last"),
+        "custom" = .ui_msg("fcf_g_source_custom"),
         method
       )
     }
@@ -13474,7 +13677,7 @@ server <- function(input, output, session) {
           } else TRUE
           hi <- if (needs_ceiling_ui && !isTRUE(ceil_on)) 50 else 25
           val <- .clamp_near_term_g_pct(fb_raw, lo = -5, hi = hi)
-          source_lab <- paste0(source_lab, "（營收不足→FCF 回退）")
+          source_lab <- paste0(source_lab, .ui_msg("fcf_g_fcf_fallback"))
         }
       }
     }
@@ -13536,11 +13739,11 @@ server <- function(input, output, session) {
       hit_ceiling_raw <- fund_res$raw_g > 25
       
       ceiling_status_msg <- if (hit_ceiling_raw && fund_res$ceiling_applied) {
-        glue::glue("<div style='color: #d9534f; margin-top: 5px; font-weight: bold;'>原始成長率過高，已啟動防呆強制封頂。(實際輸出至模型: 25.00 %)</div>")
+        glue::glue("<div style='color: #d9534f; margin-top: 5px; font-weight: bold;'>{htmltools::htmlEscape(.loc_txt('Raw growth was too high; the guard capped it. (Model output: 25.00 %)', '原始成長率過高，已啟動防呆強制封頂。(實際輸出至模型: 25.00 %)'))}</div>")
       } else if (hit_ceiling_raw && !fund_res$ceiling_applied) {
-        glue::glue("<div style='color: #8e44ad; margin-top: 5px; font-weight: bold; padding: 5px; border: 1px solid #8e44ad; background: #f4ecf7;'>警告：已解除天花板！將使用極端成長率進行估值 (實際輸出至模型: {fund_res$g} %)</div>")
+        glue::glue("<div style='color: #8e44ad; margin-top: 5px; font-weight: bold; padding: 5px; border: 1px solid #8e44ad; background: #f4ecf7;'>{htmltools::htmlEscape(.loc_txt('Warning: ceiling lifted. Extreme growth will be used in valuation', '警告：已解除天花板！將使用極端成長率進行估值'))} ({htmltools::htmlEscape(.loc_txt('model output', '實際輸出至模型'))}: {fund_res$g} %)</div>")
       } else {
-        glue::glue("<div style='color: #00a65a; margin-top: 5px; font-weight: bold;'>成長率處於合理範圍內 (實際輸出至模型: {fund_res$g} %)</div>")
+        glue::glue("<div style='color: #00a65a; margin-top: 5px; font-weight: bold;'>{htmltools::htmlEscape(.loc_txt('Growth is in a reasonable range', '成長率處於合理範圍內'))} ({htmltools::htmlEscape(.loc_txt('model output', '實際輸出至模型'))}: {fund_res$g} %)</div>")
       }
       
       ic_proxy_msg <- if (isTRUE(fund_res$ic_nonop_proxy)) {
@@ -13555,8 +13758,8 @@ server <- function(input, output, session) {
 
       HTML(glue::glue(
         "<div style='padding: 12px; background-color: #fdfaf6; border-left: 4px solid #d35400; font-size: 13px;'>
-           <b>學理推估 (Fundamental) 拆解：</b><br/>
-           <span style='color: #555;'>公式：投資報酬率 (ROIC) × 再投資率 (RR)</span><br/>
+           <b>{htmltools::htmlEscape(.loc_txt('Fundamental estimate breakdown:', '學理推估 (Fundamental) 拆解：'))}</b><br/>
+           <span style='color: #555;'>{htmltools::htmlEscape(.loc_txt('Formula: return on invested capital (ROIC) × reinvestment rate (RR)', '公式：投資報酬率 (ROIC) × 再投資率 (RR)'))}</span><br/>
            <span style='color: #1a1a1a; font-weight: bold;'>
              {round(fund_res$roic * 100, 2)} % × {round(fund_res$rr * 100, 2)} % = {fund_res$raw_g} %
            </span><br/>
@@ -13565,12 +13768,12 @@ server <- function(input, output, session) {
          </div>"
       ))
     } else if (method %in% c("cagr", "mean", "median", "last_year")) {
-      src <- estimated_g_meta$source %||% "營收"
+      src <- estimated_g_meta$source %||% .loc_txt("Revenue", "營收")
       cf_tag <- dcf_cf_tag(input$dcf_claim %||% "fcff")
       HTML(glue::glue(
         "<div style='padding: 10px; border-left: 4px solid #222222; font-size: 13px; color: #555;'>
-           以<strong>營收</strong>歷史計算近中期成長（{src}），再驅動營收→{cf_tag} 預測。
-           已套用 −5%～25% 防呆，避免把單年暴衝／暴跌寫進模型。
+           {htmltools::htmlEscape(.loc_txt('Near-term growth is computed from Revenue history', '以營收歷史計算近中期成長'))} ({htmltools::htmlEscape(as.character(src))}), {htmltools::htmlEscape(.loc_txt('then drives Revenue →', '再驅動營收→'))} {htmltools::htmlEscape(as.character(cf_tag))} {htmltools::htmlEscape(.loc_txt('forecast.', '預測。'))}
+           {htmltools::htmlEscape(.loc_txt('A −5% to 25% guard is applied so a one-year spike / drop is not written into the model.', '已套用 −5%～25% 防呆，避免把單年暴衝／暴跌寫進模型。'))}
          </div>"
       ))
     } else {
@@ -13609,7 +13812,7 @@ server <- function(input, output, session) {
     val_sgr <- if (!is.null(input$sgr)) input$sgr else "N/A"
     # Hosted on FCF Projection with estimated g; tone-3 CSS for hierarchy.
     infoBox(
-      "DCF／RI 終值永續成長率 (SGR)",
+      .loc_txt("DCF / RI terminal perpetual growth (SGR)", "DCF／RI 終值永續成長率 (SGR)"),
       paste0(val_sgr, " %"),
       icon = icon("infinity"),
       color = "aqua",
@@ -13639,14 +13842,14 @@ server <- function(input, output, session) {
     } else {
       .lab("dcf_fcf_trend_fcff", dcf_cf_full_zh(claim))
     }
-    nopat_lab <- .lab("dcf_fcf_trend_nopat", "預估稅後營業利益 (NOPAT)")
+    nopat_lab <- .lab("dcf_fcf_trend_nopat", .loc_txt("Forecast after-tax operating income (NOPAT)", "預估稅後營業利益 (NOPAT)"))
     title_lab <- sprintf(
-      .lab("dcf_fcf_trend_title", "%s 與 營業利益 成長軌跡"),
+      .lab("dcf_fcf_trend_title", .loc_txt("%s and operating income growth path", "%s 與 營業利益 成長軌跡")),
       tag
     )
-    x_lab <- .lab("dcf_fcf_trend_x", "預測年份")
+    x_lab <- .lab("dcf_fcf_trend_x", .loc_txt("Forecast year", "預測年份"))
     y_lab <- sprintf(
-      .lab("dcf_fcf_trend_y", "金額 (%s)"),
+      .lab("dcf_fcf_trend_y", .loc_txt("Amount (%s)", "金額 (%s)")),
       money_label()
     )
     br <- .dcf_fcfe_bridge()
@@ -13677,6 +13880,8 @@ server <- function(input, output, session) {
 
   # DCF 頁底部：公式參數對 EV 的邊際彈性（相對 ±1%；與個股價格／股數／現金負債無關）
   output$dcf_param_sensitivity_table <- renderTable({
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    ps <- function(key) ui_str(key, loc)
     shock_pct <- if (exists("PARAM_SENSITIVITY_SHOCK", inherits = TRUE)) PARAM_SENSITIVITY_SHOCK else 0.01
     gordon <- identical(input$dcf_mode, "gordon") || is.null(input$dcf_mode)
 
@@ -13744,16 +13949,16 @@ server <- function(input, output, session) {
     v0 <- .ev()
     shiny::validate(shiny::need(
       is.finite(v0),
-      sprintf("基準公式尚未就緒：請確認終值 g < %s 與預測年數。", disc_lab)
+      sprintf(ps("dcf_sens_need"), disc_lab)
     ))
 
     .rel <- function(x, sign = -1) .param_rel_shock(x, sign = sign, shock = shock_pct)
     .row <- function(param, base_val, unit, v_dn, v_up, note = "") {
-      .param_sensitivity_infl_row(param, base_val, unit, v0, v_dn, v_up, note)
+      .param_sensitivity_infl_row(param, base_val, unit, v0, v_dn, v_up, note, locale = loc)
     }
     .row_xy <- function(param, base_val, unit, v_dn, v_up, x0, x_dn, x_up, note = "") {
       .param_sensitivity_infl_row_xy(
-        param, base_val, unit, v0, v_dn, v_up, x0, x_dn, x_up, note, shock = shock_pct
+        param, base_val, unit, v0, v_dn, v_up, x0, x_dn, x_up, note, shock = shock_pct, locale = loc
       )
     }
 
@@ -13825,87 +14030,87 @@ server <- function(input, output, session) {
     n_dn <- if (n0 > 1L) n0 - 1L else n0
     n_up <- n0 + 1L
     rows[[length(rows) + 1]] <- .row_xy(
-      "預測年數 n", n0, "n",
+      ps("dcf_sens_n"), n0, "n",
       .ev(n = n_dn), .ev(n = n_up), n0, n_dn, n_up,
-      "公式：明確預測期長度（與 FCFF 金額無關）"
+      ps("dcf_sens_note_n")
     )
 
     if (gordon && is.finite(g_near_pct) && abs(g_near_pct) > 1e-8) {
       rows[[length(rows) + 1]] <- .row(
-        "近中期營收成長率", g_near_pct, "%",
+        ps("dcf_sens_g_near"), g_near_pct, "%",
         .ev(g_near = .rel(g_near_pct, -1) / 100),
         .ev(g_near = .rel(g_near_pct, +1) / 100),
-        sprintf("公式：單位 %s 路徑的明確期成長", cf_lab)
+        sprintf(ps("dcf_sens_note_g_near"), cf_lab)
       )
     }
 
     if (is.finite(gt_pct) && abs(gt_pct) > 1e-8) {
       rows[[length(rows) + 1]] <- .row(
-        "終值成長率 SGR (g)", gt_pct, "%",
+        ps("dcf_sens_g_term"), gt_pct, "%",
         .ev(g_term = .rel(gt_pct, -1) / 100),
         .ev(g_term = .rel(gt_pct, +1) / 100),
-        sprintf("Gordon 終值：ε 取決於 %s 與 g", disc_lab)
+        sprintf(ps("dcf_sens_note_g_term"), disc_lab)
       )
     }
 
     if (gordon || claim_fcfe) {
       w0 <- r1_0 * 100
       rows[[length(rows) + 1]] <- .row(
-        paste0("折現率 ", disc_lab), w0, "%",
+        sprintf(ps("dcf_sens_disc"), disc_lab), w0, "%",
         .ev(r1 = .rel(w0, -1) / 100, r2 = .rel(w0, -1) / 100),
         .ev(r1 = .rel(w0, +1) / 100, r2 = .rel(w0, +1) / 100),
-        if (claim_fcfe) "公式：FCFE 以 Ke 折現（與股價／淨現金無關）" else "公式：明確預測 + Gordon（與股價／淨現金無關）"
+        if (claim_fcfe) ps("dcf_sens_note_fcfe") else ps("dcf_sens_note_gordon")
       )
     }
     if (!gordon && !claim_fcfe) {
       w1 <- r1_0 * 100
       w2 <- r2_0 * 100
       rows[[length(rows) + 1]] <- .row(
-        "折現率 WACC1", w1, "%",
+        ps("dcf_sens_wacc1"), w1, "%",
         .ev(r1 = .rel(w1, -1) / 100),
         .ev(r1 = .rel(w1, +1) / 100),
-        "兩階段｜高速期折現"
+        ps("dcf_sens_note_wacc1")
       )
       rows[[length(rows) + 1]] <- .row(
-        "折現率 WACC2", w2, "%",
+        ps("dcf_sens_wacc2"), w2, "%",
         .ev(r2 = .rel(w2, -1) / 100),
         .ev(r2 = .rel(w2, +1) / 100),
-        "兩階段｜終值折現"
+        ps("dcf_sens_note_wacc2")
       )
     }
     if (!gordon) {
       if (is.finite(g1_pct) && abs(g1_pct) > 1e-8) {
         rows[[length(rows) + 1]] <- .row(
-          "高速成長率 g1", g1_pct, "%",
+          ps("dcf_sens_g1"), g1_pct, "%",
           .ev(g_near = .rel(g1_pct, -1) / 100),
           .ev(g_near = .rel(g1_pct, +1) / 100),
-          sprintf("公式：第一階段 %s 路徑成長", cf_lab)
+          sprintf(ps("dcf_sens_note_g1"), cf_lab)
         )
       }
       if (is.finite(g2_pct) && abs(g2_pct) > 1e-8) {
         rows[[length(rows) + 1]] <- .row(
-          "第二階段成長率 g2", g2_pct, "%",
+          ps("dcf_sens_g2"), g2_pct, "%",
           .ev(g2 = .rel(g2_pct, -1) / 100),
           .ev(g2 = .rel(g2_pct, +1) / 100),
-          sprintf("公式：第二階段 %s 路徑成長", cf_lab)
+          sprintf(ps("dcf_sens_note_g2"), cf_lab)
         )
       }
       y_dn <- max(1L, yr1_0 - 1L)
       y_up <- min(n0 - 1L, yr1_0 + 1L)
       if (is.finite(yr1_0) && n0 > 2L && y_up > y_dn) {
         rows[[length(rows) + 1]] <- .row_xy(
-          "第一階段年數", yr1_0, "n",
+          ps("dcf_sens_yr1"), yr1_0, "n",
           .ev(yr1 = y_dn), .ev(yr1 = y_up), yr1_0, y_dn, y_up,
-          "兩階段分界（公式年數，非個股）"
+          ps("dcf_sens_note_yr1")
         )
       }
     }
 
     rows[[length(rows) + 1]] <- .row(
-      sprintf("%s 水準（整體）", cf_lab), 1, "x",
+      sprintf(ps("dcf_sens_level"), cf_lab), 1, "x",
       .ev(f0 = 1 - shock_pct),
       .ev(f0 = 1 + shock_pct),
-      if (claim_fcfe) "Equity ∝ FCFE ⇒ |ε|=1（公式；與金額無關）" else "EV ∝ FCFF ⇒ |ε|=1（公式；與金額無關）"
+      if (claim_fcfe) ps("dcf_sens_note_fcfe_level") else ps("dcf_sens_note_fcff_level")
     )
 
     rev0 <- .shared_bridge()$revenue
@@ -13942,48 +14147,48 @@ server <- function(input, output, session) {
       v_fcff0 <- .ev_fcff()
       if (is.finite(v_fcff0) && abs(v_fcff0) > 1e-9) {
         .row_fcff <- function(param, base_val, unit, v_dn, v_up, note = "") {
-          .param_sensitivity_infl_row(param, base_val, unit, v_fcff0, v_dn, v_up, note)
+          .param_sensitivity_infl_row(param, base_val, unit, v_fcff0, v_dn, v_up, note, locale = loc)
         }
         if (.param_sensitivity_rel_ok(nopat_m0)) {
           rows[[length(rows) + 1]] <- .row_fcff(
-            "NOPAT／營收", nopat_m0 * 100, "%",
+            ps("dcf_sens_nopat"), nopat_m0 * 100, "%",
             .ev_fcff(nm = .rel(nopat_m0, -1)),
             .ev_fcff(nm = .rel(nopat_m0, +1)),
-            sprintf("%s 路徑：單位營收 × NOPAT 佔比", cf_lab)
+            sprintf(ps("dcf_sens_note_nopat"), cf_lab)
           )
         }
         if (.param_sensitivity_rel_ok(depre_m0)) {
           rows[[length(rows) + 1]] <- .row_fcff(
-            "D&A／營收", depre_m0 * 100, "%",
+            ps("dcf_sens_da"), depre_m0 * 100, "%",
             .ev_fcff(dm = .rel(depre_m0, -1)),
             .ev_fcff(dm = .rel(depre_m0, +1)),
-            sprintf("%s 路徑：單位營收 × D&A 佔比", cf_lab)
+            sprintf(ps("dcf_sens_note_da"), cf_lab)
           )
         }
         if (.param_sensitivity_rel_ok(capex_m0)) {
           rows[[length(rows) + 1]] <- .row_fcff(
-            "CapEx／營收", capex_m0 * 100, "%",
+            ps("dcf_sens_capex"), capex_m0 * 100, "%",
             .ev_fcff(cm = .rel(capex_m0, -1)),
             .ev_fcff(cm = .rel(capex_m0, +1)),
-            sprintf("%s 路徑：前瞻 CapEx 佔營收比", cf_lab)
+            sprintf(ps("dcf_sens_note_capex"), cf_lab)
           )
         }
         if (.param_sensitivity_rel_ok(nwc_m0)) {
           rows[[length(rows) + 1]] <- .row_fcff(
-            "ΔNWC／Δ營收", nwc_m0 * 100, "%",
+            ps("dcf_sens_nwc"), nwc_m0 * 100, "%",
             .ev_fcff(nwm = .rel(nwc_m0, -1)),
             .ev_fcff(nwm = .rel(nwc_m0, +1)),
-            sprintf("%s 路徑：前瞻 ΔNWC／ΔRevenue", cf_lab)
+            sprintf(ps("dcf_sens_note_nwc"), cf_lab)
           )
         }
       }
     }
 
     use_capm <- isTRUE(input$use_estimated_re)
-    capm_note <- if (claim_fcfe) "Ke 公式：CAPM → rₑ" else "WACC 公式：CAPM → rₑ（權重為本次資本結構）"
+    capm_note <- if (claim_fcfe) ps("dcf_sens_note_ke_capm") else ps("dcf_sens_note_wacc_capm")
     if (use_capm && is.finite(rf0)) {
       rows[[length(rows) + 1]] <- .row(
-        "無風險利率 Rf", rf0, "%",
+        ps("dcf_sens_rf"), rf0, "%",
         .shock_disc(rf_pct = .rel(rf0, -1)),
         .shock_disc(rf_pct = .rel(rf0, +1)),
         capm_note
@@ -13999,7 +14204,7 @@ server <- function(input, output, session) {
     }
     if (use_capm && is.finite(rm0)) {
       rows[[length(rows) + 1]] <- .row(
-        "市場報酬率 Rm", rm0, "%",
+        ps("dcf_sens_rm"), rm0, "%",
         .shock_disc(rm_pct = .rel(rm0, -1)),
         .shock_disc(rm_pct = .rel(rm0, +1)),
         capm_note
@@ -14007,10 +14212,10 @@ server <- function(input, output, session) {
     }
     if (is.finite(re0) && !use_capm) {
       rows[[length(rows) + 1]] <- .row(
-        "股權成本 rₑ", re0, "%",
+        ps("dcf_sens_re"), re0, "%",
         .shock_disc(re_pct = .rel(re0, -1)),
         .shock_disc(re_pct = .rel(re0, +1)),
-        if (claim_fcfe) "Ke 公式：手動 rₑ（未勾選 CAPM）" else "WACC 公式：手動 rₑ（未勾選 CAPM）"
+        if (claim_fcfe) ps("dcf_sens_note_re_fcfe") else ps("dcf_sens_note_re_wacc")
       )
     }
     .w_ok <- function(w) is.finite(w) && w >= 0 && w <= 1
@@ -14019,36 +14224,36 @@ server <- function(input, output, session) {
       we_dn <- .rel(we, -1)
       we_up <- .rel(we, +1)
       rows[[length(rows) + 1]] <- .row(
-        "股權權重 We", we * 100, "%",
+        ps("dcf_sens_we"), we * 100, "%",
         if (.w_ok(we_dn)) .ev_wacc_pct(.wacc_pct(we_w = we_dn, wd_w = 1 - we_dn)) else NA_real_,
         if (.w_ok(we_up)) .ev_wacc_pct(.wacc_pct(we_w = we_up, wd_w = 1 - we_up)) else NA_real_,
-        "WACC 公式：We + Wd = 1（相對衝擊後補齊 Wd）"
+        ps("dcf_sens_note_we")
       )
     }
     if (!claim_fcfe && .param_sensitivity_rel_ok(wd) && .wd_debt_ok) {
       wd_dn <- .rel(wd, -1)
       wd_up <- .rel(wd, +1)
       rows[[length(rows) + 1]] <- .row(
-        "負債權重 Wd", wd * 100, "%",
+        ps("dcf_sens_wd"), wd * 100, "%",
         if (.w_ok(wd_dn)) .ev_wacc_pct(.wacc_pct(we_w = 1 - wd_dn, wd_w = wd_dn)) else NA_real_,
         if (.w_ok(wd_up)) .ev_wacc_pct(.wacc_pct(we_w = 1 - wd_up, wd_w = wd_up)) else NA_real_,
-        "WACC 公式：We + Wd = 1（相對衝擊後補齊 We）"
+        ps("dcf_sens_note_wd")
       )
     }
     if (!claim_fcfe && is.finite(rd0) && .wd_debt_ok) {
       rows[[length(rows) + 1]] <- .row(
-        "負債成本 rᵈ", rd0, "%",
+        ps("dcf_sens_rd"), rd0, "%",
         .ev_wacc_pct(.wacc_pct(rd_pct = .rel(rd0, -1))),
         .ev_wacc_pct(.wacc_pct(rd_pct = .rel(rd0, +1))),
-        "WACC 公式：wₑrₑ + wᵈrᵈ(1−T)"
+        ps("dcf_sens_note_rd")
       )
     }
     if (!claim_fcfe && is.finite(tax0) && .wd_debt_ok) {
       rows[[length(rows) + 1]] <- .row(
-        "所得稅率 T", tax0, "%",
+        ps("dcf_sens_tax"), tax0, "%",
         .ev_wacc_pct(.wacc_pct(tax_pct = .rel(tax0, -1))),
         .ev_wacc_pct(.wacc_pct(tax_pct = .rel(tax0, +1))),
-        "WACC 公式：稅盾 rᵈ×(1−T)"
+        ps("dcf_sens_note_tax")
       )
     }
 
@@ -14106,7 +14311,8 @@ server <- function(input, output, session) {
         bs, sum_df,
         ticker = current_ticker() %||% "",
         quote_currency = quote_currency(),
-        financial_currency = statement_currency()
+        financial_currency = statement_currency(),
+        locale = tryCatch(ui_locale(), error = function(e) "en")
       ),
       error = function(e) NULL
     )
@@ -14248,16 +14454,17 @@ server <- function(input, output, session) {
     proj_df <- fcf_results$df_fcf()
     if (is.null(proj_df) || nrow(proj_df) < 1) {
       plot.new()
-      text(0.5, 0.5, "⚠️ 財報資料不足，無法繪圖", cex = 1.4)
+      text(0.5, 0.5, ui_str("dcf_plot_need_fs", tryCatch(ui_locale(), error = function(e) "en")), cex = 1.4)
       return()
     }
 
     # Overview 固定：歷史／預測 CF + 各年折現現值（PV，不含終值）
     n_years <- nrow(proj_df)
     claim <- input$dcf_claim %||% "fcff"
-    hist_lab <- dcf_hist_cf_label(claim)
-    fcst_lab <- dcf_fcst_cf_label(claim)
-    pv_lab <- dcf_yearly_pv_label(claim)
+    loc_dcf <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    hist_lab <- dcf_hist_cf_label(claim, loc_dcf)
+    fcst_lab <- dcf_fcst_cf_label(claim, loc_dcf)
+    pv_lab <- dcf_yearly_pv_label(claim, loc_dcf)
     tag <- dcf_cf_tag(claim)
     disc_tag <- dcf_disc_tag(claim)
     br <- .dcf_fcfe_bridge()
@@ -14324,14 +14531,14 @@ server <- function(input, output, session) {
     tv_annotation <- ""
     if (is.finite(tv_pack$pv_tv)) {
       tv_annotation <- paste0(
-        "紅線＝各年 ", tag, " 以 ", disc_tag, " 折現之現值（不含終值）。",
-        "永續終值現值 PV of TV: ", format_dollar_abbr(tv_pack$pv_tv),
-        "（未疊入第 ", n_years, " 年，以免壓扁走勢）"
+        .loc_txt("Red line = each year's ", "紅線＝各年 "), tag, .loc_txt(" discounted at ", " 以 "), disc_tag, .loc_txt(" present value (excluding Terminal Value). ", " 折現之現值（不含終值）。"),
+        .loc_txt("PV of perpetual Terminal Value: ", "永續終值現值 PV of TV: "), format_dollar_abbr(tv_pack$pv_tv),
+        .loc_txt("(not stacked onto year ", "（未疊入第 "), n_years, .loc_txt(" so the path is not flattened)", " 年，以免壓扁走勢）")
       )
     } else {
       tv_annotation <- paste0(
-        "紅線＝各年 ", tag, " 以 ", disc_tag, " 折現之現值（不含終值）。",
-        "終值未計（需 ", disc_tag, " > g）"
+        .loc_txt("Red line = each year's ", "紅線＝各年 "), tag, .loc_txt(" discounted at ", " 以 "), disc_tag, .loc_txt(" present value (excluding Terminal Value). ", " 折現之現值（不含終值）。"),
+        .loc_txt("Terminal Value not computed (needs ", .loc_txt("Terminal Value not computed (needs ", "終值未計（需 ")), disc_tag, .loc_txt(" > g)", " > g）")
       )
     }
 
@@ -14358,7 +14565,7 @@ server <- function(input, output, session) {
     plot_df <- plot_df[is.finite(plot_df$Value), , drop = FALSE]
     if (nrow(plot_df) == 0) {
       plot.new()
-      text(0.5, 0.5, "⚠️ 無可繪製數值", cex = 1.4)
+      text(0.5, 0.5, .loc_txt("No values to plot", "⚠️ 無可繪製數值"), cex = 1.4)
       return()
     }
 
@@ -14372,7 +14579,7 @@ server <- function(input, output, session) {
       levels = c(hist_lab, fcst_lab, pv_lab)
     )
 
-    title_txt <- paste0(current_ticker(), " - 歷史／預測 ", tag, " vs 各年折現現值")
+    title_txt <- paste0(current_ticker(), .loc_txt(" - historical / forecast ", " - 歷史／預測 "), tag, .loc_txt(" vs yearly discounted PV", " vs 各年折現現值"))
 
     color_map <- setNames(
       c("#3498db", "#95a5a6", "#e74c3c"),
@@ -14413,7 +14620,7 @@ server <- function(input, output, session) {
       labs(
         title = title_txt,
         subtitle = tv_annotation,
-        x = "期間", y = paste0("金額 (", money_label(), ")")
+        x = .loc_txt("Period", "期間"), y = paste0(.loc_txt("Amount (", "金額 ("), money_label(), ")")
       ) +
       theme(
         legend.position = "top",
@@ -14426,11 +14633,12 @@ server <- function(input, output, session) {
   output$dft_fcf_plot <- renderPlot({
     session_currency()
     df <- fcf_results$df_fcf()
-    if (is.null(df) || nrow(df) == 0) { plot.new(); text(0.5, 0.5, "⏳ 等待財報資料匯入...", cex = 1.4); return() }
+    wait_msg <- tryCatch(ui_str("fcf_plot_waiting", ui_locale()), error = function(e) "Waiting for statements...")
+    if (is.null(df) || nrow(df) == 0) { plot.new(); text(0.5, 0.5, wait_msg, cex = 1.4); return() }
     fcff_vals <- extract_fcff_series(df)
     plot_df <- data.frame(Year = df$Year, FCFF = fcff_vals, stringsAsFactors = FALSE)
     plot_df <- plot_df[!is.na(plot_df$FCFF), ]
-    if (nrow(plot_df) == 0) { plot.new(); text(0.5, 0.5, "⏳ 等待財報資料匯入...", cex = 1.4); return() }
+    if (nrow(plot_df) == 0) { plot.new(); text(0.5, 0.5, wait_msg, cex = 1.4); return() }
     
     ggplot(plot_df, aes(x = Year, y = FCFF, group = 1)) + 
       geom_line(linewidth = 1.2, color = "steelblue") + 
@@ -14438,7 +14646,7 @@ server <- function(input, output, session) {
       scale_color_manual(values = c("TRUE" = "red", "FALSE" = "steelblue"), guide = "none") +
       scale_y_continuous(labels = label_chart_number(prefix = money_prefix())) +
       theme_minimal(base_size = 14) +
-      labs(title = "FCFF 預測即時預覽", x = "預測期", y = paste0("FCFF (", money_label(), ")")) + theme(legend.position = "top")
+      labs(title = .loc_txt("FCFF forecast preview", "FCFF 預測即時預覽"), x = .loc_txt("Forecast year", "預測期"), y = paste0("FCFF (", money_label(), ")")) + theme(legend.position = "top")
   })
   
   # ==========================================
@@ -14891,7 +15099,7 @@ server <- function(input, output, session) {
         method = des$method %||% "fundamental",
         rf_pct = rf_det$rf_pct,
         rf_source = rf_det$source,
-        rf_label = rf_det$label,
+        rf_label = if (exists("market_rf_label", mode = "function")) market_rf_label(market_mode(), loc) else rf_det$label,
         locale = loc,
         d_is = tryCatch(d_income_statement(), error = function(e) NULL),
         d_bs = tryCatch(d_balance_sheet(), error = function(e) NULL),
@@ -15706,13 +15914,13 @@ server <- function(input, output, session) {
     }
     
     msg <- if (identical(claim, "fcfe")) {
-      glue::glue("股權現金流現值 (PV of FCFE)：${round(ev_val, 2)}")
+      paste0(.loc_txt("PV of FCFE: ", "股權現金流現值 (PV of FCFE)："), "$", round(ev_val, 2))
     } else {
-      glue::glue("企業總價值 (EV)：${round(ev_val, 2)}")
+      paste0(.loc_txt("Enterprise value (EV): ", "企業總價值 (EV)："), "$", round(ev_val, 2))
     }
     
     if (length(stock_val) > 0 && !is.na(stock_val)) {
-      msg <- glue::glue("{msg}\n 最終每股合理價：{money_prefix()}{round(stock_val, 2)}")
+      msg <- paste0(msg, "\n ", .loc_txt("Final per-share Fair Value: ", "最終每股合理價："), money_prefix(), round(stock_val, 2))
     }
     return(msg)
   })
@@ -15724,7 +15932,7 @@ server <- function(input, output, session) {
       paste0(money_prefix(), round(stock_price_estimate_val(), 2))
     }
     infoBox(
-      "每股估值（DCF）",
+      ui_str("dcf_ibx_ps", ui_locale()),
       ynow_model_result_num(raw),
       icon = icon("money-bill-wave"), color = "maroon", fill = TRUE
     )
@@ -15732,7 +15940,8 @@ server <- function(input, output, session) {
   
   output$ibx_enterprise_value_dcf <- renderInfoBox({
     claim <- as.character(input$dcf_claim %||% "fcff")[1]
-    title <- if (identical(claim, "fcfe")) "FCFE 現值（股權）" else "企業估值（DCF）"
+    loc <- ui_locale()
+    title <- if (identical(claim, "fcfe")) ui_str("dcf_ibx_fcfe", loc) else ui_str("dcf_ibx_ev", loc)
     infoBox(title, 
             if(is.null(dcf_value_result())) "N/A" else format_dollar_abbr(dcf_value_result()), 
             icon = icon("building"), color = "purple", fill = TRUE) 
@@ -15746,7 +15955,7 @@ server <- function(input, output, session) {
       error = function(e) if (identical(loc, "en")) {
         "Why this Fair Value (DCF)"
       } else {
-        "為何是這個合理價（DCF）"
+        .loc_txt("Why this Fair Value (DCF)", "為何是這個合理價（DCF）")
       }
     )
     empty_msg <- tryCatch(
@@ -15754,7 +15963,7 @@ server <- function(input, output, session) {
       error = function(e) if (identical(loc, "en")) {
         "Run Search / Calculate DCF to see the formula path, PV bridge, and Terminal Value drivers."
       } else {
-        "請先搜尋／試算 DCF，即可看到公式路徑、現值橋接與終值驅動因子。"
+        .loc_txt("Run Search / Calculate DCF to see the formula path, PV bridge, and Terminal Value drivers.", "請先搜尋／試算 DCF，即可看到公式路徑、現值橋接與終值驅動因子。")
       }
     )
     foot <- tryCatch(
@@ -15762,7 +15971,7 @@ server <- function(input, output, session) {
       error = function(e) if (identical(loc, "en")) {
         "Explainability is a core surface: this panel mirrors the live DCF audit snapshot."
       } else {
-        "可解釋性為核心表面：本區塊對應即時 DCF 稽核快照，非附註。"
+        .loc_txt("Explainability is a core surface: this panel mirrors the live DCF audit snapshot.", "可解釋性為核心表面：本區塊對應即時 DCF 稽核快照，非附註。")
       }
     )
     snap <- tryCatch(dcf_audit_snap(), error = function(e) NULL)
@@ -15972,6 +16181,7 @@ server <- function(input, output, session) {
   
   output$vtxt_dcf_setting_details <- renderUI({
     req(input$dcf_mode, input$years)
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
     claim <- as.character(input$dcf_claim %||% "fcff")[1]
     
     if (identical(claim, "fcfe")) {
@@ -15983,10 +16193,10 @@ server <- function(input, output, session) {
       }
       disc_txt <- paste0(ke_pct, "%")
       HTML(glue::glue("<div style='padding: 15px; background: #fcfcfc; border: 1px solid #eee; font-size: 14px;'>
-                  <b>評價模式：</b> {input$dcf_mode} <br/>
-                  <b>採用現金流：</b> FCFE（Ke，直接股權） <br/>
-                  <b>預測年數：</b> {input$years} 年 <br/>
-                  <b>折現率 Ke：</b> {disc_txt}</div>"))
+                  <b>{ui_str('dcf_detail_mode', loc)}</b> {input$dcf_mode} <br/>
+                  <b>{ui_str('dcf_detail_claim', loc)}</b> {ui_str('dcf_claim_fcfe', loc)} <br/>
+                  <b>{ui_str('dcf_detail_years', loc)}</b> {sprintf(ui_str('dcf_detail_years_fmt', loc), input$years)} <br/>
+                  <b>{ui_str('dcf_detail_ke', loc)}</b> {disc_txt}</div>"))
     } else {
       wacc_val <- if (isTRUE(input$dcf_mode == "gordon")) {
         paste0(input$wacc_gordon, "%")
@@ -15994,10 +16204,10 @@ server <- function(input, output, session) {
         paste0(input$wacc_stage1, "% / ", input$wacc_stage2, "%")
       }
       HTML(glue::glue("<div style='padding: 15px; background: #fcfcfc; border: 1px solid #eee; font-size: 14px;'>
-                  <b>評價模式：</b> {input$dcf_mode} <br/>
-                  <b>採用現金流：</b> FCFF（WACC，再橋接股權） <br/>
-                  <b>預測年數：</b> {input$years} 年 <br/>
-                  <b>折現率 WACC：</b> {wacc_val}</div>"))
+                  <b>{ui_str('dcf_detail_mode', loc)}</b> {input$dcf_mode} <br/>
+                  <b>{ui_str('dcf_detail_claim', loc)}</b> {ui_str('dcf_claim_fcff', loc)} <br/>
+                  <b>{ui_str('dcf_detail_years', loc)}</b> {sprintf(ui_str('dcf_detail_years_fmt', loc), input$years)} <br/>
+                  <b>{ui_str('dcf_detail_wacc', loc)}</b> {wacc_val}</div>"))
     }
   })
   
@@ -16585,19 +16795,20 @@ server <- function(input, output, session) {
 
     alert_box <- ui_missing_data_alert(
       check_list = check_list,
-      fallback_msg = "無法從財報擷取上述數值。請在下方手動輸入以確保企業估值 (DCF) 計算準確。"
+      fallback_msg = .loc_txt("Could not read the items above from statements. Enter them below so the DCF stays accurate.", "無法從財報擷取上述數值。請在下方手動輸入以確保企業估值 (DCF) 計算準確。"),
+      locale = tryCatch(ui_locale(), error = function(e) "en")
     )
     
     if (!is.null(alert_box)) {
-      box(title = "核心評價資料缺漏提醒", status = "danger", width = 12, solidHeader = TRUE,
+      box(title = .loc_txt("Core valuation data missing", "核心評價資料缺漏提醒"), status = "danger", width = 12, solidHeader = TRUE,
           alert_box, 
           fluidRow(
-            if(is.na(scraped_fcf)) column(4, numericInput("manual_fcf", "手動 FCF:", value = NA)) else NULL
+            if(is.na(scraped_fcf)) column(4, numericInput("manual_fcf", .loc_txt("Manual FCF:", "手動 FCF:"), value = NA)) else NULL
           ),
           if (is.na(val_cash) || is.na(scraped_debt)) {
             tags$p(
               class = "help-block",
-              "Cash 與 Total Debt 請到 Model Dashboard → 模型共用參數填寫，DCF、WACC、倍數與 SOTP 會一起套用。"
+              .loc_txt("Enter Cash and Total Debt on Model Dashboard → Shared model parameters; DCF, WACC, Multiples, and SOTP all use them.", "Cash 與 Total Debt 請到 Model Dashboard → 模型共用參數填寫，DCF、WACC、倍數與 SOTP 會一起套用。")
             )
           } else {
             NULL
@@ -16611,7 +16822,7 @@ server <- function(input, output, session) {
   # ==========================================
   # 🧪 Backtest Zone v12：PIT 多模型重建 + Alpha／MOS 驗證
   # ==========================================
-  bt_param_notes_txt <- reactiveVal("請先搜尋股票並載入財報，系統會依公司自動推導參數。")
+  bt_param_notes_txt <- reactiveVal(.loc_txt("Search a ticker and load statements first; parameters are then derived for that company.", "請先搜尋股票並載入財報，系統會依公司自動推導參數。"))
   bt_result <- reactiveVal(NULL)
   bt_validation <- reactiveVal(NULL)
   bt_run_msg <- reactiveVal("")
@@ -16890,7 +17101,8 @@ server <- function(input, output, session) {
         bs, sum_df,
         ticker = current_ticker() %||% "",
         quote_currency = quote_currency(),
-        financial_currency = statement_currency()
+        financial_currency = statement_currency(),
+        locale = tryCatch(ui_locale(), error = function(e) "en")
       )
       shares <- suppressWarnings(as.numeric(sh$shares)[1])
       price_val <- suppressWarnings(as.numeric(sh$price)[1])
@@ -16990,7 +17202,7 @@ server <- function(input, output, session) {
     req(current_ticker(), scraped_financials())
     if (!isTRUE(input$bt_param_auto)) return()
     tryCatch(refresh_bt_params(fetch_hist = FALSE), error = function(e) {
-      bt_param_notes_txt(paste("自動推導失敗：", e$message))
+      bt_param_notes_txt(paste(.loc_txt("Auto-derive failed: ", "自動推導失敗："), e$message))
     })
   }, ignoreInit = FALSE)
 
@@ -17007,17 +17219,17 @@ server <- function(input, output, session) {
     if (isTRUE(input$bt_param_auto)) {
       tryCatch(refresh_bt_params(fetch_hist = FALSE), error = function(e) NULL)
       bt_param_notes_txt(
-        "「換股時自動更新參數」已開啟：換股／載入財報時會覆寫門檻、權重與推薦估值模型。若只要算一次，可取消勾選後按「依目前財報更新參數」。"
+        .loc_txt("Auto-update on ticker change is on: changing ticker / loading statements overwrites thresholds, weights, and the recommended model. Uncheck and click Update from current statements to apply once.", "「換股時自動更新參數」已開啟：換股／載入財報時會覆寫門檻、權重與推薦估值模型。若只要算一次，可取消勾選後按「依目前財報更新參數」。")
       )
     } else {
       bt_param_notes_txt(
-        "「換股時自動更新參數」已關閉：參數不會因換股被覆寫。需要時可按「依目前財報更新參數」單次更新。"
+        .loc_txt("Auto-update on ticker change is off: parameters are not overwritten. Click Update from current statements when you want a one-time refresh.", "「換股時自動更新參數」已關閉：參數不會因換股被覆寫。需要時可按「依目前財報更新參數」單次更新。")
       )
     }
   })
 
   # 圖表複選或復盤單選變更 → 重建基本面價值；兩者皆空則隱藏折線
-  .bt_refresh_hfv_fv <- function(progress_msg = "重建基本面價值…") {
+  .bt_refresh_hfv_fv <- function(progress_msg = .loc_txt("Rebuilding fundamental value…", "重建基本面價值…")) {
     chart_sel <- .bt_raw_fv_models()
     replay_sel <- .bt_replay_fv_model()
     if (length(chart_sel) < 1L && length(replay_sel) < 1L) {
@@ -17029,7 +17241,7 @@ server <- function(input, output, session) {
       return(invisible(NULL))
     }
     if (is.null(d_income_statement()) || is.null(d_cash_flow()) || is.null(d_balance_sheet())) {
-      stop("請先在 Dashboard 搜尋並載入該公司財報")
+      stop(.loc_txt("Search and load this company's statements on Dashboard first", "請先在 Dashboard 搜尋並載入該公司財報"))
     }
     mp <- bt_current_model_params()
     fund <- build_annual_fundamentals_for_quote(
@@ -17058,7 +17270,7 @@ server <- function(input, output, session) {
           is.finite(sa$scale) && abs(sa$scale - 1) > 0.05) {
         showNotification(
           sprintf(
-            "折現比較股數已對齊報價股（×%.3g；%s）",
+            .loc_txt("Discount-chart shares aligned to quoted shares (×%.3g; %s)", "折現比較股數已對齊報價股（×%.3g；%s）"),
             sa$scale, sa$method
           ),
           type = "message",
@@ -17216,7 +17428,7 @@ server <- function(input, output, session) {
     bt_validation(NULL)
     bt_hfv_fv(NULL)
     bt_fv_visible(FALSE)
-    bt_run_msg("V12 回測計算中（PIT 多模型重建）…")
+    bt_run_msg(.loc_txt("V12 backtest running (PIT multi-model rebuild)…", "V12 回測計算中（PIT 多模型重建）…"))
     .ynow_set_tab_busy("hfv", TRUE)
     on.exit({
       tryCatch(.ynow_set_tab_busy("hfv", FALSE), error = function(e) NULL)
@@ -17224,7 +17436,7 @@ server <- function(input, output, session) {
     }, add = TRUE)
     tryCatch({
       if (is.null(d_income_statement()) || is.null(d_cash_flow()) || is.null(d_balance_sheet())) {
-        stop("請先在 Dashboard 搜尋並載入該公司財報")
+        stop(.loc_txt("Search and load this company's statements on Dashboard first", "請先在 Dashboard 搜尋並載入該公司財報"))
       }
       lad <- if (exists("mos_assumptions_ladder", mode = "function")) {
         mos_assumptions_ladder(input)
@@ -17250,7 +17462,7 @@ server <- function(input, output, session) {
         bt_news_score = tryCatch(ynow_news_now()$score, error = function(e) NA_real_)
       )
       mp <- bt_current_model_params()
-      withProgress(message = paste("V12 回測", current_ticker(), "…"), value = 0.15, {
+      withProgress(message = gsub("{ticker}", current_ticker(), ui_str("bt_progress", tryCatch(ui_locale(), error = function(e) "en")), fixed = TRUE), value = 0.15, {
         res <- run_company_backtest(
           ticker = current_ticker(),
           d_is = d_income_statement(),
@@ -17262,7 +17474,7 @@ server <- function(input, output, session) {
           bench_ticker = active_bench_ticker(),
           years = 5
         )
-        incProgress(0.55, detail = "Alpha／MOS／Gap 驗證…")
+        incProgress(0.55, detail = ui_str("bt_progress_alpha", tryCatch(ui_locale(), error = function(e) "en")))
         # Prefer backtest-native daily Close (same window as equity curve).
         px <- if (!is.null(res$equity_df$Close)) {
           data.frame(Date = res$equity_df$Date, Close = res$equity_df$Close,
@@ -17288,13 +17500,14 @@ server <- function(input, output, session) {
         gap <- tryCatch(
           analyze_bh_gap(
             res$equity_df, res$valuation_df,
-            max_exp = .safe_num(params$bt_max_exp, 0.90)
+            max_exp = .safe_num(params$bt_max_exp, 0.90),
+            locale = isolate(ui_locale())
           ),
           error = function(e) list(narrative_a = e$message)
         )
         mos_tab <- tryCatch(validate_mos_effectiveness(res$valuation_df, px),
                             error = function(e) NULL)
-        fv_edge <- tryCatch(validate_fair_value_edge(res$valuation_df, px),
+        fv_edge <- tryCatch(validate_fair_value_edge(res$valuation_df, px, locale = isolate(ui_locale())),
                             error = function(e) NULL)
         # 參數高原已自 UI 移除（與 Sensitivity 重疊）；略過以縮短回測時間
         bt_result(res)
@@ -17304,14 +17517,14 @@ server <- function(input, output, session) {
         bt_hfv_fv(NULL)
         bt_fv_visible(TRUE)
         bt_run_msg(sprintf(
-          "完成：%s 日 · %s PIT · Rolling β · 較佳=%s · Session WACC=%.2f%% Ke=%.2f%% SGR=%.2f%%",
+          .loc_txt("Done: %s days · %s PIT · Rolling β · better=%s · Session WACC=%.2f%% Ke=%.2f%% SGR=%.2f%%", "完成：%s 日 · %s PIT · Rolling β · 較佳=%s · Session WACC=%.2f%% Ke=%.2f%% SGR=%.2f%%"),
           res$n_days, .bt_rebal_freq_label(res$rebal_freq %||% params$bt_rebal_freq),
           res$metrics$best,
           mp$wacc * 100, mp$ke * 100, mp$sgr * 100
         ))
       })
     }, error = function(e) {
-      bt_run_msg(paste("失敗：", e$message))
+      bt_run_msg(paste(.loc_txt("Failed: ", "失敗："), e$message))
       showNotification(.ui_msg("notif_bt_fail", err = e$message), type = "error", duration = 12)
     })
   })
@@ -17325,23 +17538,23 @@ server <- function(input, output, session) {
     dates <- as.Date(dates)
     dates <- dates[!is.na(dates)]
     if (length(dates) < 1) {
-      return(list(from = as.Date(NA), to = as.Date(NA), label = "全部", mode = "all"))
+      return(list(from = as.Date(NA), to = as.Date(NA), label = .loc_txt("All", "全部"), mode = "all"))
     }
     dmin <- min(dates)
     dmax <- max(dates)
     from <- dmin
     to <- dmax
     mode <- as.character(input$bt_nav_window %||% "all")[1]
-    label <- "全部"
+    label <- .loc_txt("All", "全部")
     if (identical(mode, "1y")) {
       from <- dmax - as.difftime(round(365.25), units = "days")
-      label <- "近1年"
+      label <- .loc_txt("1Y", "近1年")
     } else if (identical(mode, "3y")) {
       from <- dmax - as.difftime(round(3 * 365.25), units = "days")
-      label <- "近3年"
+      label <- .loc_txt("3Y", "近3年")
     } else if (identical(mode, "5y")) {
       from <- dmax - as.difftime(round(5 * 365.25), units = "days")
-      label <- "近5年"
+      label <- .loc_txt("5Y", "近5年")
     } else if (identical(mode, "custom")) {
       rng <- input$bt_nav_custom
       if (!is.null(rng) && length(rng) >= 2 && !is.na(rng[[1]]) && !is.na(rng[[2]])) {
@@ -17350,9 +17563,9 @@ server <- function(input, output, session) {
         if (from > to) {
           tmp <- from; from <- to; to <- tmp
         }
-        label <- sprintf("自訂 %s～%s", format(from, "%Y-%m-%d"), format(to, "%Y-%m-%d"))
+        label <- sprintf(.loc_txt("Custom %s to %s", "自訂 %s～%s"), format(from, "%Y-%m-%d"), format(to, "%Y-%m-%d"))
       } else {
-        label <- "自訂（未選日期，用全部）"
+        label <- .loc_txt("Custom (no dates; using all)", "自訂（未選日期，用全部）")
       }
     }
     if (is.finite(from) && from < dmin) from <- dmin
@@ -17461,6 +17674,10 @@ server <- function(input, output, session) {
       ui_str("hfv_bias_overvalued", loc)
     } else if (grepl("資料不足", bias, fixed = TRUE) || grepl("Insufficient", bias, fixed = TRUE)) {
       ui_str("hfv_bias_na", loc)
+    } else if (grepl("大致合理", bias, fixed = TRUE) || grepl("fair", bias, ignore.case = TRUE)) {
+      .loc_txt("Fairly valued", "價值大致合理")
+    } else if (identical(loc, "en") && grepl("[\u4e00-\u9fff]", bias)) {
+      "—"
     } else {
       bias
     }
@@ -17506,6 +17723,10 @@ server <- function(input, output, session) {
       ui_str("hfv_sig_expensive", loc)
     } else if (grepl("資料不足", last_sig, fixed = TRUE) || grepl("Insufficient", last_sig, fixed = TRUE)) {
       ui_str("hfv_sig_na", loc)
+    } else if (grepl("合理", last_sig, fixed = TRUE) || grepl("Fair", last_sig, fixed = TRUE)) {
+      .loc_txt("Fair", "合理")
+    } else if (identical(loc, "en") && grepl("[\u4e00-\u9fff]", last_sig)) {
+      "—"
     } else {
       last_sig
     }
@@ -17781,40 +18002,40 @@ server <- function(input, output, session) {
     e <- res$exposure
     tags$div(
       style = "font-size:13px;line-height:1.7;",
-      tags$div(tags$b("基本面部位 平均 "), .fmt_pct(e$avg_a, 0),
-               " ｜ 最高 ", .fmt_pct(e$max_a, 0),
-               " ｜ 最低 ", .fmt_pct(e$min_a, 0),
-               " ｜ 現金 ", .fmt_pct(e$cash_avg_a, 0)),
-      tags$div(tags$b("情緒部位 平均 "), .fmt_pct(e$avg_b, 0),
-               " ｜ 最高 ", .fmt_pct(e$max_b, 0),
-               " ｜ 最低 ", .fmt_pct(e$min_b, 0),
-               " ｜ 現金 ", .fmt_pct(e$cash_avg_b, 0)),
+      tags$div(tags$b(.loc_txt("Fundamental exposure avg ", "基本面部位 平均 ")), .fmt_pct(e$avg_a, 0),
+               .loc_txt(" | max ", " ｜ 最高 "), .fmt_pct(e$max_a, 0),
+               .loc_txt(" | min ", " ｜ 最低 "), .fmt_pct(e$min_a, 0),
+               .loc_txt(" | cash ", " ｜ 現金 "), .fmt_pct(e$cash_avg_a, 0)),
+      tags$div(tags$b(.loc_txt("Sentiment exposure avg ", "情緒部位 平均 ")), .fmt_pct(e$avg_b, 0),
+               .loc_txt(" | max ", " ｜ 最高 "), .fmt_pct(e$max_b, 0),
+               .loc_txt(" | min ", " ｜ 最低 "), .fmt_pct(e$min_b, 0),
+               .loc_txt(" | cash ", " ｜ 現金 "), .fmt_pct(e$cash_avg_b, 0)),
       tags$hr(),
       tags$div(style = "font-size:11px;color:#777;",
-               "部位曲線驅動上方策略淨值（財富指數）。平均持股偏低時，終值常低於滿持股 B&H（現金報酬＝0）。")
+               .loc_txt("Exposure paths drive strategy NAV (wealth index). When average holdings are low, ending wealth often trails fully invested B&H (cash return = 0).", "部位曲線驅動上方策略淨值（財富指數）。平均持股偏低時，終值常低於滿持股 B&H（現金報酬＝0）。"))
     )
   })
 
   output$bt_exposure_plot <- renderPlotly({
     res <- bt_result()
-    shiny::validate(shiny::need(!is.null(res) && !is.null(res$equity_df), "請先回測"))
+    shiny::validate(shiny::need(!is.null(res) && !is.null(res$equity_df), .loc_txt("Run the backtest first", "請先回測")))
     df <- res$equity_df
     if (exists(".ynow_downsample_df", mode = "function")) {
       df <- .ynow_downsample_df(df, max_n = 600L)
     }
     plotly::plot_ly() %>%
       plotly::add_lines(
-        x = df$Date, y = df$Exp_A, name = "基本面部位 Exp_A",
+        x = df$Date, y = df$Exp_A, name = .loc_txt("Fundamental exposure Exp_A", "基本面部位 Exp_A"),
         line = list(color = "#e67e22", width = 1.6),
         hovertemplate = "%{x|%Y-%m-%d}<br>Exp_A: %{y:.0%}<extra></extra>"
       ) %>%
       plotly::add_lines(
-        x = df$Date, y = df$Exp_B, name = "情緒部位 Exp_B",
+        x = df$Date, y = df$Exp_B, name = .loc_txt("Sentiment exposure Exp_B", "情緒部位 Exp_B"),
         line = list(color = "#2980b9", width = 1.6),
         hovertemplate = "%{x|%Y-%m-%d}<br>Exp_B: %{y:.0%}<extra></extra>"
       ) %>%
       plotly::layout(
-        yaxis = list(title = "目標持股比例", tickformat = ".0%", range = c(0, 1)),
+        yaxis = list(title = .loc_txt("Target stock weight", "目標持股比例"), tickformat = ".0%", range = c(0, 1)),
         xaxis = list(title = ""),
         legend = list(orientation = "h", y = -0.3),
         margin = list(t = 24, b = 56),
@@ -17831,7 +18052,8 @@ server <- function(input, output, session) {
       g <- tryCatch(
         analyze_bh_gap(
           view$equity_df, view$valuation_df,
-          max_exp = .safe_num(input$bt_max_exp, 0.90)
+          max_exp = .safe_num(input$bt_max_exp, 0.90),
+          locale = ui_locale()
         ),
         error = function(e) NULL
       )
@@ -17841,7 +18063,7 @@ server <- function(input, output, session) {
       if (is.null(v) || is.null(v$gap) || is.null(v$gap$terminal)) {
         return(tags$p(
           style = "color:#888;font-size:12px;",
-          "回測後，本頁用本次數字拆相對 Buy&Hold：上漲日 (1−Exp_A)×r 加總（非複利），並列終值落差。"
+          .loc_txt("After a backtest, this page splits vs Buy&Hold using this run: sum of up-day (1−Exp_A)×r (not compounded), plus the ending-wealth gap.", "回測後，本頁用本次數字拆相對 Buy&Hold：上漲日 (1−Exp_A)×r 加總（非複利），並列終值落差。")
         ))
       }
       g <- v$gap
@@ -17866,7 +18088,7 @@ server <- function(input, output, session) {
       sprintf("%+.1f%%", 100 * x)
     }
     outcome <- as.character(g$outcome %||% if (isTRUE(g$beat_bh_a)) "ahead" else "behind")[1]
-    headline <- as.character(g$headline %||% "相對 Buy & Hold")[1]
+    headline <- as.character(g$headline %||% .loc_txt("Relative to Buy & Hold", "相對 Buy & Hold"))[1]
     tone_bg <- if (identical(outcome, "ahead") || identical(outcome, "flat")) "#eef8f1" else "#fff8e8"
     tone_bd <- if (identical(outcome, "ahead") || identical(outcome, "flat")) "#28a745" else "#f0ad4e"
     tone_fg <- if (identical(outcome, "ahead") || identical(outcome, "flat")) "#1e5c35" else "#7a5b10"
@@ -17875,75 +18097,75 @@ server <- function(input, output, session) {
     n_rebal <- as.integer(.safe_num(g$n_rebal, 0))
     facts <- tags$div(
       style = "display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px 0;font-size:11.5px;color:#444;",
-      tags$span(tags$b("累積區間 "), as.character((bt_nav_view()$label %||% "全部")[1])),
+      tags$span(tags$b(.loc_txt("Window ", "累積區間 ")), as.character((bt_nav_view()$label %||% .loc_txt("All", "全部"))[1])),
       tags$span("·"),
-      tags$span(tags$b("最大持股 "), fmt_pct0(g$max_exp)),
+      tags$span(tags$b(.loc_txt("Max exposure ", "最大持股 ")), fmt_pct0(g$max_exp)),
       tags$span("·"),
-      tags$span(tags$b("平均 Exp_A "), fmt_pct0(g$avg_exp_a)),
+      tags$span(tags$b(.loc_txt("Avg Exp_A ", "平均 Exp_A ")), fmt_pct0(g$avg_exp_a)),
       tags$span("·"),
-      tags$span(tags$b("空手日 "), sprintf("%s／%s（%s）",
+      tags$span(tags$b(.loc_txt("Flat days ", "空手日 ")), sprintf(.loc_txt("%s / %s (%s)", "%s／%s（%s）"),
         as.character(g$n_zero_a %||% "—"),
         as.character(g$n_days %||% "—"),
         fmt_pct0(g$pct_zero_a))),
       tags$span("·"),
-      tags$span(tags$b("Filter 未過 "), sprintf("%s／%s 次再平衡",
+      tags$span(tags$b(.loc_txt("Filter failed ", "Filter 未過 ")), sprintf(.loc_txt("%s / %s rebalances", "%s／%s 次再平衡"),
         as.character(n_fail), as.character(n_rebal))),
       tags$span("·"),
-      tags$span(tags$b("現金報酬＝0")),
+      tags$span(tags$b(.loc_txt("Cash return = 0", "現金報酬＝0"))),
       tags$span("·"),
-      tags$span(tags$b("上漲日 "), sprintf("%s／%s",
+      tags$span(tags$b(.loc_txt("Up days ", "上漲日 ")), sprintf(.loc_txt("%s / %s", "%s／%s"),
         as.character(g$n_up_days %||% "—"),
         as.character(g$n_days %||% "—")))
     )
     tbl <- tags$table(
       style = "width:100%;font-size:12px;border-collapse:collapse;margin:0 0 10px 0;",
       tags$thead(tags$tr(
-        tags$th(style = "text-align:left;padding:4px 6px;border-bottom:1px solid #ddd;", "分項"),
-        tags$th(style = "text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;", "數值")
+        tags$th(style = "text-align:left;padding:4px 6px;border-bottom:1px solid #ddd;", .loc_txt("Item", "分項")),
+        tags$th(style = "text-align:right;padding:4px 6px;border-bottom:1px solid #ddd;", .loc_txt("Value", "數值"))
       )),
       tags$tbody(
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "基本面策略終值"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Fundamental strategy ending wealth", "基本面策略終值")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_term(g$terminal$a))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "Buy&Hold 終值"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Buy&Hold ending wealth", "Buy&Hold 終值")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_term(g$terminal$bh))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "終值落差（複利，B&H − 基本面）"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Ending-wealth gap (compounded, B&H − fundamental)", "終值落差（複利，B&H − 基本面）")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(g$terminal$shortfall_a))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "上漲日 (1−Exp_A)×r 加總"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Sum of up-day (1−Exp_A)×r", "上漲日 (1−Exp_A)×r 加總")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(ca$additive_up))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;padding-left:14px;", "　現金拖累（未歸入下兩項）"),
+          tags$td(style = "padding:4px 6px;padding-left:14px;", .loc_txt("  Cash drag (not in the next two items)", "　現金拖累（未歸入下兩項）")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(ca$cash_drag))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;padding-left:14px;", "　提前出場"),
+          tags$td(style = "padding:4px 6px;padding-left:14px;", .loc_txt("  Early exit", "　提前出場")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(ca$early_exit))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;padding-left:14px;", "　高估減碼"),
+          tags$td(style = "padding:4px 6px;padding-left:14px;", .loc_txt("  Trim when rich", "　高估減碼")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(ca$overvaluation_reduction))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "殘差＝終值落差 − 上漲日加總（非恆等）"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Residual = ending gap − up-day sum (not an identity)", "殘差＝終值落差 − 上漲日加總（非恆等）")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(ca$missed_trend))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "情緒策略終值"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Sentiment strategy ending wealth", "情緒策略終值")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_term(g$terminal$b))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "情緒減碼 vs 基本面（上漲日 (Exp_A−Exp_B)×r）"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Sentiment trim vs fundamental (up-day (Exp_A−Exp_B)×r)", "情緒減碼 vs 基本面（上漲日 (Exp_A−Exp_B)×r）")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(g$sentiment_reduction_b))
         ),
         tags$tr(
-          tags$td(style = "padding:4px 6px;", "情緒加碼 vs 基本面（上漲日）"),
+          tags$td(style = "padding:4px 6px;", .loc_txt("Sentiment add vs fundamental (up days)", "情緒加碼 vs 基本面（上漲日）")),
           tags$td(style = "padding:4px 6px;text-align:right;", fmt_pp(g$sentiment_boost_b))
         )
       )
@@ -17968,50 +18190,50 @@ server <- function(input, output, session) {
       ),
       tags$p(
         style = "margin:8px 0 0 0;font-size:11px;color:#777;",
-        "分項只加總 B&H 上漲日的 (1−Exp_A)×r，不是複利拆解；殘差用來對照終值落差。"
+        .loc_txt("Items only sum B&H up-day (1−Exp_A)×r; they are not a compounded split. Residual is for checking the ending-wealth gap.", "分項只加總 B&H 上漲日的 (1−Exp_A)×r，不是複利拆解；殘差用來對照終值落差。")
       )
     )
   })
 
   output$bt_equity_plot <- renderPlotly({
     view <- bt_nav_view()
-    shiny::validate(shiny::need(!is.null(view) && !is.null(view$equity_df), "請先成功執行回測"))
+    shiny::validate(shiny::need(!is.null(view) && !is.null(view$equity_df), .loc_txt("Run a successful backtest first", "請先成功執行回測")))
     df_plot <- view$equity_df
-    shiny::validate(shiny::need(nrow(df_plot) > 1, "此累積區間沒有足夠的交易日"))
-    shiny::validate(shiny::need("Trade_A" %in% names(df_plot), "缺少基本面策略淨值 (Trade_A)"))
+    shiny::validate(shiny::need(nrow(df_plot) > 1, .loc_txt("This window does not have enough trading days", "此累積區間沒有足夠的交易日")))
+    shiny::validate(shiny::need("Trade_A" %in% names(df_plot), .loc_txt("Missing fundamental strategy NAV (Trade_A)", "缺少基本面策略淨值 (Trade_A)")))
     if (exists(".ynow_downsample_df", mode = "function")) {
       df_plot <- .ynow_downsample_df(df_plot, max_n = 600L)
     }
     eq_b <- if ("Trade_B" %in% names(df_plot)) df_plot$Trade_B else df_plot$Model_B
-    win_lab <- view$label %||% "全部"
+    win_lab <- view$label %||% .loc_txt("All", "全部")
     plotly::plot_ly() %>%
       plotly::add_lines(
-        x = df_plot$Date, y = df_plot$Trade_A, name = "基本面策略淨值",
+        x = df_plot$Date, y = df_plot$Trade_A, name = .loc_txt("Fundamental NAV", "基本面策略淨值"),
         line = list(color = "#e67e22", width = 1.8),
-        hovertemplate = "%{x|%Y-%m-%d}<br>基本面: %{y:.3f}<extra></extra>"
+        hovertemplate = .loc_txt("%{x|%Y-%m-%d}<br>Fundamental: %{y:.3f}<extra></extra>", "%{x|%Y-%m-%d}<br>基本面: %{y:.3f}<extra></extra>")
       ) %>%
       plotly::add_lines(
-        x = df_plot$Date, y = eq_b, name = "情緒策略淨值",
+        x = df_plot$Date, y = eq_b, name = .loc_txt("Sentiment NAV", "情緒策略淨值"),
         line = list(color = "#2980b9", width = 1.8),
-        hovertemplate = "%{x|%Y-%m-%d}<br>情緒: %{y:.3f}<extra></extra>"
+        hovertemplate = .loc_txt("%{x|%Y-%m-%d}<br>Sentiment: %{y:.3f}<extra></extra>", "%{x|%Y-%m-%d}<br>情緒: %{y:.3f}<extra></extra>")
       ) %>%
       plotly::add_lines(
-        x = df_plot$Date, y = df_plot$BuyHold, name = "該股買進持有",
+        x = df_plot$Date, y = df_plot$BuyHold, name = .loc_txt("Stock buy-and-hold", "該股買進持有"),
         line = list(color = "#28a745", width = 1.6),
         hovertemplate = "%{x|%Y-%m-%d}<br>B&H: %{y:.3f}<extra></extra>"
       ) %>%
       plotly::add_lines(
-        x = df_plot$Date, y = df_plot$Benchmark, name = "大盤基準",
+        x = df_plot$Date, y = df_plot$Benchmark, name = .loc_txt("Benchmark", "大盤基準"),
         line = list(color = "#6c757d", width = 1.4, dash = "dash"),
-        hovertemplate = "%{x|%Y-%m-%d}<br>基準: %{y:.3f}<extra></extra>"
+        hovertemplate = .loc_txt("%{x|%Y-%m-%d}<br>Benchmark: %{y:.3f}<extra></extra>", "%{x|%Y-%m-%d}<br>基準: %{y:.3f}<extra></extra>")
       ) %>%
       plotly::layout(
         title = list(
-          text = paste0("策略淨值（累積財富，起始＝1 · ", win_lab, "）"),
+          text = paste0(.loc_txt("Strategy NAV (wealth index, start = 1 · ", "策略淨值（累積財富，起始＝1 · "), win_lab, .loc_txt(")", "）")),
           font = list(size = 14)
         ),
-        yaxis = list(title = "累積財富（區間起點＝1）"),
-        xaxis = list(title = "日期"),
+        yaxis = list(title = .loc_txt("Wealth index (window start = 1)", "累積財富（區間起點＝1）")),
+        xaxis = list(title = .loc_txt("Date", "日期")),
         legend = list(orientation = "h", y = -0.2),
         margin = list(t = 48, b = 64),
         paper_bgcolor = "#FFFFFF",
@@ -18022,23 +18244,35 @@ server <- function(input, output, session) {
 
   output$bt_mos_table <- renderTable({
     v <- bt_validation()
-    shiny::validate(shiny::need(!is.null(v) && !is.null(v$mos) && nrow(v$mos) > 0, "尚無 MOS 分組結果"))
+    shiny::validate(shiny::need(!is.null(v) && !is.null(v$mos) && nrow(v$mos) > 0, .loc_txt("No MOS bucket results yet", "尚無 MOS 分組結果")))
     tab <- v$mos
-    data.frame(
-      MOS分組 = tab$bucket,
-      樣本數 = tab$n,
-      `1Y報酬` = ifelse(is.na(tab$ret_1y), NA, sprintf("%.1f%%", 100 * tab$ret_1y)),
-      `3Y報酬` = ifelse(is.na(tab$ret_3y), NA, sprintf("%.1f%%", 100 * tab$ret_3y)),
-      `5Y報酬` = ifelse(is.na(tab$ret_5y), NA, sprintf("%.1f%%", 100 * tab$ret_5y)),
-      check.names = FALSE
-    )
+    loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    if (identical(loc, "en")) {
+      data.frame(
+        `MOS bucket` = tab$bucket,
+        N = tab$n,
+        `1Y return` = ifelse(is.na(tab$ret_1y), NA, sprintf("%.1f%%", 100 * tab$ret_1y)),
+        `3Y return` = ifelse(is.na(tab$ret_3y), NA, sprintf("%.1f%%", 100 * tab$ret_3y)),
+        `5Y return` = ifelse(is.na(tab$ret_5y), NA, sprintf("%.1f%%", 100 * tab$ret_5y)),
+        check.names = FALSE
+      )
+    } else {
+      data.frame(
+        MOS分組 = tab$bucket,
+        樣本數 = tab$n,
+        `1Y報酬` = ifelse(is.na(tab$ret_1y), NA, sprintf("%.1f%%", 100 * tab$ret_1y)),
+        `3Y報酬` = ifelse(is.na(tab$ret_3y), NA, sprintf("%.1f%%", 100 * tab$ret_3y)),
+        `5Y報酬` = ifelse(is.na(tab$ret_5y), NA, sprintf("%.1f%%", 100 * tab$ret_5y)),
+        check.names = FALSE
+      )
+    }
   }, striped = TRUE, bordered = TRUE, spacing = "s")
 
   output$bt_param_inventory <- renderTable({
     if (exists("pit_param_inventory_table", mode = "function")) {
-      pit_param_inventory_table()
+      pit_param_inventory_table(locale = ui_locale())
     } else {
-      data.frame(訊息 = "參數盤點表未載入", stringsAsFactors = FALSE)
+      data.frame(訊息 = .loc_txt("Parameter inventory table not loaded", "參數盤點表未載入"), stringsAsFactors = FALSE)
     }
   }, striped = TRUE, bordered = TRUE, spacing = "s")
 
@@ -18243,7 +18477,7 @@ server <- function(input, output, session) {
           tags$li(sprintf(
             ui_str("hfv_mos_now_fmt", loc),
             100 * mo$mos_now,
-            mo$bucket %||% "—",
+            .hfv_bucket_disp(mo$bucket, loc),
             mo$n %||% 0L,
             if (isTRUE(mo$small_sample)) ui_str("hfv_mos_small_sample", loc) else ""
           )),
@@ -18730,11 +18964,11 @@ server <- function(input, output, session) {
             tags$li(sprintf(
               ui_str("hfv_fc_mos_fmt", loc),
               if (is.finite(tip_fc$mos)) 100 * tip_fc$mos else NA_real_,
-              tip_fc$bucket %||% "—",
+              .hfv_bucket_disp(tip_fc$bucket, loc),
               as.integer(tip_fc$n_bucket %||% 0L),
               as.integer(tip_fc$n_prior %||% 0L)
             )),
-            tags$li(paste0(ui_str("hfv_fc_method_label", loc), "：", method_lab)),
+            tags$li(paste0(ui_str("hfv_fc_method_label", loc), if (identical(loc, "en")) ": " else "：", method_lab)),
             if (is.finite(tip_fc$p_up_base)) {
               tags$li(sprintf(ui_str("hfv_fc_base_fmt", loc), pct(tip_fc$p_up_base)))
             } else NULL
@@ -18849,13 +19083,13 @@ server <- function(input, output, session) {
       pp$dir_price
     } else {
       ifelse(!is.finite(retv), NA_character_,
-             ifelse(retv > 0, "漲", ifelse(retv < 0, "跌", "平")))
+             ifelse(retv > 0, .loc_txt("Up", "漲"), ifelse(retv < 0, .loc_txt("Down", "跌"), .loc_txt("Flat", "平"))))
     }
     dir_disp <- vapply(as.character(dirp), function(x) {
       if (is.na(x) || !nzchar(x)) return("—")
-      if (identical(x, "漲")) return(ui_str("hfv_dir_up", loc))
-      if (identical(x, "跌")) return(ui_str("hfv_dir_down", loc))
-      if (identical(x, "平")) return(ui_str("hfv_dir_flat", loc))
+      if (identical(x, "漲") || identical(x, "Up")) return(ui_str("hfv_dir_up", loc))
+      if (identical(x, "跌") || identical(x, "Down")) return(ui_str("hfv_dir_down", loc))
+      if (identical(x, "平") || identical(x, "Flat")) return(ui_str("hfv_dir_flat", loc))
       x
     }, character(1))
     fb_lab <- if ("fallback_keys" %in% names(pp)) {
@@ -18890,9 +19124,9 @@ server <- function(input, output, session) {
     }, character(1))
     vs_disp <- vapply(as.character(pp$vs_fv), function(x) {
       if (is.na(x) || !nzchar(x)) return("—")
-      if (identical(x, "之上")) return(ui_str("hfv_vs_above", loc))
-      if (identical(x, "之下")) return(ui_str("hfv_vs_below", loc))
-      if (identical(x, "持平")) return(ui_str("hfv_vs_flat", loc))
+      if (identical(x, "之上") || identical(x, "Above")) return(ui_str("hfv_vs_above", loc))
+      if (identical(x, "之下") || identical(x, "Below")) return(ui_str("hfv_vs_below", loc))
+      if (identical(x, "持平") || identical(x, "Flat")) return(ui_str("hfv_vs_flat", loc))
       x
     }, character(1))
     toward_raw <- if ("outcome" %in% names(pp)) {
@@ -18904,7 +19138,7 @@ server <- function(input, output, session) {
       if (is.na(x) || !nzchar(x)) return("—")
       if (identical(x, "趨近")) return(ui_str("hfv_toward_toward", loc))
       if (identical(x, "遠離")) return(ui_str("hfv_toward_away", loc))
-      if (identical(x, "持平")) return(ui_str("hfv_toward_flat", loc))
+      if (identical(x, "持平") || identical(x, "Flat")) return(ui_str("hfv_toward_flat", loc))
       x
     }, character(1))
     fc_df <- s$direction_forecasts
@@ -18968,18 +19202,18 @@ server <- function(input, output, session) {
     } else {
       (pp$price_next - pp$fair_value) / pp$fair_value
     }
-    cols <- ifelse(pp$vs_fv == "之上", "#00a65a",
-            ifelse(pp$vs_fv == "之下", "#dd4b39", "#999"))
+    cols <- ifelse(pp$vs_fv %in% c("之上", "Above"), "#00a65a",
+            ifelse(pp$vs_fv %in% c("之下", "Below"), "#dd4b39", "#999"))
     plotly::plot_ly(
       pp, x = ~Date, y = ~gap_pct, type = "bar",
       text = ~paste0(Date, " → ", Date_next, "<br>", vs_fv,
-                     "<br>幅度 ", sprintf("%+.1f%%", 100 * gap_pct)),
+                     .loc_txt("<br>Gap ", "<br>幅度 "), sprintf("%+.1f%%", 100 * gap_pct)),
       hoverinfo = "text",
       marker = list(color = cols)
     ) %>%
       plotly::layout(
-        xaxis = list(title = "估值日"),
-        yaxis = list(title = "(P下一期 − FV) / FV", tickformat = ".0%"),
+        xaxis = list(title = .loc_txt("Valuation date", "估值日")),
+        yaxis = list(title = .loc_txt("(P_next − FV) / FV", "(P下一期 − FV) / FV"), tickformat = ".0%"),
         margin = list(l = 50, r = 20, t = 20, b = 40),
         shapes = list(list(
           type = "line", x0 = min(pp$Date), x1 = max(pp$Date), y0 = 0, y1 = 0,
@@ -18991,21 +19225,25 @@ server <- function(input, output, session) {
   output$bt_fv_edge <- renderUI({
     v <- bt_validation()
     if (is.null(v) || is.null(v$fv)) return(tags$p(style="color:#888;font-size:12px;", .ui_msg("bt_fv_question")))
-    tags$p(style = "font-size:13px;line-height:1.55;", tags$b("結論："), v$fv$answer)
+    tags$p(style = "font-size:13px;line-height:1.55;", tags$b(.loc_txt("Conclusion: ", "結論：")), v$fv$answer)
   })
 
   output$bt_fv_table <- renderTable({
     v <- bt_validation()
-    shiny::validate(shiny::need(!is.null(v) && !is.null(v$fv) && !is.null(v$fv$table), "尚無 FV 驗證表"))
+    shiny::validate(shiny::need(!is.null(v) && !is.null(v$fv) && !is.null(v$fv$table), .loc_txt("No FV validation table yet", "尚無 FV 驗證表")))
     tab <- v$fv$table
-    data.frame(
-      組別 = tab$group,
-      樣本數 = tab$n,
+    loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    out <- data.frame(
+      group = tab$group,
+      n = tab$n,
       `1Y` = ifelse(is.na(tab$ret_1y), NA, sprintf("%.1f%%", 100 * tab$ret_1y)),
       `3Y` = ifelse(is.na(tab$ret_3y), NA, sprintf("%.1f%%", 100 * tab$ret_3y)),
       `5Y` = ifelse(is.na(tab$ret_5y), NA, sprintf("%.1f%%", 100 * tab$ret_5y)),
-      check.names = FALSE
+      check.names = FALSE,
+      stringsAsFactors = FALSE
     )
+    names(out)[1:2] <- if (identical(loc, "en")) c("Group", "N") else c("組別", "樣本數")
+    out
   }, striped = TRUE, bordered = TRUE, spacing = "s")
 
   output$perf_metrics <- renderUI({
@@ -19016,19 +19254,19 @@ server <- function(input, output, session) {
         tags$div(
           style = "color: #888; font-size: 12.5px; line-height: 1.55;",
           icon("chart-bar"),
-          " 執行回測後，此處會以卡片顯示 ",
-          tags$b("Sharpe"), "、", tags$b("Max DD"), "、",
-          tags$b("CAGR"), "、", tags$b("Excess vs BH"), "、",
-          tags$b("Jensen α"), "。"
+          .loc_txt(" After a backtest, cards here show ", " 執行回測後，此處會以卡片顯示 "),
+          tags$b("Sharpe"), .loc_txt(", ", "、"), tags$b("Max DD"), .loc_txt(", ", "、"),
+          tags$b("CAGR"), .loc_txt(", ", "、"), tags$b("Excess vs BH"), .loc_txt(", ", "、"),
+          tags$b("Jensen α"), .loc_txt(".", "。")
         )
       )
     }
-    win_lab <- if (!is.null(view) && !is.null(view$label)) view$label else "全部"
+    win_lab <- if (!is.null(view) && !is.null(view$label)) view$label else .loc_txt("All", "全部")
     eq_win <- if (!is.null(view) && !is.null(view$equity_df)) view$equity_df else res$equity_df
     m <- nav_perf_metrics(eq_win)
     m$market_pricing_bias <- res$metrics$market_pricing_bias
     best <- m$best
-    label_best <- if (identical(best, "A")) "基本面策略淨值" else "情緒策略淨值"
+    label_best <- if (identical(best, "A")) .loc_txt("Fundamental NAV", "基本面策略淨值") else .loc_txt("Sentiment NAV", "情緒策略淨值")
     sharpe_show <- if (identical(best, "A")) m$sharpe_a else m$sharpe_b
     mdd_show <- if (identical(best, "A")) m$mdd_a else m$mdd_b
     cagr_show <- if (identical(best, "A")) m$cagr_a else m$cagr_b
@@ -19077,54 +19315,54 @@ server <- function(input, output, session) {
     tagList(
       tags$p(
         style = "margin: 0 0 12px 0; font-size: 12px; color: #666;",
-        "以下對應淨值圖累積區間「", win_lab, "」。以 Sharpe 較高的策略為主顯示（", label_best, "）；A＝", sharpe_a_txt,
-        "，B＝", sharpe_b_txt, "。已整併 Alpha（Excess／Jensen α）。"
+        .loc_txt("This matches NAV-chart window “", "以下對應淨值圖累積區間「"), win_lab, .loc_txt("”. Cards follow the higher-Sharpe strategy (", "」。以 Sharpe 較高的策略為主顯示（"), label_best, .loc_txt("); A=", "）；A＝"), sharpe_a_txt,
+        .loc_txt(", B=", "，B＝"), sharpe_b_txt, .loc_txt(". Alpha (Excess / Jensen α) is included.", "。已整併 Alpha（Excess／Jensen α）。")
       ),
       tags$div(
         id = "bt_perf_metrics_boxes",
         class = "ynow-metric-grid",
         .ynow_metric_card(
           value = if (is.na(sharpe_show)) "N/A" else sprintf("%.2f", sharpe_show),
-          label = paste0("Sharpe 比率（較佳：", label_best, "）"),
-          caption = "風險調整後報酬；>1 通常視為不錯，>2 屬優異（依市場而異）。",
+          label = paste0(.loc_txt("Sharpe ratio (better: ", "Sharpe 比率（較佳："), label_best, .loc_txt(")", "）")),
+          caption = .loc_txt("Risk-adjusted return; >1 is usually solid, >2 is excellent (market-dependent).", "風險調整後報酬；>1 通常視為不錯，>2 屬優異（依市場而異）。"),
           icon_name = "chart-line",
           tone = "green",
-          tip = "年化 Sharpe ≈ 日報酬均值 ÷ 標準差 × √252。"
+          tip = .loc_txt("Annualized Sharpe ≈ mean daily return ÷ stdev × √252.", "年化 Sharpe ≈ 日報酬均值 ÷ 標準差 × √252。")
         ),
         .ynow_metric_card(
           value = if (is.na(mdd_show)) "N/A" else paste0(sprintf("%.1f", mdd_show * 100), "%"),
-          label = paste0("最大回撤 Max DD（", label_best, "）"),
-          caption = "歷史最大虧損幅度；愈接近 0 代表回撤愈小。",
+          label = paste0(.loc_txt("Max DD (", "最大回撤 Max DD（"), label_best, .loc_txt(")", "）")),
+          caption = .loc_txt("Largest historical drawdown; closer to 0 means a smaller drawdown.", "歷史最大虧損幅度；愈接近 0 代表回撤愈小。"),
           icon_name = "arrow-down",
           tone = "red",
-          tip = "淨值自歷史高點回落的最大百分比幅度。"
+          tip = .loc_txt("Largest percent decline from a prior NAV high.", "淨值自歷史高點回落的最大百分比幅度。")
         ),
         .ynow_metric_card(
           value = if (is.na(cagr_show)) "N/A" else paste0(sprintf("%.1f", cagr_show * 100), "%"),
-          label = paste0("CAGR（", label_best, "）"),
+          label = paste0(.loc_txt("CAGR (", "CAGR（"), label_best, .loc_txt(")", "）")),
           caption = sprintf(
-            "Buy&Hold CAGR＝%s。用來對照策略成長速度。",
+            .loc_txt("Buy&Hold CAGR = %s. Use it to compare strategy growth.", "Buy&Hold CAGR＝%s。用來對照策略成長速度。"),
             if (is.null(bh_row) || is.na(bh_row$CAGR)) "N/A" else paste0(sprintf("%.1f", bh_row$CAGR * 100), "%")
           ),
           icon_name = "percentage",
           tone = "blue",
-          tip = "年化複合成長率（CAGR）。"
+          tip = .loc_txt("Annualized compound growth (CAGR).", "年化複合成長率（CAGR）。")
         ),
         .ynow_metric_card(
           value = if (is.na(excess_show)) "N/A" else paste0(sprintf("%+.1f", excess_show * 100), "%"),
-          label = paste0("Excess vs BH（", label_best, "）"),
-          caption = "相對 Buy & Hold 的超額報酬；>0 代表創造價值。",
+          label = paste0(.loc_txt("Excess vs BH (", "Excess vs BH（"), label_best, .loc_txt(")", "）")),
+          caption = .loc_txt("Excess return vs Buy & Hold; >0 means value added.", "相對 Buy & Hold 的超額報酬；>0 代表創造價值。"),
           icon_name = "balance-scale",
           tone = "amber",
-          tip = "策略期末報酬 − Buy&Hold 期末報酬。"
+          tip = .loc_txt("Strategy ending return − Buy&Hold ending return.", "策略期末報酬 − Buy&Hold 期末報酬。")
         ),
         .ynow_metric_card(
           value = if (is.na(jensen_show)) "N/A" else paste0(sprintf("%+.1f", jensen_show * 100), "%"),
-          label = paste0("Jensen α（", label_best, "）"),
-          caption = "相對大盤基準的風險調整超額報酬（年化）。",
+          label = paste0(.loc_txt("Jensen α (", "Jensen α（"), label_best, .loc_txt(")", "）")),
+          caption = .loc_txt("Risk-adjusted excess return vs the market benchmark (annualized).", "相對大盤基準的風險調整超額報酬（年化）。"),
           icon_name = "rocket",
           tone = "blue",
-          tip = "對 Benchmark 日超額報酬做 CAPM 回歸後的年化截距。"
+          tip = .loc_txt("Annualized intercept from a CAPM regression of daily excess return vs Benchmark.", "對 Benchmark 日超額報酬做 CAPM 回歸後的年化截距。")
         )
       )
     )
@@ -19136,6 +19374,95 @@ server <- function(input, output, session) {
   # DDM Reset 由 ddm_module_server 內的 input$reset_ddm 處理（ns: mod_ddm）
 
   output$bt_methodology_notes <- renderUI({
+    loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    if (identical(loc, "en")) {
+      return(tags$div(
+        style = "font-size: 12.5px; line-height: 1.65; color: #333;",
+        tags$p(
+          style = "margin-top:0;",
+          tags$b("Discount chart vs NAV chart: "),
+          "The discount chart (sidebar Historical Fundamental Validation) is per-share Fair Value vs actual price; strategy MOS / exposure uses the single Replay model.",
+          " The NAV chart (this page, Quant Backtest Lab) is cumulative wealth from exposure × daily return (start = 1) — ",
+          tags$b("Fundamental NAV"), " = Exp_A; ",
+          tags$b("Sentiment NAV"), " = Exp_B (Exp_A blended with momentum / RSI). The two charts are not interchangeable."
+        ),
+        tags$h5(tags$b("1. Discount comparison (Fair Value vs actual price | sidebar Historical Fundamental Validation)")),
+        tags$ul(
+          tags$li(tags$b("Actual price: "), "Historical close (Yahoo adjusted). Search previews price; models need not be checked first."),
+          tags$li(tags$b("Market: "), "The Show market toggle overlays the benchmark (default SPY, right axis); unrelated to Fair Value."),
+          tags$li(tags$b("Chart models: "), "Checkboxes above the chart can overlay several Fair Value lines (none selected by default)."),
+          tags$li(tags$b("Replay model: "), "Single select in Validation settings; odds / magnitude / next-up frequency and strategy FV / MOS use this model only (not the chart multi-select average)."),
+          tags$li(
+            tags$b("PIT DCF (margin path first): "),
+            "If a historical point has Revenue and NOPAT/D&A/CapEx/ΔNWC margins, it follows the same unit FCFF path as Live, then discounts; ",
+            "otherwise it falls back to ", tags$code("FCFF_t = FCF0×(1+g)^t"), " + Gordon. ",
+            "Statement availability: fiscal year ≤ calendar year − 1, and period_end + ~90 days ≤ valuation date (Yahoo restatement risk remains). ",
+            "Only the latest tip point attaches the current app tabs (including FCFE / two-stage DDM) and Session Rm."
+          ),
+          tags$li(tags$b("Strategy MOS / exposure: "), "Uses the Replay-model Fair Value, not the chart multi-select average. No Replay model = no strategy FV / MOS (DCF is not assumed)."),
+          tags$li(
+            tags$b("Historical Fundamental Validation (not a strategy backtest): "),
+            "Reports (1) next-period actual-price direction ", tags$code("R=(P_{t+1}-P_t)/P_t"),
+            " empirical frequency, plus measurable-tip next actual-price odds built from Replay FV × historical actual price (MOS) ",
+            "(expanding-window causal: Date_next ≤ tip only; no future-pair backfill; not a FV forecast); ",
+            "(2) whether price moved toward / away from Replay FV_t (Replay model; results change with that model) and the gap (P−FV)/FV. ",
+            "Price direction and valuation location are separate definitions. Default counts realized next periods only; expanding-window OOS hit rate is optional. ",
+            "If historical points used APP_DEFAULTS / Session / statutory tax, the summary lists defaults / fallbacks and the matching tabs. ",
+            "This block lives in sidebar Historical Fundamental Validation and is read separately from this page’s strategy NAV backtest."
+          ),
+          tags$li(
+            tags$b("Historical points vs tip: "),
+            "Historical points use then-available statements, ^TNX Rf, trailing realized benchmark Rm, Rolling β, and that day’s We/Wd; ",
+            "g is estimated from Revenue / NI / FCF growth through that year (else APP_DEFAULTS SGR; clamp < discount rate); ",
+            "forecast years n are fixed at APP_DEFAULTS$years; Rd / tax prefer Interest/Debt, Tax/Pretax; ",
+            "P/B uses Justified (ROE−g)/(Ke−g) (else APP_DEFAULTS pb_mid). Only the latest tip attaches current app tabs and Session Rm."
+          ),
+          tags$li(
+            tags$b("ADR / dual-class: "),
+            "Shares are aligned to quoted shares via current market cap ÷ price before Fair Value (the ratio is held fixed across fiscal years)."
+          ),
+          tags$li(
+            tags$b("Historical Fundamental Validation block: "),
+            "Same as above: odds + magnitude; read separately from this page’s strategy NAV trading backtest."
+          )
+        ),
+        tags$h5(tags$b("2. Data sources")),
+        tags$ul(
+          tags$li(tags$b("Price / benchmark: "), "Yahoo Finance (yfinance, auto_adjust); default benchmark SPY."),
+          tags$li(
+            tags$b("Statements (PIT approximation): "),
+            "Annual IS / BS / CF loaded in this Session; a valuation date uses fund_year ≤ calendar year − 1, ",
+            "and period_end + ~90 days ≤ valuation date. Yahoo may be restated, not as-filed SEC."
+          ),
+          tags$li(tags$b("Rf (historical points): "), "^TNX close on the rebalance date; Session / ~4% only if that fetch fails."),
+          tags$li(
+            tags$b("Rm (historical points): "),
+            "Trailing realized annualized total return of the benchmark (default SPY) through the rebalance date (prefer trailing 12 months, no look-ahead); not the Session expected premium. The tip uses Session Rm."
+          ),
+          tags$li(tags$b("Rolling β: "), "Each rebalance date estimates ~60 months of monthly returns vs SPY."),
+          tags$li(tags$b("We / Wd (historical points): "), "Rebalance-date shares × close and then-current Total Debt."),
+          tags$li(tags$b("Rd / Tax (historical points): "), "Uses Interest / Debt and Tax / Pretax when available; otherwise Session."),
+          tags$li(
+            tags$b("Valuation assumptions: "),
+            "Historical g / P/B are estimated from then-available statements; Ke / WACC are restated each quarter with Rolling β + that year’s Rf / structure. The tip attaches current tabs and Session Rm."
+          )
+        ),
+        tags$h5(tags$b("3. Calculation (PIT at the analysis frequency)")),
+        tags$ol(
+          tags$li("On a rebalance date: rebuild each model Fair Value with fund_year ≤ calendar year − 1; strategy FV = Replay-model single select (none = NA) → MOS = (FV−Price)/FV."),
+          tags$li("If the holding filter fails → Exp_A = Exp_B = 0 (both modes stay flat)."),
+          tags$li("If it passes, Exp_A follows lagged MOS mapping; Exp_B = (1−blend)×Exp_A + blend×(sentiment×max_exp)."),
+          tags$li("Daily: strategy NAV uses Exp × daily return; Buy&Hold is fully invested; cash return = 0; trading costs are not deducted."),
+          tags$li("The comparison window aligns from the first valid quarterly rebalance.")
+        ),
+        tags$h5(tags$b("4. Relative to Buy & Hold")),
+        tags$p(
+          style = "margin-bottom:0;",
+          "On up days, (1−Exp_A)×r is summed and split into cash drag / early exit / trim-when-rich; the sum is not the compounded ending-wealth gap (residual = ending gap − sum). ",
+          "Conclusions follow this run’s average exposure, flat days, and Filter-fail count — not a blanket “bull markets always lose” line."
+        )
+      ))
+    }
     tags$div(
       style = "font-size: 12.5px; line-height: 1.65; color: #333;",
       tags$p(
@@ -19326,12 +19653,13 @@ server <- function(input, output, session) {
         } else if (identical(rep_loc, "en")) {
           paste0(isolate(input$wacc_stage1), "% / ", isolate(input$wacc_stage2), "% (Two-Stage)")
         } else {
-          paste0(isolate(input$wacc_stage1), "% / ", isolate(input$wacc_stage2), "% (兩階段)")
+          paste0(isolate(input$wacc_stage1), "% / ", isolate(input$wacc_stage2), "% (Two-Stage)")
         }
 
         warn_msgs <- collect_fraud_warnings(
           isolate(d_cash_flow()), isolate(d_income_statement()), isolate(d_balance_sheet()),
-          industry_key = isolate(input$industry_choice)
+          industry_key = isolate(input$industry_choice),
+          locale = rep_loc
         )
         warn_msgs <- c(warn_msgs, isolate(parameter_assumptions()))
         fscore_info <- compute_report_f_score(
@@ -19350,7 +19678,8 @@ server <- function(input, output, session) {
         if (is.finite(pb_bvps_in) && pb_bvps_in > 0) eps_bv$bvps <- pb_bvps_in
 
         kpi_df <- build_report_kpi_df(
-          isolate(d_income_statement()), isolate(d_balance_sheet()), isolate(d_cash_flow())
+          isolate(d_income_statement()), isolate(d_balance_sheet()), isolate(d_cash_flow()),
+          locale = rep_loc
         )
         roe_pct <- NA_real_
         rev_g_pct <- NA_real_
@@ -19577,7 +19906,7 @@ server <- function(input, output, session) {
         tryCatch({
           grDevices::pdf(file, width = 8.27, height = 11.69)
           plot.new()
-          text(0.5, 0.6, "YNow 報告產出失敗", cex = 1.4)
+          text(0.5, 0.6, .loc_txt("YNow report failed", "YNow 報告產出失敗"), cex = 1.4)
           text(0.5, 0.45, paste(strwrap(e$message, 60), collapse = "\n"), cex = 0.8)
           grDevices::dev.off()
         }, error = function(e2) NULL)
@@ -19946,7 +20275,7 @@ server <- function(input, output, session) {
           options = list(
             noneSelectedText = tryCatch(
               ui_str("lab_im_chains_none", loc),
-              error = function(e) "全部產業鏈"
+              error = function(e) .loc_txt("All industry chains", "全部產業鏈")
             )
           )
         )
@@ -19973,7 +20302,7 @@ server <- function(input, output, session) {
           options = list(
             noneSelectedText = tryCatch(
               ui_str("lab_im_industries_none", loc),
-              error = function(e) "全部子產業"
+              error = function(e) .loc_txt("All sub-industries", "全部子產業")
             )
           )
         )
@@ -20011,7 +20340,7 @@ server <- function(input, output, session) {
           n_twse = n_twse, n_tpex = n_tpex, n_esb = n_esb, boards = board_txt
         ),
         error = function(e) sprintf(
-          "上市 %d／上櫃 %d／興櫃 %d（搜尋全納；績優板別＝%s）",
+          .loc_txt("TWSE %d / TPEx %d / Emerging %d (search includes all; Blue Chip boards=%s)", "上市 %d／上櫃 %d／興櫃 %d（搜尋全納；績優板別＝%s）"),
           n_twse, n_tpex, n_esb, board_txt
         )
       )
@@ -20033,13 +20362,13 @@ server <- function(input, output, session) {
         label <- tryCatch(
           .ynow_fmt_str(ui_str("lab_im_universe_us", loc), n_nas = n_nas, n_ny = n_ny),
           error = function(e) sprintf(
-            "美股主要上市（Nasdaq %d／NYSE %d；含 NYSE American）", n_nas, n_ny
+            .loc_txt("US primary listings (Nasdaq %d / NYSE %d; includes NYSE American)", "美股主要上市（Nasdaq %d／NYSE %d；含 NYSE American）"), n_nas, n_ny
           )
         )
       } else {
         label <- tryCatch(
           ui_str("lab_im_universe_us_fallback", loc),
-          error = function(e) "美股主要上市（Nasdaq＋NYSE＋NYSE American）"
+          error = function(e) .loc_txt("US primary listings (Nasdaq + NYSE + NYSE American)", "美股主要上市（Nasdaq＋NYSE＋NYSE American）")
         )
       }
     }
@@ -20050,24 +20379,24 @@ server <- function(input, output, session) {
       as.character(meta$source)[1]
     count_txt <- tryCatch(
       .ynow_fmt_str(ui_str("lab_im_universe_count", loc), label = label, n = n),
-      error = function(e) sprintf("%s · %d 檔", label, n)
+      error = function(e) sprintf(.loc_txt("%s · %d names", "%s · %d 檔"), label, n)
     )
     tags$div(
       class = "ynow-lab-im-universe-meta",
       tags$b(count_txt),
       tags$span(tryCatch(
         .ynow_fmt_str(ui_str("lab_im_universe_updated", loc), fetched = fetched),
-        error = function(e) sprintf(" · 更新於 %s", fetched)
+        error = function(e) sprintf(.loc_txt(" · updated %s", " · 更新於 %s"), fetched)
       )),
       if (n_un > 0L) tags$span(tryCatch(
         .ynow_fmt_str(ui_str("lab_im_universe_unmapped", loc), n = n_un),
-        error = function(e) sprintf(" · 未對應產業 %d 檔", n_un)
+        error = function(e) sprintf(.loc_txt(" · unmapped industry %d names", " · 未對應產業 %d 檔"), n_un)
       )) else NULL,
       if (nzchar(src)) tags$span(
         class = "ynow-lab-im-muted",
         tryCatch(
           .ynow_fmt_str(ui_str("lab_im_universe_source", loc), src = src),
-          error = function(e) sprintf(" · 來源 %s", src)
+          error = function(e) sprintf(.loc_txt(" · source %s", " · 來源 %s"), src)
         )
       ) else NULL
     )
@@ -20085,7 +20414,7 @@ server <- function(input, output, session) {
     }
     mode <- market_mode()
     loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "zh-TW")
-    msg <- if (identical(mode, "TW")) "更新台股上市／上櫃／興櫃名單…" else "更新美股主要上市名單…"
+    msg <- if (identical(mode, "TW")) .loc_txt("Updating TWSE / TPEx / Emerging lists…", "更新台股上市／上櫃／興櫃名單…") else .loc_txt("Updating US primary listing list…", "更新美股主要上市名單…")
     lab_im_universe_busy(TRUE)
     on.exit(tryCatch(lab_im_universe_busy(FALSE), error = function(e) NULL), add = TRUE)
     fetched <- withProgress(
@@ -20105,7 +20434,7 @@ server <- function(input, output, session) {
       return()
     }
     showNotification(
-      sprintf("已更新名單：%d 檔。", length(unique(fetched$ticker))),
+      sprintf(.loc_txt("List updated: %d names.", "已更新名單：%d 檔。"), length(unique(fetched$ticker))),
       type = "message", duration = 6
     )
     mm <- tryCatch(normalize_market_mode(mode), error = function(e) "US")
@@ -20733,9 +21062,9 @@ server <- function(input, output, session) {
     loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "zh-TW")
     empty_msg <- tryCatch(
       ui_str("lab_im_summary_empty", loc),
-      error = function(e) "目前複選下無產業／候選"
+      error = function(e) .loc_txt("No industries / candidates under the current multi-select.", "目前複選下無產業／候選")
     )
-    msg_col <- if (identical(loc, "en")) "Message" else "訊息"
+    msg_col <- if (identical(loc, "en")) "Message" else .loc_txt("Message", "訊息")
     scope <- .lab_im_method_scope_catalog()
     if (!is.data.frame(scope) || nrow(scope) == 0L) {
       return(ynow_sortable_datatable(
@@ -20930,7 +21259,7 @@ server <- function(input, output, session) {
         class = "ynow-lab-im-filter-count-label",
         tryCatch(
           ui_str("lab_im_filter_count_label", loc),
-          error = function(e) "目前篩選條件下池內股票數"
+          error = function(e) .loc_txt("Names in pool under current filters", "目前篩選條件下池內股票數")
         )
       ),
       tags$span(
@@ -20943,7 +21272,7 @@ server <- function(input, output, session) {
         class = "ynow-lab-im-filter-count-unit",
         tryCatch(
           ui_str("lab_im_filter_count_unit", loc),
-          error = function(e) "檔"
+          error = function(e) .loc_txt("names", "檔")
         )
       ),
       tags$span(
@@ -21007,19 +21336,19 @@ server <- function(input, output, session) {
       if (gate_on) {
         tryCatch(ui_str("lab_im_gate_on", loc_note), error = function(e) "F-Score≥7")
       } else {
-        tryCatch(ui_str("lab_im_gate_off", loc_note), error = function(e) "不設 F-Score 門檻")
+        tryCatch(ui_str("lab_im_gate_off", loc_note), error = function(e) .loc_txt("No F-Score gate", "不設 F-Score 門檻"))
       },
       sep,
       if (eq_on) {
-        tryCatch(ui_str("lab_im_eq_on", loc_note), error = function(e) "盈餘品質通過")
+        tryCatch(ui_str("lab_im_eq_on", loc_note), error = function(e) .loc_txt("Earnings quality pass", "盈餘品質通過"))
       } else {
-        tryCatch(ui_str("lab_im_eq_off", loc_note), error = function(e) "不過濾盈餘品質")
+        tryCatch(ui_str("lab_im_eq_off", loc_note), error = function(e) .loc_txt("Earnings quality not filtered", "不過濾盈餘品質"))
       },
       sep,
       if (no_alert_on) {
-        tryCatch(ui_str("lab_im_no_alert_on", loc_note), error = function(e) "無財報警訊")
+        tryCatch(ui_str("lab_im_no_alert_on", loc_note), error = function(e) .loc_txt("No FS alerts", "無財報警訊"))
       } else {
-        tryCatch(ui_str("lab_im_no_alert_off", loc_note), error = function(e) "不過濾財報警訊")
+        tryCatch(ui_str("lab_im_no_alert_off", loc_note), error = function(e) .loc_txt("FS alerts not filtered", "不過濾財報警訊"))
       }
     )
     if (n_eval == 0L) {
@@ -21196,7 +21525,7 @@ server <- function(input, output, session) {
       showNotification(
         tryCatch(
           sprintf(ui_str("lab_im_ind_mcap_refresh_done", loc), n_ch),
-          error = function(e) sprintf("已更新產業鏈排名（%d 條）。", n_ch)
+          error = function(e) sprintf(.loc_txt("Industry-chain ranking updated (%d chains).", "已更新產業鏈排名（%d 條）。"), n_ch)
         ),
         type = "message",
         duration = 6
@@ -21619,7 +21948,7 @@ server <- function(input, output, session) {
       return(tags$p(
         style = "color:#888; font-size:12.5px; margin:0 0 8px 0;",
         tryCatch(ui_str("lab_im_ind_mcap_waiting", loc),
-                 error = function(e) "尚無預設排名。請按「更新排名」。")
+                 error = function(e) .loc_txt("No default ranking yet. Click Update ranking.", "尚無預設排名。請按「更新排名」。"))
       ))
     }
     if (isTRUE(board$from_snapshot)) {
@@ -21627,7 +21956,7 @@ server <- function(input, output, session) {
       at_bit <- if (nzchar(at) && !is.na(at)) {
         tryCatch(
           sprintf(ui_str("lab_im_ind_mcap_snap_at", loc), at),
-          error = function(e) sprintf("（資料時間 %s）", at)
+          error = function(e) sprintf(.loc_txt(" (as of %s)", "（資料時間 %s）"), at)
         )
       } else {
         ""
@@ -21640,14 +21969,14 @@ server <- function(input, output, session) {
             as.integer(board$n_show), at_bit
           ),
           error = function(e) sprintf(
-            "預設排名：%d 條產業鏈%s，尚無市值加權估值漲幅。等待背景重算，或按「更新排名」。",
+            .loc_txt("Default ranking: %d industry chains%s, no mcap-weighted valuation upside yet. Waiting for background refresh, or click Update ranking.", "預設排名：%d 條產業鏈%s，尚無市值加權估值漲幅。等待背景重算，或按「更新排名」。"),
             as.integer(board$n_show), at_bit
           )
         )
         if (busy) {
           busy_txt <- tryCatch(
             ui_str("lab_im_ind_mcap_refresh_busy", loc),
-            error = function(e) "產業鏈排名更新進行中…"
+            error = function(e) .loc_txt("Industry-chain ranking refresh already running…", "產業鏈排名更新進行中…")
           )
           txt <- paste0(txt, " ", busy_txt)
         }
@@ -21659,14 +21988,14 @@ server <- function(input, output, session) {
           as.integer(board$n_show), at_bit
         ),
         error = function(e) sprintf(
-          "預設排名：%d 條產業鏈%s。按「更新排名」可重算最新版。",
+          .loc_txt("Default ranking: %d industry chains%s. Click Update ranking to recompute.", "預設排名：%d 條產業鏈%s。按「更新排名」可重算最新版。"),
           as.integer(board$n_show), at_bit
         )
       )
       if (busy) {
         busy_txt <- tryCatch(
           ui_str("lab_im_ind_mcap_refresh_busy", loc),
-          error = function(e) "產業鏈排名更新進行中…"
+          error = function(e) .loc_txt("Industry-chain ranking refresh already running…", "產業鏈排名更新進行中…")
         )
         txt <- paste0(txt, " ", busy_txt)
       }
@@ -21677,14 +22006,14 @@ server <- function(input, output, session) {
         style = "color:#555; font-size:12.5px; margin:0 0 8px 0;",
         tryCatch(
           ui_str("lab_im_ind_mcap_refresh_busy", loc),
-          error = function(e) "產業鏈排名更新進行中…"
+          error = function(e) .loc_txt("Industry-chain ranking refresh already running…", "產業鏈排名更新進行中…")
         )
       ))
     }
     tags$p(
       style = "color:#888; font-size:12.5px; margin:0 0 8px 0;",
       tryCatch(ui_str("lab_im_ind_mcap_waiting", loc),
-               error = function(e) "尚無預設排名。開啟股海淘金會自動計算，或按「更新排名」。")
+               error = function(e) .loc_txt("No default ranking yet. Opening Stock Prospecting calculates it, or click Update ranking.", "尚無預設排名。開啟股海淘金會自動計算，或按「更新排名」。"))
     )
   })
 
@@ -21724,10 +22053,10 @@ server <- function(input, output, session) {
     req(identical(.ynow_sidebar_tab(), "bluechip"))
     board <- .lab_im_ind_mcap_board()
     loc <- board$loc %||% "zh-TW"
-    msg_col <- if (identical(loc, "en")) "Message" else "訊息"
+    msg_col <- if (identical(loc, "en")) "Message" else .loc_txt("Message", "訊息")
     if (isTRUE(board$waiting)) {
       msg <- tryCatch(ui_str("lab_im_ind_mcap_waiting", loc),
-                      error = function(e) "尚無預設排名。開啟股海淘金會自動計算，或按「更新排名」。")
+                      error = function(e) .loc_txt("No default ranking yet. Opening Stock Prospecting calculates it, or click Update ranking.", "尚無預設排名。開啟股海淘金會自動計算，或按「更新排名」。"))
       return(ynow_sortable_datatable(
         stats::setNames(data.frame(msg, stringsAsFactors = FALSE), msg_col),
         locale = loc
@@ -21740,7 +22069,7 @@ server <- function(input, output, session) {
           ui_str("lab_im_ind_mcap_empty", loc),
           as.integer(board$n_qual %||% 0L), as.integer(board$n_eval %||% 0L)
         ),
-        error = function(e) "尚無產業鏈列可顯示。"
+        error = function(e) .loc_txt("No industry-chain rows to show.", "尚無產業鏈列可顯示。")
       )
       return(ynow_sortable_datatable(
         stats::setNames(data.frame(msg, stringsAsFactors = FALSE), msg_col),
@@ -21754,7 +22083,7 @@ server <- function(input, output, session) {
     req(identical(.ynow_sidebar_tab(), "bluechip"))
     loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "zh-TW")
     # msg_col / Ajax keys: leave for sibling tn/7 DT fix — only swap cell copy here.
-    msg_col <- if (identical(loc, "en")) "Message" else "訊息"
+    msg_col <- if (identical(loc, "en")) "Message" else .loc_txt("Message", "訊息")
     scores <- lab_im_scores()
     rank_mode_lb <- lab_normalize_pool_rank_mode(input$lab_im_pool_rank %||% "mcap")
     concept_keys_lb <- as.character(input$lab_im_concepts %||% character(0))
@@ -21767,7 +22096,7 @@ server <- function(input, output, session) {
         )
       } else {
         tryCatch(ui_str("lab_im_lb_none", loc),
-                 error = function(e) "（尚無績優排行 — 請先按「搜尋績優股」）")
+                 error = function(e) .loc_txt("(No Stock Prospecting ranking yet — open Stock Prospecting or press Search Blue Chips)", "（尚無績優排行 — 請先按「搜尋績優股」）"))
       }
       return(ynow_sortable_datatable(
         stats::setNames(data.frame(msg, stringsAsFactors = FALSE), msg_col),
@@ -21785,8 +22114,8 @@ server <- function(input, output, session) {
           n = as.integer(n_scored), pass = as.integer(n_pass)
         ),
         error = function(e) paste0(
-          "評估有 ", n_scored, " 檔（F-Score≥7 通過 ", n_pass, "），",
-          "但目前複選條件下明細為空。"
+          .loc_txt("Evaluated ", "評估有 "), n_scored, .loc_txt(" names (F-Score≥7 pass ", " 檔（F-Score≥7 通過 "), n_pass, .loc_txt("), ", "），"),
+          .loc_txt("but Detail is empty under the current filters.", "但目前複選條件下明細為空。")
         )
       )
       return(ynow_sortable_datatable(
@@ -21852,11 +22181,11 @@ server <- function(input, output, session) {
           as.integer(nrow(merged)), as.integer(n_up), as.integer(n_f7), as.integer(nrow(pool))
         ),
         error = function(e) paste0(
-          "前十名尚無列可顯示。已評估 ", nrow(merged),
-          " 檔；能量到年化漲幅 ", n_up,
-          "；F-Score≥7 通過 ", n_f7,
-          "；目前勾選條件下合格 ", nrow(pool),
-          "。說明：N 是分析後顯示上限；前十名只從「合格者」取最多 10 檔，不會補足到 10。"
+          .loc_txt("Top 10 has no rows yet. Evaluated ", "前十名尚無列可顯示。已評估 "), nrow(merged),
+          .loc_txt(" names; annualized upside available for ", " 檔；能量到年化漲幅 "), n_up,
+          .loc_txt("; F-Score≥7 pass ", "；F-Score≥7 通過 "), n_f7,
+          .loc_txt("; qualified under current filters ", "；目前勾選條件下合格 "), nrow(pool),
+          .loc_txt(". Note: N is the post-analysis display cap; Top 10 takes at most 10 qualified names and does not pad to 10.", "。說明：N 是分析後顯示上限；前十名只從「合格者」取最多 10 檔，不會補足到 10。")
         )
       )
       return(ynow_sortable_datatable(
@@ -21947,7 +22276,7 @@ server <- function(input, output, session) {
           as.integer(n_show), as.integer(n_qual), as.integer(n_eval)
         ),
         error = function(e) sprintf(
-          "選定產業內前十名顯示 %d／10（合格 %d／已評估 %d）。產業內排名自該產業第 1 名起算；不足不湊滿。",
+          .loc_txt("Top 10 in selected industries shows %d/10 (qualified %d / evaluated %d). Industry rank starts at 1 within each industry; shortfalls are not padded.", "選定產業內前十名顯示 %d／10（合格 %d／已評估 %d）。產業內排名自該產業第 1 名起算；不足不湊滿。"),
           as.integer(n_show), as.integer(n_qual), as.integer(n_eval)
         )
       )
@@ -21958,7 +22287,7 @@ server <- function(input, output, session) {
           as.integer(n_show), as.integer(n_qual), as.integer(n_eval)
         ),
         error = function(e) sprintf(
-          "價值低估前十名顯示 %d／10（合格 %d／已評估 %d）。依推薦主模型總潛在漲幅（FV vs 市價）排序；年化漲幅僅供對照。",
+          .loc_txt("Most undervalued Top 10 shows %d/10 (qualified %d / evaluated %d). Sorted by total FV–price gap (primary model); annualized upside is shown for reference.", "價值低估前十名顯示 %d／10（合格 %d／已評估 %d）。依推薦主模型總潛在漲幅（FV vs 市價）排序；年化漲幅僅供對照。"),
           as.integer(n_show), as.integer(n_qual), as.integer(n_eval)
         )
       )
@@ -21966,7 +22295,7 @@ server <- function(input, output, session) {
       txt <- tryCatch(
         sprintf(ui_str("lab_im_lb_status", loc), as.integer(n_show), as.integer(n_qual), as.integer(n_eval)),
         error = function(e) sprintf(
-          "前十名顯示 %d／10（合格 %d／已評估 %d）。N＝顯示上限；前十名只取合格者最多 10 檔，不會為湊滿 10 而另抽樣。",
+          .loc_txt("Top 10 shows %d/10 (qualified %d / evaluated %d). N is the display cap; Top 10 takes at most 10 qualified names and does not resample to fill 10.", "前十名顯示 %d／10（合格 %d／已評估 %d）。N＝顯示上限；前十名只取合格者最多 10 檔，不會為湊滿 10 而另抽樣。"),
           as.integer(n_show), as.integer(n_qual), as.integer(n_eval)
         )
       )
@@ -21981,11 +22310,11 @@ server <- function(input, output, session) {
   output$lab_im_table <- DT::renderDT({
     req(identical(.ynow_sidebar_tab(), "bluechip"))
     loc <- tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "zh-TW")
-    msg_col <- if (identical(loc, "en")) "Message" else "訊息"
+    msg_col <- if (identical(loc, "en")) "Message" else .loc_txt("Message", "訊息")
     catlg <- tryCatch(lab_im_catalog(), error = function(e) NULL)
     if (!is.data.frame(catlg) || nrow(catlg) == 0) {
       msg <- tryCatch(ui_str("lab_im_detail_waiting", loc),
-                      error = function(e) "尚未評估。請按「搜尋績優股」；明細最多顯示宇宙檔數 N 檔合格列（條件不足時不湊滿）。")
+                      error = function(e) .loc_txt("No evaluation yet. Press Search Blue Chips; Detail shows at most Universe size (N) qualified rows (shortfalls are not padded).", "尚未評估。請按「搜尋績優股」；明細最多顯示宇宙檔數 N 檔合格列（條件不足時不湊滿）。"))
       return(ynow_sortable_datatable(
         stats::setNames(data.frame(msg, stringsAsFactors = FALSE), msg_col),
         locale = loc
@@ -22024,10 +22353,10 @@ server <- function(input, output, session) {
       scores <- lab_im_scores()
       msg <- if (is.null(scores) || !is.data.frame(scores) || nrow(scores) == 0) {
         tryCatch(ui_str("lab_im_detail_waiting", loc),
-                 error = function(e) "尚未評估。請按「搜尋績優股」；明細最多顯示宇宙檔數 N 檔合格列（條件不足時不湊滿）。")
+                 error = function(e) .loc_txt("No evaluation yet. Press Search Blue Chips; Detail shows at most Universe size (N) qualified rows (shortfalls are not padded).", "尚未評估。請按「搜尋績優股」；明細最多顯示宇宙檔數 N 檔合格列（條件不足時不湊滿）。"))
       } else {
         tryCatch(ui_str("lab_im_detail_no_match", loc),
-                 error = function(e) "沒有符合篩選的已評估列。可放寬產業／模型，或重新評估。")
+                 error = function(e) .loc_txt("No evaluated rows match the filters. Widen industry / model filters, or re-run Search.", "沒有符合篩選的已評估列。可放寬產業／模型，或重新評估。"))
       }
       return(ynow_sortable_datatable(
         stats::setNames(data.frame(msg, stringsAsFactors = FALSE), msg_col),
@@ -22046,7 +22375,7 @@ server <- function(input, output, session) {
         stats::setNames(
           data.frame(
             tryCatch(ui_str("lab_im_detail_no_qual", loc),
-                     error = function(e) "目前勾選條件下尚無合格列可顯示（不會為湊滿 N 而另抽樣）。"),
+                     error = function(e) .loc_txt("No qualified rows under the current filters (shortfalls are not padded).", "目前勾選條件下尚無合格列可顯示（不會為湊滿 N 而另抽樣）。")),
             stringsAsFactors = FALSE
           ),
           msg_col
@@ -22107,7 +22436,7 @@ server <- function(input, output, session) {
   lab_im_detail_export_df <- function() {
     catlg <- tryCatch(lab_im_catalog(), error = function(e) NULL)
     if (is.null(catlg) || !is.data.frame(catlg) || nrow(catlg) == 0) {
-      return(data.frame(訊息 = "無目錄"))
+      return(data.frame(訊息 = .loc_txt("No catalog", "無目錄")))
     }
     merged <- lab_merge_catalog_scores(
       catlg,
@@ -22131,7 +22460,7 @@ server <- function(input, output, session) {
       merged <- lab_filter_df_by_concept_keys(merged, concept_keys_ex, market_mode = mm_ex)
     }
     if (nrow(merged) == 0) {
-      return(data.frame(訊息 = "目前篩選下無已評估明細列（請先按「搜尋績優股」）"))
+      return(data.frame(訊息 = .loc_txt("No evaluated Detail rows under current filters (press Search Blue Chips first)", "目前篩選下無已評估明細列（請先按「搜尋績優股」）")))
     }
     display_n <- lab_resolve_im_max_n(
       isolate(input$lab_im_max_n),
@@ -22145,7 +22474,7 @@ server <- function(input, output, session) {
       no_alert = isTRUE(isolate(input$lab_im_no_alert))
     )
     if (is.null(merged) || nrow(merged) == 0L) {
-      return(data.frame(訊息 = "目前勾選條件下尚無合格明細列（不足不湊滿）"))
+      return(data.frame(訊息 = .loc_txt("No qualified Detail rows under current filters (shortfalls are not padded)", "目前勾選條件下尚無合格明細列（不足不湊滿）")))
     }
     yahoo_nm <- if ("company_name" %in% names(merged)) merged$company_name else NA_character_
     data.frame(
@@ -22200,24 +22529,28 @@ server <- function(input, output, session) {
       fetched <- if (is.null(meta)) "—" else lab_format_fetched_at(meta$fetched_at)
       src <- if (is.null(meta)) "" else as.character(meta$source %||% "")[1]
       n_un <- if (is.null(meta)) 0L else as.integer(meta$n_unmapped %||% 0L)
-      all_ind <- unname(lab_industry_picker_choices())
+      all_ind <- unname(lab_industry_picker_choices(isolate(ui_locale())))
       ind_sel <- lab_normalize_multi_filter(isolate(lab_im_industry_filter()))
       ind_txt <- if (!length(ind_sel) || (length(all_ind) > 0 && setequal(ind_sel, all_ind))) {
-        sprintf("全部產業（%d）", length(all_ind))
+        sprintf(.loc_txt("All industries (%d)", "全部產業（%d）"), length(all_ind))
       } else {
+        loc_lab <- isolate(ui_locale())
         labs <- vapply(ind_sel, function(k) {
-          if (identical(k, LAB_UNMAPPED_KEY)) LAB_UNMAPPED_LABEL else
-            as.character(industry_labels[k] %||% k)[1]
+          if (identical(k, LAB_UNMAPPED_KEY)) {
+            if (identical(loc_lab, "en")) "Unmapped industry" else LAB_UNMAPPED_LABEL
+          } else {
+            tryCatch(industry_label(k, locale = loc_lab), error = function(e) k)
+          }
         }, character(1))
-        paste(labs, collapse = "、")
+        paste(labs, collapse = if (identical(loc_lab, "en")) ", " else "、")
       }
       meth_sel <- lab_order_methods_like_sidebar(
         lab_normalize_multi_filter(isolate(input$lab_im_methods))
       )
       meth_txt <- if (!length(meth_sel)) {
-        "不過濾"
+        .loc_txt("No filter", "不過濾")
       } else {
-        paste(unname(LAB_METHOD_LABELS[meth_sel]), collapse = "、")
+        paste(unname(lab_method_labels(isolate(ui_locale()))[meth_sel]), collapse = if (identical(isolate(ui_locale()), "en")) ", " else "、")
       }
       eq_on <- isTRUE(isolate(input$lab_im_eq_only))
       gate_on <- isTRUE(isolate(input$lab_im_gate_only))
@@ -22226,7 +22559,7 @@ server <- function(input, output, session) {
       max_n_label <- lab_resolve_im_max_n_label(isolate(input$lab_im_max_n), isolate(input$lab_im_max_n_custom))
       eval_n <- lab_resolve_im_eval_n(max_n)
       rank_mode <- lab_normalize_pool_rank_mode(isolate(input$lab_im_pool_rank %||% "mcap"))
-      rank_choices <- lab_im_pool_rank_choices("zh-TW")
+      rank_choices <- lab_im_pool_rank_choices(isolate(ui_locale()))
       rank_mode_label <- {
         hit <- names(rank_choices)[match(rank_mode, unname(rank_choices))]
         if (length(hit) == 1L && !is.na(hit) && nzchar(hit)) hit else rank_mode
@@ -22245,11 +22578,17 @@ server <- function(input, output, session) {
         data.frame()
       }
       sm <- tryCatch(
-        lab_method_group_summary(filtered, include_all = TRUE),
+        lab_method_group_summary(filtered, include_all = TRUE, locale = isolate(ui_locale())),
         error = function(e) NULL
       )
       if (!is.null(sm) && nrow(sm) > 0 && "method_key" %in% names(sm)) {
-        sm <- sm[, c("建議評價方法", "產業數", "候選檔數"), drop = FALSE]
+        loc_ex <- tryCatch(normalize_ui_locale(isolate(ui_locale())), error = function(e) "en")
+        want_ex <- if (identical(loc_ex, "en")) {
+          c("Suggested valuation method", "Industries", "Candidates")
+        } else {
+          c("建議評價方法", "產業數", "候選檔數")
+        }
+        sm <- sm[, intersect(want_ex, names(sm)), drop = FALSE]
       }
       lb <- NULL
       if (isTRUE(evaluated)) {
@@ -22283,10 +22622,10 @@ server <- function(input, output, session) {
           )
         }
         if (is.null(lb) || !nrow(lb)) {
-          lb <- data.frame(訊息 = "尚無符合目前排行門檻的列（或目前篩選為空）")
+          lb <- data.frame(訊息 = .loc_txt("No rows meet the current ranking thresholds (or filters are empty)", "尚無符合目前排行門檻的列（或目前篩選為空）"))
         }
       } else {
-        lb <- data.frame(訊息 = "尚未評估")
+        lb <- data.frame(訊息 = .loc_txt("Not evaluated yet", "尚未評估"))
       }
       detail <- lab_im_detail_export_df()
       tks <- if (is.data.frame(detail) && "代號" %in% names(detail)) {
@@ -22296,42 +22635,57 @@ server <- function(input, output, session) {
       }
       tks <- tks[nzchar(tks)]
       hdr <- c(
-        "# Blue Chip 美股績優篩選 — 本頁報告",
+        .loc_txt("# Blue Chip screen — page report", "# Blue Chip 美股績優篩選 — 本頁報告"),
         "",
-        sprintf("- 匯出時間：%s", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
-        sprintf("- 宇宙：美股主要上市 · %d 檔 · 更新於 %s%s",
+        sprintf(.loc_txt("- Exported: %s", "- 匯出時間：%s"), format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z")),
+        sprintf(.loc_txt("- Universe: US primary listings · %d names · updated %s%s", "- 宇宙：美股主要上市 · %d 檔 · 更新於 %s%s"),
                 n_uni, fetched,
-                if (nzchar(src)) paste0(" · 來源 ", src) else ""),
-        sprintf("- 未對應產業：%d 檔", n_un),
-        sprintf("- 產業：%s", ind_txt),
-        sprintf("- 模型：%s", meth_txt),
-        sprintf("- 盈餘品質過濾：%s", if (eq_on) "開" else "關"),
-        sprintf("- Piotroski 高門檻過濾（F-Score≥7）：%s", if (gate_on) "開" else "關"),
-        sprintf("- 無財報警訊過濾：%s", if (no_alert_on) "開" else "關"),
-        sprintf("- 候選截斷邏輯 lab_im_pool_rank：%s", rank_mode_label %||% rank_mode),
-        sprintf("- 宇宙檔數（N／顯示上限）lab_im_max_n：%s", max_n_label),
+                if (nzchar(src)) paste0(.loc_txt(" · source ", " · 來源 "), src) else ""),
+        sprintf(.loc_txt("- Unmapped industry: %d names", "- 未對應產業：%d 檔"), n_un),
+        sprintf(.loc_txt("- Industries: %s", "- 產業：%s"), ind_txt),
+        sprintf(.loc_txt("- Models: %s", "- 模型：%s"), meth_txt),
+        sprintf(.loc_txt("- Earnings-quality filter: %s", "- 盈餘品質過濾：%s"), if (eq_on) .loc_txt("On", "開") else .loc_txt("Off", "關")),
+        sprintf(.loc_txt("- Piotroski high gate (F-Score≥7): %s", "- Piotroski 高門檻過濾（F-Score≥7）：%s"), if (gate_on) .loc_txt("On", "開") else .loc_txt("Off", "關")),
+        sprintf(.loc_txt("- No FS-alert filter: %s", "- 無財報警訊過濾：%s"), if (no_alert_on) .loc_txt("On", "開") else .loc_txt("Off", "關")),
+        sprintf(.loc_txt("- Candidate truncate lab_im_pool_rank: %s", "- 候選截斷邏輯 lab_im_pool_rank：%s"), rank_mode_label %||% rank_mode),
+        sprintf(.loc_txt("- Universe size (N / display cap) lab_im_max_n: %s", "- 宇宙檔數（N／顯示上限）lab_im_max_n：%s"), max_n_label),
         sprintf(
-          "- 評估檔數（撈取）lab_resolve_im_eval_n：%s",
-          if (is.finite(eval_n)) as.character(eval_n) else "全部"
+          .loc_txt("- Eval count lab_resolve_im_eval_n: %s", "- 評估檔數（撈取）lab_resolve_im_eval_n：%s"),
+          if (is.finite(eval_n)) as.character(eval_n) else .loc_txt("All", "全部")
         ),
-        sprintf("- 評估狀態：%s", if (evaluated) sprintf("已評估 %d 檔", nrow(scores)) else "尚未評估"),
-        sprintf("- 本頁代號數：%d", length(tks)),
-        sprintf("- 本頁代號：%s", if (length(tks)) paste(tks, collapse = ", ") else "（無）"),
+        sprintf(.loc_txt("- Eval status: %s", "- 評估狀態：%s"), if (evaluated) sprintf(.loc_txt("evaluated %d names", "已評估 %d 檔"), nrow(scores)) else .loc_txt("Not evaluated yet", "尚未評估")),
+        sprintf(.loc_txt("- Tickers on this page: %d", "- 本頁代號數：%d"), length(tks)),
+        sprintf(.loc_txt("- Tickers on this page: %s", "- 本頁代號：%s"), if (length(tks)) paste(tks, collapse = ", ") else .loc_txt("(none)", "（無）")),
         "",
         if (is.finite(max_n)) {
           paste0(
-            "宇宙依市場模式（美股 Nasdaq／NYSE 主要上市／台股上市＋上櫃；搜尋另含興櫃但不納入績優）。",
-            "先對宇宙池套用「候選截斷邏輯」全市排序／篩選，再取評估檔數 eval_n 的前段（市值／概念股／近一年漲幅／隨機；市值缺值則改依代號排序；近一年漲幅在全市場過大時可能先做 Yahoo 成本預篩）；",
-            "N＝分析後顯示上限；明細／排行自合格池取至多 N 檔，條件不足時不湊滿；排行榜＝同一批合格者最多 Top 10",
-            if (gate_on) "（目前 Piotroski 高門檻開：F-Score≥7）" else "（目前不設 F-Score 門檻）",
-            "；合格不足 10 時不湊滿。"
+            .loc_txt(
+              "Universe follows market mode (US Nasdaq/NYSE primary listings / TW TWSE+TPEx; Search also includes Emerging but Blue Chip does not). ",
+              "宇宙依市場模式（美股 Nasdaq／NYSE 主要上市／台股上市＋上櫃；搜尋另含興櫃但不納入績優）。"
+            ),
+            .loc_txt(
+              "Candidate truncate ranks/filters the universe, then takes the first eval_n names (mcap / concept / 1Y return / random; missing mcap falls back to ticker order; 1Y return may Yahoo-prefilter when the full market is large). ",
+              "先對宇宙池套用「候選截斷邏輯」全市排序／篩選，再取評估檔數 eval_n 的前段（市值／概念股／近一年漲幅／隨機；市值缺值則改依代號排序；近一年漲幅在全市場過大時可能先做 Yahoo 成本預篩）；"
+            ),
+            .loc_txt(
+              "N is the post-analysis display cap; Detail / ranking take at most N qualified names and do not pad shortfalls; leaderboard = the same qualified set, Top 10 at most",
+              "N＝分析後顯示上限；明細／排行自合格池取至多 N 檔，條件不足時不湊滿；排行榜＝同一批合格者最多 Top 10"
+            ),
+            if (gate_on) .loc_txt(" (Piotroski high gate on: F-Score≥7)", "（目前 Piotroski 高門檻開：F-Score≥7）") else .loc_txt(" (no F-Score gate)", "（目前不設 F-Score 門檻）"),
+            .loc_txt("; fewer than 10 qualified names are not padded.", "；合格不足 10 時不湊滿。")
           )
         } else {
           paste0(
-            "宇宙依市場模式（美股 Nasdaq／NYSE 主要上市／台股上市＋上櫃；搜尋另含興櫃但不納入績優）。",
-            "本次選「全部」：先套用候選截斷邏輯後評估篩選後全部候選（全市場過大時先預篩）；明細＝全部合格列；排行榜＝同一批合格者最多 Top 10",
-            if (gate_on) "（目前 Piotroski 高門檻開：F-Score≥7）" else "（目前不設 F-Score 門檻）",
-            "；合格不足 10 時不湊滿。"
+            .loc_txt(
+              "Universe follows market mode (US Nasdaq/NYSE primary listings / TW TWSE+TPEx; Search also includes Emerging but Blue Chip does not). ",
+              "宇宙依市場模式（美股 Nasdaq／NYSE 主要上市／台股上市＋上櫃；搜尋另含興櫃但不納入績優）。"
+            ),
+            .loc_txt(
+              "All selected: after candidate truncate, evaluate every remaining candidate (Yahoo-prefilter when the full market is large); Detail = all qualified rows; leaderboard = the same qualified set, Top 10 at most",
+              "本次選「全部」：先套用候選截斷邏輯後評估篩選後全部候選（全市場過大時先預篩）；明細＝全部合格列；排行榜＝同一批合格者最多 Top 10"
+            ),
+            if (gate_on) .loc_txt(" (Piotroski high gate on: F-Score≥7)", "（目前 Piotroski 高門檻開：F-Score≥7）") else .loc_txt(" (no F-Score gate)", "（目前不設 F-Score 門檻）"),
+            .loc_txt("; fewer than 10 qualified names are not padded.", "；合格不足 10 時不湊滿。")
           )
         }
       )
@@ -22702,7 +23056,7 @@ server <- function(input, output, session) {
         ui_str("lab_cluster_note_search_datalimited", loc),
         error = function(e) {
           if (identical(loc, "zh-TW")) {
-            "Search 代號為資料受限（財報屬性或 Clustering 比率不足）：請交叉閱讀完整財報，勿只依雷達／分群距離。"
+            .loc_txt("Search ticker is Data-limited (fundamental profile and/or sparse cluster ratios): cross-read the full statements; do not rely on radar/cluster distance alone.", "Search 代號為資料受限（財報屬性或 Clustering 比率不足）：請交叉閱讀完整財報，勿只依雷達／分群距離。")
           } else {
             "Search ticker is Data-limited (fundamental profile and/or sparse cluster ratios): cross-read the full statements; do not rely on radar/cluster distance alone."
           }
@@ -22715,7 +23069,7 @@ server <- function(input, output, session) {
         error = function(e) {
           if (identical(loc, "zh-TW")) {
             sprintf(
-              "宇宙中有 %d 檔比率特徵不足（資料受限）；表內／雷達數值可能含中位數補值，請交叉閱讀財報。",
+              .loc_txt("%d names have sparse ratios (Data-limited); table/radar values may include median imputation — cross-read statements.", "宇宙中有 %d 檔比率特徵不足（資料受限）；表內／雷達數值可能含中位數補值，請交叉閱讀財報。"),
               as.integer(n_sparse)
             )
           } else {
@@ -22801,7 +23155,7 @@ server <- function(input, output, session) {
       search_is_fallback = search_fallback,
       locale = loc
     )
-    cov_col <- if (identical(loc, "zh-TW")) "資料覆蓋" else "Coverage"
+    cov_col <- if (identical(loc, "zh-TW")) .loc_txt("Coverage", "資料覆蓋") else "Coverage"
     df[[cov_col]] <- cov_lab
     cols <- intersect(
       c(
@@ -22846,7 +23200,7 @@ server <- function(input, output, session) {
     if (!nzchar(tk)) {
       return(tags$div(
         class = "alert alert-warning", style = "padding:6px 10px; margin:4px 0;",
-        "尚未設定主頁代號，請至主頁輸入 Ticker / Stock Code。"
+        .loc_txt("No home ticker yet. Enter Ticker / Stock Code on Home.", "尚未設定主頁代號，請至主頁輸入 Ticker / Stock Code。")
       ))
     }
     tags$div(
@@ -22863,7 +23217,7 @@ server <- function(input, output, session) {
       return()
     }
     res <- withProgress(
-      message = paste0("正在向 SEC 擷取 ", tk, " ", form, " 財報附註..."),
+      message = paste0(.loc_txt("Fetching SEC notes for ", "正在向 SEC 擷取 "), tk, " ", form, .loc_txt(" …", " 財報附註...")),
       value = 0.3, {
         out <- cached_fetch_sec_report_notes(tk, form)
         incProgress(0.6)
@@ -22873,7 +23227,7 @@ server <- function(input, output, session) {
     lab_sec_result(res)
     if (!isTRUE(res$ok)) {
       showNotification(
-        paste0("擷取失敗：", res$error %||% "未知錯誤"),
+        paste0(.loc_txt("Fetch failed: ", "擷取失敗："), res$error %||% .loc_txt("unknown error", "未知錯誤")),
         type = "error", duration = 10
       )
     }
@@ -22932,12 +23286,12 @@ server <- function(input, output, session) {
   output$lab_sec_meta <- renderUI({
     res <- lab_sec_result()
     if (is.null(res)) {
-      return(div(style = "color:#888;", "尚未查詢。按「擷取財報附註」以取得主頁代號的最新財報附註。"))
+      return(div(style = "color:#888;", .loc_txt("Not queried yet. Click Fetch statement notes for the latest notes of the home ticker.", "尚未查詢。按「擷取財報附註」以取得主頁代號的最新財報附註。")))
     }
     if (!isTRUE(res$ok)) {
       return(div(
         class = "alert alert-danger",
-        tags$b("擷取失敗："), res$error %||% "未知錯誤"
+        tags$b(.loc_txt("Fetch failed: ", "擷取失敗：")), res$error %||% .loc_txt("unknown error", "未知錯誤")
       ))
     }
     n_total <- length(res$short_names)
@@ -22945,46 +23299,46 @@ server <- function(input, output, session) {
     n_shown <- length(lab_sec_filtered_idx())
     kw <- trimws(as.character(lab_sec_keyword_q() %||% "")[1])
     shown_label <- if (nzchar(kw) || isTRUE(input$lab_sec_important_only)) {
-      paste0(n_total, "（重要 ", n_imp, "；目前顯示 ", n_shown, "）")
+      paste0(n_total, .loc_txt("(important ", "（重要 "), n_imp, .loc_txt("; showing ", "；目前顯示 "), n_shown, .loc_txt(")", "）"))
     } else {
-      paste0(n_total, "（重要 ", n_imp, "）")
+      paste0(n_total, .loc_txt("(important ", "（重要 "), n_imp, .loc_txt(")", "）"))
     }
     box(
-      width = 12, status = "success", solidHeader = TRUE, title = "財報資訊",
+      width = 12, status = "success", solidHeader = TRUE, title = .loc_txt("Filing info", "財報資訊"),
       tags$table(
         class = "table table-condensed",
-        tags$tr(tags$td(tags$b("公司")), tags$td(res$company)),
-        tags$tr(tags$td(tags$b("財報類型")), tags$td(res$form)),
-        tags$tr(tags$td(tags$b("申報日")), tags$td(res$filing_date)),
-        tags$tr(tags$td(tags$b("財報期間")), tags$td(res$report_date)),
+        tags$tr(tags$td(tags$b(.loc_txt("Companies", "公司"))), tags$td(res$company)),
+        tags$tr(tags$td(tags$b(.loc_txt("Form", "財報類型"))), tags$td(res$form)),
+        tags$tr(tags$td(tags$b(.loc_txt("Filing date", "申報日"))), tags$td(res$filing_date)),
+        tags$tr(tags$td(tags$b(.loc_txt("Report date", "財報期間"))), tags$td(res$report_date)),
         tags$tr(tags$td(tags$b("Accession")), tags$td(res$accession)),
-        tags$tr(tags$td(tags$b("附註數")), tags$td(shown_label))
+        tags$tr(tags$td(tags$b(.loc_txt("Notes", "附註數"))), tags$td(shown_label))
       ),
       tags$a(href = res$primary_doc_url, target = "_blank",
-             icon("external-link-alt"), " 於 SEC EDGAR 開啟原始財報")
+             icon("external-link-alt"), .loc_txt(" Open original filing on SEC EDGAR", " 於 SEC EDGAR 開啟原始財報"))
     )
   })
 
   output$lab_sec_index <- renderUI({
     res <- lab_sec_result()
     if (is.null(res) || !isTRUE(res$ok) || length(res$short_names) == 0) {
-      return(div(style = "color:#888;", "（無資料）"))
+      return(div(style = "color:#888;", .loc_txt("(no data)", "（無資料）")))
     }
     idx <- lab_sec_filtered_idx()
     if (length(idx) == 0) {
-      return(div(style = "color:#888;", "沒有符合關鍵字／篩選條件的附註。"))
+      return(div(style = "color:#888;", .loc_txt("No notes match the keyword / filter.", "沒有符合關鍵字／篩選條件的附註。")))
     }
     imp <- as.logical(res$important)
     tags$ol(
       lapply(idx, function(i) {
         badge <- if (isTRUE(imp[i])) {
-          tags$span(class = "label label-danger", style = "margin-left:6px;", "重要")
+          tags$span(class = "label label-danger", style = "margin-left:6px;", .loc_txt("Important", "重要"))
         } else NULL
         tags$li(
           tags$a(href = res$urls[i], target = "_blank", res$short_names[i]),
           badge,
           tags$span(style = "color:#999; margin-left:6px;",
-                    paste0("(", res$char_counts[i], " 字元)"))
+                    paste0("(", res$char_counts[i], .loc_txt(" chars)", " 字元)")))
         )
       })
     )
@@ -22993,16 +23347,16 @@ server <- function(input, output, session) {
   output$lab_sec_notes <- renderUI({
     res <- lab_sec_result()
     if (is.null(res) || !isTRUE(res$ok) || length(res$short_names) == 0) {
-      return(div(style = "color:#888;", "（無資料）"))
+      return(div(style = "color:#888;", .loc_txt("(no data)", "（無資料）")))
     }
     imp <- as.logical(res$important)
     idx <- lab_sec_filtered_idx()
     if (length(idx) == 0) {
       kw <- trimws(as.character(lab_sec_keyword_q() %||% "")[1])
       if (nzchar(kw)) {
-        return(div(style = "color:#888;", "沒有符合關鍵字的附註；試試其他字詞或清空搜尋。"))
+        return(div(style = "color:#888;", .loc_txt("No notes match the keyword; try another term or clear search.", "沒有符合關鍵字的附註；試試其他字詞或清空搜尋。")))
       }
-      return(div(style = "color:#888;", "此財報未偵測到「重要」附註；取消勾選可顯示全部。"))
+      return(div(style = "color:#888;", .loc_txt("No Important notes detected; uncheck to show all.", "此財報未偵測到「重要」附註；取消勾選可顯示全部。")))
     }
     summaries <- res$summaries
     kw <- tolower(trimws(as.character(lab_sec_keyword_q() %||% "")[1]))
@@ -23010,10 +23364,10 @@ server <- function(input, output, session) {
       if (nzchar(kw)) {
         tags$div(
           style = "margin-bottom:10px; color:#555;",
-          tags$span(class = "label label-info", style = "margin-right:6px;", "關鍵字"),
+          tags$span(class = "label label-info", style = "margin-right:6px;", .loc_txt("Keyword", "關鍵字")),
           tags$code(kw),
           tags$span(style = "margin-left:8px; color:#888;",
-                    paste0("顯示 ", length(idx), " 則"))
+                    paste0(.loc_txt("Showing ", "顯示 "), length(idx), .loc_txt(" notes", " 則")))
         )
       } else NULL,
       lapply(idx, function(i) {
@@ -23024,14 +23378,14 @@ server <- function(input, output, session) {
         summary_ui <- if (length(bullets) > 0) {
           tags$div(
             style = "margin:6px 0 8px 0; background:#f5f5f5; border-left:4px solid #222222; padding:8px 10px; border-radius:3px;",
-            tags$b("重點摘要"),
+            tags$b(.loc_txt("Key points", "重點摘要")),
             tags$ul(
               style = "margin:6px 0 0 0; padding-left:20px;",
               lapply(bullets, function(b) tags$li(style = "margin-bottom:4px;", b))
             )
           )
         } else if (isTRUE(imp[i])) {
-          tags$div(style = "color:#999; margin:6px 0;", "（此附註未擷取到可摘要的重點句）")
+          tags$div(style = "color:#999; margin:6px 0;", .loc_txt("(No extractable key sentences in this note)", "（此附註未擷取到可摘要的重點句）"))
         } else NULL
         tags$div(
           style = "margin-bottom:12px; border:1px solid #e3e3e3; border-radius:4px; padding:10px;",
@@ -23039,13 +23393,13 @@ server <- function(input, output, session) {
             style = "font-weight:bold; font-size:15px;",
             title,
             tags$span(style = "color:#999; font-weight:normal; margin-left:6px;",
-                      paste0("(", res$char_counts[i], " 字元)"))
+                      paste0("(", res$char_counts[i], .loc_txt(" chars)", " 字元)")))
           ),
           summary_ui,
           tags$details(
             style = "margin-top:4px;",
             # Default collapsed; user expands per note.
-            tags$summary(style = "cursor:pointer; color:#222222;", "展開附註全文"),
+            tags$summary(style = "cursor:pointer; color:#222222;", .loc_txt("Expand full note", "展開附註全文")),
             div(
               style = "margin-top:8px; max-height:340px; overflow-y:auto; white-space:pre-wrap; font-size:13px; line-height:1.5;",
               res$full_texts[i]
@@ -23069,15 +23423,15 @@ server <- function(input, output, session) {
     if (!nzchar(tok)) {
       return(tags$div(
         class = "alert alert-warning", style = "margin-top:12px;",
-        tags$b("尚未設定 token："),
-        "請設定環境變數 ", tags$code("YNOW_FEEDBACK_GITHUB_TOKEN"),
-        " 後重新部署／重啟 app，才能送出 Issue。"
+        tags$b(.loc_txt("Token not configured: ", "尚未設定 token：")),
+        .loc_txt("Set environment variable ", "請設定環境變數 "), tags$code("YNOW_FEEDBACK_GITHUB_TOKEN"),
+        .loc_txt(" then redeploy / restart the app to submit Issues.", " 後重新部署／重啟 app，才能送出 Issue。")
       ))
     }
     tags$div(
       style = "margin-top:12px; color:#666; font-size:12px;",
-      "目標 repo：", tags$code(repo),
-      " · token 已偵測"
+      .loc_txt("Target repo: ", "目標 repo："), tags$code(repo),
+      .loc_txt(" · token detected", " · token 已偵測")
     )
   })
 
@@ -23096,10 +23450,10 @@ server <- function(input, output, session) {
     }
     cat_label <- switch(
       cat,
-      enhancement = "優化建議",
-      bug = "問題回報",
-      ux = "使用體驗",
-      "其他"
+      enhancement = .loc_txt("Suggestion", "優化建議"),
+      bug = .loc_txt("Bug report", "問題回報"),
+      ux = .loc_txt("Experience", "使用體驗"),
+      .loc_txt("Other", "其他")
     )
     type_label <- switch(
       cat,
@@ -23112,11 +23466,11 @@ server <- function(input, output, session) {
     if (nchar(issue_title) > 240) issue_title <- paste0(substr(issue_title, 1, 237), "...")
 
     ctx_lines <- c(
-      "## 使用者回饋",
+      .loc_txt("## User feedback", "## 使用者回饋"),
       "",
-      paste0("- **類別：** ", cat_label, " (`", cat, "`)"),
+      paste0(.loc_txt("- **Category:** ", "- **類別：** "), cat_label, " (`", cat, "`)"),
       paste0("- **App：** The YNow App v21"),
-      paste0("- **送出時間 (UTC)：** ", format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z", tz = "UTC"))
+      paste0(.loc_txt("- **Submitted (UTC):** ", "- **送出時間 (UTC)：** "), format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z", tz = "UTC"))
     )
     if (isTRUE(input$feedback_include_context)) {
       tk <- tryCatch(current_ticker(), error = function(e) NULL)
@@ -23126,32 +23480,33 @@ server <- function(input, output, session) {
       ind <- tryCatch(as.character(input$industry_choice %||% "")[1], error = function(e) "")
       ctx_lines <- c(
         ctx_lines,
-        paste0("- **Ticker：** ", ifelse(nzchar(trimws(as.character(tk %||% ""))), as.character(tk), "(未設定)")),
-        paste0("- **產業鍵：** ", ifelse(nzchar(ind), ind, "(未設定)"))
+        paste0("- **Ticker：** ", ifelse(nzchar(trimws(as.character(tk %||% ""))), as.character(tk), .loc_txt("(unset)", "(未設定)"))),
+        paste0(.loc_txt("- **Industry key:** ", "- **產業鍵：** "), ifelse(nzchar(ind), ind, .loc_txt("(unset)", "(未設定)")))
       )
     }
     if (nzchar(contact)) {
-      ctx_lines <- c(ctx_lines, paste0("- **聯絡方式（選填）：** ", contact))
+      ctx_lines <- c(ctx_lines, paste0(.loc_txt("- **Contact (optional):** ", "- **聯絡方式（選填）：** "), contact))
     }
     issue_body <- paste(
       c(
         ctx_lines,
         "",
-        "## 內容",
+        .loc_txt("## Body", "## 內容"),
         "",
         body_raw,
         "",
         "---",
-        "_Submitted via The YNow App 「意見區」 form._"
+        .loc_txt("_Submitted via The YNow App Feedback form._", "_Submitted via The YNow App 「意見區」 form._")
       ),
       collapse = "\n"
     )
 
-    res <- withProgress(message = "正在建立 GitHub Issue…", value = 0.4, {
+    res <- withProgress(message = .loc_txt("Creating GitHub Issue…", "正在建立 GitHub Issue…"), value = 0.4, {
       .ynow_create_feedback_issue(
         title = issue_title,
         body = issue_body,
-        labels = c("feedback", type_label)
+        labels = c("feedback", type_label),
+        locale = ui_locale()
       )
     })
 
@@ -23159,15 +23514,15 @@ server <- function(input, output, session) {
       link <- res$html_url
       num <- res$number
       showNotification(
-        paste0("已建立 Issue", if (is.finite(num)) paste0(" #", num) else "", "。"),
+        paste0(.loc_txt("Issue created", "已建立 Issue"), if (is.finite(num)) paste0(" #", num) else "", "。"),
         type = "message", duration = 6
       )
       output$feedback_status <- renderUI({
         tags$div(
           class = "alert alert-success", style = "margin-top:12px;",
-          tags$b("送出成功。"),
+          tags$b(.loc_txt("Submitted.", "送出成功。")),
           if (nzchar(as.character(link %||% ""))) {
-            tagList(" 請至 ", tags$a(href = link, target = "_blank", rel = "noopener noreferrer", link), " 追蹤。")
+            tagList(.loc_txt(" Open ", " 請至 "), tags$a(href = link, target = "_blank", rel = "noopener noreferrer", link), .loc_txt(" to follow.", " 追蹤。"))
           }
         )
       })
@@ -23178,7 +23533,7 @@ server <- function(input, output, session) {
       output$feedback_status <- renderUI({
         tags$div(
           class = "alert alert-danger", style = "margin-top:12px;",
-          tags$b("送出失敗："), as.character(res$message %||% "unknown")
+          tags$b(.loc_txt("Submit failed: ", "送出失敗：")), as.character(res$message %||% "unknown")
         )
       })
     }

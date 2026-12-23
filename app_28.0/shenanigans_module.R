@@ -1335,25 +1335,361 @@ evaluate_shenanigans <- function(d_is, d_bs, d_cf, industry_key = NULL) {
   corp_aml_mark_ui(sev, locale = locale)
 }
 
+
+#' English display copy for statement-alert strings. Internal status/category codes stay Chinese.
+.sh_en_exact <- c(
+  "資料不足" = "Insufficient data",
+  "財報交叉檢查" = "Statement cross-checks",
+  "淨利長期高於營業現金流" = "NI persistently above operating cash flow",
+  "損益或現金流缺淨利／營業現金流。" = "Income statement or cash flow is missing net income / operating cash flow.",
+  "警示" = "Alert",
+  "帳面獲利為正但營業現金流為負，現金沒有跟著進來。" = "Book profit is positive but operating cash flow is negative; cash did not follow earnings.",
+  "多數年度淨利高於營業現金流，獲利品質偏弱。" = "Net income exceeded operating cash flow in most years; earnings quality looks weak.",
+  "觀察" = "Watch",
+  "部分年度淨利（或營業利益）高於營業現金流，宜對照應收與營運資金。" = "In some years net income (or operating income) exceeded operating cash flow; check receivables and working capital.",
+  "通過" = "Pass",
+  "近年營業現金流大致能跟上帳面獲利。" = "Operating cash flow has generally kept pace with book earnings.",
+  "應收成長快過營收、收款天數變長" = "Receivables growing faster than revenue; collection days stretching",
+  "資產負債表無應收帳款，或年期不足。" = "Balance sheet has no receivables, or too few years.",
+  "應收成長明顯快於營收，收款天數也拉長，出貨品質或提前認列風險上升。" = "Receivables grew clearly faster than revenue and collection days lengthened; shipment quality or early recognition risk is rising.",
+  "應收或收款天數轉差，尚未同時達到警示門檻。" = "Receivables or collection days worsened, but not both alert thresholds.",
+  "應收與營收步調大致一致，收款天數未明顯惡化。" = "Receivables and revenue are roughly in step; collection days have not clearly worsened.",
+  "存貨增速高於營收且毛利下滑" = "Inventory growth above revenue with gross-margin decline",
+  "無存貨科目（金融／軟體常見）或年期不足。" = "No inventory line (common for financials / software) or too few years.",
+  " 天" = " days",
+  "存貨堆積快於銷售，同時毛利率下滑，滯銷或促銷壓力上升。" = "Inventory is piling up faster than sales while gross margin falls; unsold stock or discounting pressure is rising.",
+  "存貨週轉天數明顯拉長，需對照同業與跌價提列。" = "Inventory days lengthened clearly; compare peers and inventory write-downs.",
+  "存貨、週轉或毛利其中一項轉差，尚未同時達警示。" = "Inventory, turnover, or margin worsened on one item, not the full alert combination.",
+  "存貨與營收步調尚可，毛利率未明顯惡化。" = "Inventory and revenue are roughly in step; gross margin has not clearly worsened.",
+  "一次性收益／反覆非常項目" = "One-time gains / recurring special items",
+  "損益表缺營收。" = "Income statement is missing revenue.",
+  "年報無其他收益／處分利益／減損列，也無法用年報驗證季底出貨。" = "Annual statements have no other income / disposal gain / impairment lines, and quarter-end shipments cannot be checked from annuals.",
+  "季底出貨：資料不足" = "Quarter-end shipments: insufficient data",
+  "不捏造附註" = "Footnotes are not invented",
+  "減損或重整費用多年反覆出現，不宜當「非經常」。季底出貨無法用年報驗證。" = "Impairment or restructuring charges recur across years and should not be treated as non-recurring. Quarter-end shipments cannot be checked from annuals.",
+  "其他收益／處分利益突然變大，可能撐住本期獲利。季底出貨無法用年報驗證。" = "Other income / disposal gains jumped and may be propping up current profit. Quarter-end shipments cannot be checked from annuals.",
+  "業外或非常項目有波動；季底出貨無法用年報驗證。" = "Non-operating or special items are volatile; quarter-end shipments cannot be checked from annuals.",
+  "未看到一次性收益暴衝或年年非常費用。季底出貨仍無法用年報驗證。" = "No one-time gain spike or recurring special charges. Quarter-end shipments still cannot be checked from annuals.",
+  "大量購併／關係人交易／更換財務長" = "Heavy M&A / related parties / CFO change",
+  "無商譽或收購現金流可評購併；關係人交易與財務長／會計師更換資料不足。" = "No goodwill or acquisition cash flow to assess M&A; related-party and CFO / auditor change data are insufficient.",
+  "商譽或收購規模跳升。關係人交易與更換財務長／會計師仍資料不足，未當作警示依據。" = "Goodwill or acquisition size jumped. Related-party and CFO / auditor changes are still insufficient and are not used as an alert basis.",
+  "商譽有增加，規模尚未達警示。關係人交易／財務長資料不足。" = "Goodwill increased but not to the alert size. Related-party / CFO data are insufficient.",
+  "商譽未大幅擴張。關係人交易與財務長／會計師更換仍資料不足。" = "Goodwill did not expand sharply. Related-party and CFO / auditor changes are still insufficient.",
+  "常講調整後獲利、定義卻常改" = "Frequent adjusted earnings with shifting definitions",
+  "年報序列沒有穩定的「調整後獲利」欄位，不臆測。現金與帳面獲利落差見 X1、第 11 項。" = "Annual series have no stable adjusted-earnings field; no guess is made. Cash vs book-earnings gap is covered by X1 and item 11.",
+  "營收成長但毛利／淨利率下滑" = "Revenue up but gross / net margin down",
+  "營收或毛利年期不足。" = "Too few years of revenue or gross profit.",
+  "營收在衝，毛利或淨利率卻變薄，成長品質可疑（促銷、塞貨或成本失控）。" = "Revenue is accelerating while gross or net margin thins; growth quality is suspect (discounting, channel fill, or cost slippage).",
+  "營收成長伴隨獲利率下滑，尚未達警示組合。" = "Revenue growth came with margin decline, but not the full alert combination.",
+  "未出現「營收變快、獲利率變差」的組合。" = "The combination of faster revenue and weaker margins did not appear.",
+  "存貨堆積但毛利率上升（矛盾）" = "Inventory up but gross margin up (contradiction)",
+  "無存貨或毛利年期（金融／軟體常見）。" = "No inventory or gross-profit years (common for financials / software).",
+  "存貨在堆，毛利率卻上升，邏輯矛盾：可能把成本藏進存貨或過度生產美化毛利。" = "Inventory is building while gross margin rises — a contradiction that can mean costs parked in inventory or overproduction flattering margin.",
+  "存貨與毛利同向改善，需核對是否真有產品組合優勢。" = "Inventory and margin improved together; check whether mix truly improved.",
+  "未出現「存貨大增、毛利反而變好」的矛盾組合。" = "The contradictory combination of a large inventory build and better margin did not appear.",
+  "流動性與利息保障惡化" = "Liquidity and interest coverage deteriorating",
+  "缺流動資產／負債或利息費用。" = "Missing current assets / liabilities or interest expense.",
+  "短期償債或付息能力偏弱，景氣或信貸收緊時壓力較大。" = "Near-term repayment or interest coverage looks weak; pressure rises if the cycle or credit tightens.",
+  "利息保障倍數偏低，尚未跌破警戒線。" = "Interest coverage is low but has not broken the alert line.",
+  "流動性與利息保障未見明顯惡化。" = "Liquidity and interest coverage have not clearly deteriorated.",
+  "營業費用" = "Operating expense",
+  "操弄營運決策痕跡（砍費用／過度生產）" = "Operating-decision cooking (cut opex / overproduce)",
+  "缺裁量費用或營收年期。" = "Missing discretionary expense or revenue years.",
+  "同時出現砍裁量費用與過度生產跡象，短線美化獲利、長線競爭力風險上升。" = "Discretionary cuts and overproduction both appear; near-term earnings look flattered and longer-run competitiveness risk rises.",
+  "存貨大增且銷貨成本率下降，可能靠過度生產攤低單位成本。" = "Inventory surged and the COGS ratio fell; unit cost may have been spread by overproduction.",
+  "未看到明顯的砍裁量費用或過度生產組合。" = "No clear discretionary-cut or overproduction combination.",
+  "公允價值／無形資產主觀風險" = "Fair-value / intangible subjectivity risk",
+  "無商譽或無形資產可評軟性資產比重。" = "No goodwill or intangibles to assess soft-asset weight.",
+  "商譽／無形資產佔比高且快速上升，公允價值與減損假設主觀性高，需核對評價假設。" = "Goodwill / intangibles are a large and fast-rising share of assets; fair-value and impairment assumptions are highly subjective.",
+  "軟性資產佔比偏高，評價與減損假設對股價敏感。" = "Soft-asset weight is elevated; valuation and impairment assumptions are price-sensitive.",
+  "軟性資產比重跳升，需對照併購與公允價值假設。" = "Soft-asset weight jumped; check acquisitions and fair-value assumptions.",
+  "商譽／無形資產比重未見異常膨脹。" = "Goodwill / intangible weight did not expand abnormally.",
+  "盈餘操縱" = "Earnings manipulation",
+  "提前認列營收" = "Recognize revenue too soon",
+  "營收或營業現金流年期不足。" = "Too few years of revenue or operating cash flow.",
+  "營收往前衝，應收或合約資產更快，現金沒跟上，有提前認列疑慮。" = "Revenue is running ahead, receivables or contract assets even faster, and cash has not kept up — early recognition is a concern.",
+  "營收成長但預收／合約負債明顯落後，且現金或應收同步轉差，提前認列風險上升。" = "Revenue grew but deferred revenue / contract liabilities lagged, and cash or receivables also worsened; early-recognition risk is rising.",
+  "營收與現金／應收／預收步調不一致，尚未同時達到警示組合。" = "Revenue, cash, receivables, and deferred revenue are out of step, but not the full alert combination.",
+  "無應收、合約資產或預收，無法評估出貨品質。" = "No receivables, contract assets, or deferred revenue; shipment quality cannot be assessed.",
+  "未同時出現營收暴衝、應收惡化、預收落後與現金落後。" = "Revenue spike, receivable deterioration, deferred-revenue lag, and cash lag did not appear together.",
+  "虛增營收" = "Record bogus revenue",
+  "缺毛利或營收，無法比對獲利結構。" = "Missing gross profit or revenue; earnings mix cannot be compared.",
+  "毛利率遠高於所選產業區間上限，需核對是否混入低成本或虛增營收。員工數資料不足。" = "Gross margin is far above the selected industry band; check for mixed low-cost items or inflated revenue. Headcount data are insufficient.",
+  "毛利率高於產業或自身歷史，尚不足以單獨當成假營收。員工數資料不足。" = "Gross margin is above industry or own history, but that alone is not enough to call bogus revenue. Headcount data are insufficient.",
+  "無產業毛利率區間，自身年期也不足；員工數資料不足。" = "No industry gross-margin band and too few own years; headcount data are insufficient.",
+  "毛利率未遠離產業或自身歷史。員工數資料不足，未用來判假營收。" = "Gross margin is not far from industry or own history. Headcount data are insufficient and were not used to judge bogus revenue.",
+  "靠一次性項目灌營收" = "Boost income with one-time items",
+  "缺營業利益或淨利年期。" = "Missing operating income or net income years.",
+  "淨利與本業營業利益分叉，或業外收益突然變大，永續性存疑。" = "Net income diverged from operating income, or non-operating income jumped; sustainability is in doubt.",
+  "業外收益有抬升，幅度尚未達警示。" = "Non-operating income rose, but not to the alert size.",
+  "淨利與營業利益步調未明顯分叉。" = "Net income and operating income have not clearly diverged.",
+  "把當期費用移到後期" = "Shift current expenses to later periods",
+  "無無形資產或不動產設備可看資本化。" = "No intangibles or PP&E to assess capitalization.",
+  "無形資產擴張遠快於營收，費用可能被資本化延後。" = "Intangibles expanded far faster than revenue; expenses may have been capitalized and deferred.",
+  "應收在增加，備抵呆帳佔比卻下降，可能刻意少提費用美化盈餘。" = "Receivables rose while the allowance share fell; expenses may have been under-accrued to flatter earnings.",
+  "備抵呆帳佔應收下降。若收款同時變差，費用可能被藏住。" = "Allowance as a share of receivables fell. If collections also worsened, expenses may be hidden.",
+  "折舊率偏低，資產可能折得太慢。" = "Depreciation rate looks low; assets may be depreciated too slowly.",
+  "未看到無形資產暴衝、折舊率明顯下滑或備抵異常放寬。" = "No intangible spike, clear depreciation-rate drop, or unusually loose allowance.",
+  "隱藏費用或損失" = "Hide expenses or losses",
+  "缺營業費用或營收年期。" = "Missing operating expense or revenue years.",
+  "營收沒有大變，費用率卻突然下降，可能少提準備或把費用藏起來。" = "Revenue barely changed but the expense ratio dropped suddenly; reserves may be light or expenses hidden.",
+  "費用率下降，需對照是否真有效率改善。" = "Expense ratio fell; check whether efficiency truly improved.",
+  "費用率未在業務平穩時突然下降。" = "Expense ratio did not drop suddenly while the business was stable.",
+  "把當期收益移到後期" = "Shift current income to later periods",
+  "無遞延收入，獲利年期也不足以看平滑。" = "No deferred revenue, and too few earnings years to assess smoothing.",
+  "預收／遞延收入異常增加，可能把收益往後挪或提前收現。" = "Advances / deferred revenue rose abnormally; income may be deferred or cash collected early.",
+  "獲利異常平滑，需對照準備金與遞延項目（未必是作帳）。" = "Earnings look unusually smooth; check reserves and deferrals (not necessarily cooking).",
+  "無遞延收入序列。" = "No deferred-revenue series.",
+  "遞延收入未異常快於營收，獲利也沒有過度平滑。" = "Deferred revenue did not outpace revenue abnormally, and earnings were not overly smooth.",
+  "把未來費用移到當期（大洗澡）" = "Big bath: pull future expenses forward",
+  "無減損／非常項目或年期不足。" = "No impairment / special items, or too few years.",
+  "大額減損後毛利或費用率神奇改善，有大洗澡後美化後續期間的味道。" = "After a large impairment, margin or expense ratio improved sharply — a possible big-bath then later flattery.",
+  "有大額減損，但尚未看到下一期獲利結構大幅回升。" = "A large impairment occurred, but the next period’s earnings mix has not rebounded sharply.",
+  "沒有「先大減損、再突然變好看」的組合。" = "The combination of a large impairment then a sudden improvement did not appear.",
+  "現金流作假" = "Cash-flow distortion",
+  "把融資當成營業現金" = "Shift financing inflows into operating cash",
+  "營業現金流年期不足。" = "Too few years of operating cash flow.",
+  "營業現金流跳升伴隨應收驟降或隔期反轉，可能把應收出售／融資當成營運現金。" = "OCF jumped with a sharp AR drop or next-period reversal; receivable sales / financing may have been booked as operating cash.",
+  "OCF 與有息負債同步上升，需核對分類是否把融資當營運。" = "OCF and interest-bearing debt rose together; check whether financing was classified as operating.",
+  "無應收序列，無法看應收出售跡象。" = "No receivables series; receivable-sale signs cannot be checked.",
+  "未出現 OCF 暴增搭配應收驟降或隔期反轉。" = "OCF surge with a sharp AR drop or next-period reversal did not appear.",
+  "把營業現金流出藏到別項" = "Shift operating cash outflows elsewhere",
+  "缺營業現金流或自由現金流。" = "Missing operating cash flow or free cash flow.",
+  "核心營業現金流為負，本業在失血（舊有現金／槓桿檢核一併納入）。" = "Core operating cash flow is negative; the business is burning cash (legacy cash / leverage checks included).",
+  "資本支出遠高於折舊、營收未明顯擴張，自由現金流又為負，投資流出品質可疑。" = "CapEx far exceeds depreciation, revenue has not clearly expanded, and FCF is negative; investment outflow quality is suspect.",
+  "淨利持續成長但自由現金流為負，獲利未轉成可自由運用現金。" = "Net income kept growing while FCF stayed negative; earnings did not convert into freely usable cash.",
+  "帳上營業現金看起來不錯，自由現金流卻很差，投資流出偏像日常開銷或過度資本化。" = "Operating cash looks fine on the statement but FCF is weak; investment outflows look like recurring spend or over-capitalization.",
+  "自由現金流為負，或 CapEx 相對折舊偏高。成長型資本支出也可能如此，需對照擴產計畫。" = "FCF is negative, or CapEx is high vs depreciation. Growth CapEx can look similar; check expansion plans.",
+  "營業現金與自由現金流未出現「帳上很好、口袋很差」的組合。" = "Operating cash and FCF did not show the “looks good on paper, weak in cash” combination.",
+  "用不持久的方式灌營業現金" = "Boost operating cash with unsustainable moves",
+  "營業現金改善來自拖長付款、預收增加或去化存貨，較難持續。" = "Operating cash improved by stretching payables, raising advances, or destocking — hard to sustain.",
+  "營運資金有撐現金的跡象，OCF 尚未同步大增。" = "Working capital shows signs of supporting cash, but OCF has not surged with it.",
+  "無應付、預收或存貨可看營運資金品質。" = "No payables, advances, or inventory to assess working-capital quality.",
+  "未看到靠拖款、預收或去庫存把營業現金推高。" = "No sign that stretched payables, advances, or destocking pushed operating cash higher.",
+  "關鍵數字灌水" = "Inflated key metrics",
+  "用關鍵數字誇大業績" = "Exaggerate results with key metrics",
+  "缺淨利或營業現金流。" = "Missing net income or operating cash flow.",
+  "沒有非 GAAP 欄位可核對調整後獲利。GAAP 淨利與營業現金流差距已偏大。" = "No non-GAAP field to check adjusted earnings. The GAAP NI vs OCF gap is already wide.",
+  "非 GAAP 資料不足。現金轉換偏低，宜與 X1 一併看。" = "Non-GAAP data insufficient. Cash conversion is low; review with X1.",
+  "非 GAAP 資料不足，且本期淨利非正，現金轉換不便比。" = "Non-GAAP data insufficient, and current NI is not positive, so cash conversion is hard to compare.",
+  "非 GAAP 資料不足；GAAP 淨利與營業現金流落差尚可。" = "Non-GAAP data insufficient; the GAAP NI vs OCF gap is acceptable.",
+  "美化資產負債表數字" = "Dress up balance-sheet metrics",
+  "缺負債／權益或營運資金。" = "Missing debt / equity or working capital.",
+  "財務槓桿偏高（舊有負債／權益檢核）。升息或景氣下行時壓力較大。" = "Leverage is elevated (legacy debt / equity check). Pressure rises if rates rise or the cycle turns down.",
+  "年底營運資金佔資產比重驟變，可能在美化週轉或槓桿外表。" = "Year-end working capital as a share of assets shifted sharply; turnover or leverage may be dressed up.",
+  "槓桿偏高但尚未超過 2 倍。" = "Leverage is elevated but not above 2×.",
+  "槓桿與營運資金佔比沒有異常跳變。" = "Leverage and working-capital share did not jump abnormally.",
+  "購併作帳" = "M&A accounting",
+  "購併後灌營收與獲利" = "M&A: inflate revenue and earnings",
+  "無商譽年期，無法判斷併購灌水。" = "No goodwill years; M&A inflation cannot be judged.",
+  "商譽跳升、銷售沒有真正變快，獲利卻變好，併購會計美化盈餘的風險上升。" = "Goodwill jumped, sales did not truly accelerate, but earnings improved; M&A accounting may be flattering profit.",
+  "收購留下明顯商譽，內生成長仍需核對。" = "The acquisition left material goodwill; organic growth still needs a check.",
+  "沒有「商譽大增、銷售停滯、獲利突好」的組合。" = "The combination of a goodwill jump, stalled sales, and suddenly better earnings did not appear.",
+  "購併後灌現金流" = "M&A: inflate cash flow",
+  "缺營業現金流或商譽年期。" = "Missing operating cash flow or goodwill years.",
+  "警示：OCF 大增（≥30%）且商譽同步跳升" = "Alert: OCF surge (≥30%) with a matching goodwill jump",
+  "營業現金流隨商譽／收購跳升，現金品質可能來自併購而非本業。" = "Operating cash flow jumped with goodwill / acquisitions; cash quality may come from M&A rather than the core business.",
+  "OCF 與商譽同時上升，幅度尚未達警示。" = "OCF and goodwill rose together, but not to the alert size.",
+  "營業現金流未隨商譽同步暴衝。" = "Operating cash flow did not surge in step with goodwill.",
+  "購併後美化週轉等指標" = "M&A: dress up turnover metrics",
+  "資產或營收年期不足。" = "Too few years of assets or revenue.",
+  "成長幾乎靠資產／商譽變大，銷售效率沒跟上。" = "Growth is almost entirely larger assets / goodwill; sales efficiency did not keep up.",
+  "資產擴張快於銷售效率，併購稀釋週轉的味道。" = "Assets expanded faster than sales efficiency, consistent with M&A diluting turnover.",
+  "無商譽，無法判斷成長是否靠收購堆資產。" = "No goodwill; cannot tell whether growth came from acquisition-stacked assets.",
+  "未出現「資產變大、週轉變差、幾乎全是商譽」。" = "The combination of larger assets, weaker turnover, and growth almost all from goodwill did not appear.",
+  "年報無穩定非GAAP欄位→資料不足；現金落差見X1／#11" = "No stable non-GAAP field in annuals → insufficient data; cash gap is in X1 / #11",
+  "警示：OCF YoY≥30% 且商譽增額／期初資產≥8%" = "Alert: OCF YoY≥30% and goodwill increase / beginning assets ≥8%",
+  "盈餘品質" = "Earnings quality",
+  "Beneish M-Score 偏高" = "Elevated Beneish M-Score",
+  "應收帳款與營收成長脫鉤" = "AR–revenue growth divergence",
+  "應計項目偏高" = "High accruals",
+  "Piotroski F-Score 偏弱" = "Weak Piotroski F-Score",
+  "盈餘品質 QoE 偏弱" = "Weak Quality of Earnings (QoE)",
+  "警示：F-Score < 4（品質檢核偏弱；非買進訊號）" = "Alert: F-Score < 4 (weak quality screen; not a buy signal)",
+  "載入損益、資產負債與現金流後，將自動判讀。" = "Load income, balance sheet, and cash flow to run the statement checks.",
+  "財報讀取失敗，略過自動判讀。" = "Statement read failed; auto screen skipped.",
+  "自動判讀" = "Auto screen",
+  "計算失敗：" = "Calculation failed: ",
+  "目前：" = "Now: ",
+  "門檻：" = "Threshold: ",
+  "等待財報…" = "Waiting for statements…",
+  "一、盈餘操縱" = "I. Earnings manipulation",
+  "二、現金流作假" = "II. Cash-flow distortion",
+  "三、關鍵數字灌水" = "III. Inflated key metrics",
+  "四、購併作帳" = "IV. M&A accounting",
+  "警示 " = "Alert ",
+  " 項" = " items",
+  "觀察 " = "Watch ",
+  "通過 " = "Pass ",
+  " 財報交叉檢查" = " Statement cross-checks",
+  "先把損益、資產負債、現金流對起來看：帳上獲利有沒有現金、應收／存貨是否跟得上、流動性與費用有沒有異常。" = "Line up income, balance sheet, and cash flow first: whether book profit has cash behind it, whether receivables / inventory keep up, and whether liquidity or expenses look abnormal.",
+  "目前沒有警示或觀察。" = "No alerts or watch items right now."
+)
+
+.sh_en_rules <- list(
+  list(re = "^警示：營收YoY≥(-?\\d+(?:\\.\\d+)?)% 且毛利或淨利率−≥(-?\\d+) pp；觀察：營收≥(-?\\d+(?:\\.\\d+)?)% 且−≥(-?\\d+(?:\\.\\d+)?) pp$", en = "Alert: revenue YoY≥%1$s% and GM or net margin −≥%2$s pp; Watch: revenue ≥%3$s% and −≥%4$s pp", n = 4L),
+  list(re = "^無形資產 YoY (.*?) vs 營收 YoY (.*?)（差 (.*?)）；折舊率 (.*?)→(.*?)；備抵／應收 (.*?)→(.*?)$", en = "Intangibles YoY %1$s vs revenue YoY %2$s (gap %3$s); depreciation rate %4$s→%5$s; allowance / AR %6$s→%7$s", n = 7L),
+  list(re = "^警示：商譽／資產 \\+≥(-?\\d+) pp 或商譽增額 ≥ 期初資產 (-?\\d+(?:\\.\\d+)?)%；財務長／關係人交易仍資料不足$", en = "Alert: goodwill / assets +≥%1$s pp or goodwill increase ≥ %2$s% of beginning assets; CFO / related-party data still insufficient", n = 2L),
+  list(re = "^警示：存貨YoY≥(-?\\d+(?:\\.\\d+)?)% 且毛利率\\+≥(-?\\d+(?:\\.\\d+)?) pp；觀察：≥(-?\\d+(?:\\.\\d+)?)%／\\+≥(-?\\d+(?:\\.\\d+)?) pp$", en = "Alert: inventory YoY≥%1$s% and GM +≥%2$s pp; Watch: ≥%3$s% / +≥%4$s pp", n = 4L),
+  list(re = "^警示：OCF＜0，或 CapEx／折舊≥(-?\\d+(?:\\.\\d+)?)× 且營收未明顯擴張；淨利升但 FCF＜0 亦警示$", en = "Alert: OCF<0, or CapEx/depreciation≥%1$s× without clear revenue expansion; rising NI with FCF<0 is also an alert", n = 1L),
+  list(re = "^警示：應收YoY−營收YoY≥(-?\\d+) pp 且收款天數\\+≥(-?\\d+)；觀察：≥(-?\\d+) pp 或 \\+≥(-?\\d+) 天$", en = "Alert: AR YoY − revenue YoY ≥%1$s pp and collection days +≥%2$s; Watch: ≥%3$s pp or +≥%4$s days", n = 4L),
+  list(re = "^警示：裁量費用率−≥(-?\\d+) pp（獲利未大崩）或存貨YoY≥(-?\\d+(?:\\.\\d+)?)%且銷貨成本率−≥(-?\\d+) pp$", en = "Alert: discretionary expense ratio −≥%1$s pp (profit not collapsing) or inventory YoY≥%2$s% and COGS ratio −≥%3$s pp", n = 3L),
+  list(re = "^警示：存貨快於營收 ≥(-?\\d+) pp 且毛利率下滑 ≥(-?\\d+(?:\\.\\d+)?) pp；存貨天數 \\+≥(-?\\d+) 天為觀察$", en = "Alert: inventory faster than revenue by ≥%1$s pp and GM down ≥%2$s pp; inventory days +≥%3$s is Watch", n = 3L),
+  list(re = "^警示：流動比<(-?\\d+(?:\\.\\d+)?) 或速動比<(-?\\d+(?:\\.\\d+)?) 或利息保障<(-?\\d+(?:\\.\\d+)?)×；觀察：利息保障<(-?\\d+(?:\\.\\d+)?)×$", en = "Alert: current <%1$s or quick <%2$s or interest coverage <%3$s×; Watch: interest coverage <%4$s×", n = 4L),
+  list(re = "^DPO (.*?)；預收 YoY (.*?)；存貨 YoY (.*?)；毛利率 (.*?)；OCF YoY (.*?)$", en = "DPO %1$s; deferred revenue YoY %2$s; inventory YoY %3$s; GM %4$s; OCF YoY %5$s", n = 5L),
+  list(re = "^警示：OCF<0，或CapEx／折舊≥(-?\\d+(?:\\.\\d+)?)×且營收弱\\+FCF<0，或淨利升但FCF<0$", en = "Alert: OCF<0, or CapEx/depreciation≥%1$s× with weak revenue + FCF<0, or NI up but FCF<0", n = 1L),
+  list(re = "^綜合應計／現金轉換（警示 OCF/NI < (-?\\d+(?:\\.\\d+)?)）／F／M／應收脫鉤 → QoE 警示$", en = "Combined accruals / cash conversion (Alert OCF/NI < %1$s) / F / M / AR decoupling → QoE alert", n = 1L),
+  list(re = "^存貨 YoY (.*?) vs 營收 YoY (.*?)（差 (.*?)）；毛利率 (.*?)；週轉天數 (.*?)$", en = "Inventory YoY %1$s vs revenue YoY %2$s (gap %3$s); gross margin %4$s; turnover days %5$s", n = 5L),
+  list(re = "^營收 YoY (.*?)；OCF YoY (.*?)；應收差 (.*?)；合約資產差 (.*?)；預收落後 (.*?)$", en = "Revenue YoY %1$s; OCF YoY %2$s; AR gap %3$s; contract-asset gap %4$s; deferred-revenue lag %5$s", n = 5L),
+  list(re = "^本期毛利率 (-?\\d+(?:\\.\\d+)?)%；相對產業上限 (.*?)；相對自身均值 (.*?)；資本支出／營收 (.*?)$", en = "Current GM %1$s%; vs industry cap %2$s; vs own mean %3$s; CapEx / revenue %4$s", n = 4L),
+  list(re = "^警示：存貨快於營收≥(-?\\d+) pp 且毛利率下滑≥(-?\\d+(?:\\.\\d+)?) pp；存貨天數\\+≥(-?\\d+) 天觀察$", en = "Alert: inventory faster than revenue ≥%1$s pp and GM down ≥%2$s pp; inventory days +≥%3$s is Watch", n = 3L),
+  list(re = "^警示：商譽／資產\\+≥(-?\\d+) pp 或商譽增額≥期初資產(-?\\d+(?:\\.\\d+)?)%；關係人／換所資料不足$", en = "Alert: goodwill / assets +≥%1$s pp or goodwill increase ≥%2$s% of beginning assets; related-party / auditor data insufficient", n = 2L),
+  list(re = "^警示：營收成長\\+現金落後\\+應收／合約資產暴衝，或預收落後營收≥(-?\\d+) pp 且同步惡化$", en = "Alert: revenue up + cash lag + AR / contract-asset spike, or deferred revenue lags revenue ≥%1$s pp with concurrent deterioration", n = 1L),
+  list(re = "^警示：毛利率高於產業上限≥(-?\\d+) pp；觀察：≥(-?\\d+) pp 或高於自身均值≥(-?\\d+) pp$", en = "Alert: GM above industry cap ≥%1$s pp; Watch: ≥%2$s pp or above own mean ≥%3$s pp", n = 3L),
+  list(re = "^警示：負債／權益>(-?\\d+(?:\\.\\d+)?) 或營運資金／資產年變≥(-?\\d+) pp；觀察：D/E>(-?\\d+(?:\\.\\d+)?)$", en = "Alert: debt/equity>%1$s or WC/assets YoY ≥%2$s pp; Watch: D/E>%3$s", n = 3L),
+  list(re = "^應收 YoY (.*?) vs 營收 YoY (.*?)（差 (.*?)）；收款天數 (.*?)→(.*?) 天$", en = "AR YoY %1$s vs revenue YoY %2$s (gap %3$s); collection days %4$s→%5$s", n = 5L),
+  list(re = "^警示：其他收益／營收年增≥(-?\\d+) pp 且佔\\|淨利\\|≥(-?\\d+(?:\\.\\d+)?)%，或減損≥3年反覆$", en = "Alert: other income / revenue up ≥%1$s pp and ≥%2$s% of |NI|, or impairments recur ≥3 years", n = 2L),
+  list(re = "^(.*?)／營收差 (.*?)；淨利 YoY (.*?)；存貨 YoY (.*?)；銷貨成本率差 (.*?)$", en = "%1$s / revenue gap %2$s; NI YoY %3$s; inventory YoY %4$s; COGS-ratio gap %5$s", n = 5L),
+  list(re = "^遞延收入 YoY (.*?) vs 營收 YoY (.*?)（差 (.*?)）；淨利率區間 (.*?)$", en = "Deferred revenue YoY %1$s vs revenue YoY %2$s (gap %3$s); net-margin range %4$s", n = 4L),
+  list(re = "^警示：OCF 暴增 ≥(-?\\d+(?:\\.\\d+)?)% 且應收驟降 ≤(-?\\d+(?:\\.\\d+)?)%（或隔期反轉）$", en = "Alert: OCF surge ≥%1$s% and AR drop ≤%2$s% (or next-period reversal)", n = 2L),
+  list(re = "^警示：商譽\\+無形／資產≥(-?\\d+(?:\\.\\d+)?)% 且年增≥(-?\\d+) pp；觀察：佔比高或跳升$", en = "Alert: goodwill+intangibles / assets ≥%1$s% and YoY +≥%2$s pp; Watch: high share or jump", n = 2L),
+  list(re = "^警示：裁量費用率下降 ≥(-?\\d+) pp（獲利未大崩）或存貨大增且銷貨成本率下降$", en = "Alert: discretionary expense ratio down ≥%1$s pp (profit not collapsing) or inventory surge with lower COGS ratio", n = 1L),
+  list(re = "^警示：商譽／資產 \\+≥(-?\\d+) pp 且內生成長弱（營收 <5%）但淨利變好$", en = "Alert: goodwill / assets +≥%1$s pp and organic growth weak (revenue <5%) but NI improved", n = 1L),
+  list(re = "^警示：資產擴張 ≥(-?\\d+(?:\\.\\d+)?)%、週轉變差 ≥(-?\\d+(?:\\.\\d+)?)%，且成長多來自商譽$", en = "Alert: assets expand ≥%1$s%, turnover worsens ≥%2$s%, and growth is mostly goodwill", n = 2L),
+  list(re = "^淨利 YoY (.*?) vs 營業利益 YoY (.*?)；其他收益／營收差 (.*?)$", en = "NI YoY %1$s vs operating income YoY %2$s; other income / revenue gap %3$s", n = 3L),
+  list(re = "^警示：其他收益佔營收年增 ≥(-?\\d+) pp 且佔 \\|淨利\\| ≥(-?\\d+(?:\\.\\d+)?)%$", en = "Alert: other income / revenue up ≥%1$s pp and ≥%2$s% of |NI|", n = 2L),
+  list(re = "^無非 GAAP 時改看現金轉換：警示 <(-?\\d+(?:\\.\\d+)?)×，觀察 <(-?\\d+(?:\\.\\d+)?)×$", en = "Without non-GAAP, use cash conversion: Alert <%1$s×, Watch <%2$s×", n = 2L),
+  list(re = "^警示：≥(-?\\d+) 年淨利>OCF，或淨利>0且OCF<0；觀察：≥(-?\\d+) 年$", en = "Alert: NI>OCF for ≥%1$s years, or NI>0 and OCF<0; Watch: ≥%2$s years", n = 2L),
+  list(re = "^警示：OCF／淨利<(-?\\d+(?:\\.\\d+)?)×；觀察：<(-?\\d+(?:\\.\\d+)?)×（無非GAAP欄位）$", en = "Alert: OCF/NI<%1$s×; Watch: <%2$s× (no non-GAAP field)", n = 2L),
+  list(re = "^獲利大致撐住，但(.*?)佔營收明顯下降，可能為達標而砍研發／行銷／維修。$", en = "Profit roughly held, but %1$s as a share of revenue fell clearly; R&D / marketing / maintenance may have been cut to hit a target.", n = 1L),
+  list(re = "^OCF (.*?)；FCF (.*?)；資本支出／折舊 (.*?)；營收 YoY (.*?)$", en = "OCF %1$s; FCF %2$s; CapEx / depreciation %3$s; revenue YoY %4$s", n = 4L),
+  list(re = "^警示：DPO \\+≥(-?\\d+) 天，或存貨大降且毛利惡化，同時 OCF 上升$", en = "Alert: DPO +≥%1$s days, or inventory drop with weaker GM, while OCF rises", n = 1L),
+  list(re = "^警示：OCF暴增≥(-?\\d+(?:\\.\\d+)?)%且應收驟降≤(-?\\d+(?:\\.\\d+)?)%（或隔期反轉）$", en = "Alert: OCF surge ≥%1$s% and AR drop ≤%2$s% (or next-period reversal)", n = 2L),
+  list(re = "^警示：資產擴張≥(-?\\d+(?:\\.\\d+)?)%、週轉變差≥(-?\\d+(?:\\.\\d+)?)%且成長多來自商譽$", en = "Alert: assets expand ≥%1$s%, turnover worsens ≥%2$s%, and growth is mostly goodwill", n = 2L),
+  list(re = "^其他收益／營收差 (.*?)；佔 \\|淨利\\| (.*?)；非常項目出現 (-?\\d+) 年$", en = "Other income / revenue gap %1$s; share of |NI| %2$s; special items in %3$s years", n = 3L),
+  list(re = "^警示：營收 YoY≥(-?\\d+(?:\\.\\d+)?)% 且毛利或淨利率下滑 ≥(-?\\d+) pp$", en = "Alert: revenue YoY≥%1$s% and gross or net margin down ≥%2$s pp", n = 2L),
+  list(re = "^警示：前期減損 ≤(-?\\d+(?:\\.\\d+)?)% 營收且本期毛利率回升 ≥(-?\\d+) pp$", en = "Alert: prior impairment ≤%1$s% of revenue and current GM rebound ≥%2$s pp", n = 2L),
+  list(re = "^警示：應收YoY−營收YoY ≥ (-?\\d+) pp；觀察 ≥ (-?\\d+) pp$", en = "Alert: AR YoY − revenue YoY ≥ %1$s pp; Watch ≥ %2$s pp", n = 2L),
+  list(re = "^警示：\\(NI−OCF\\)/平均資產 ≥ (-?\\d+(?:\\.\\d+)?)；觀察 ≥ (-?\\d+(?:\\.\\d+)?)$", en = "Alert: (NI−OCF)/average assets ≥ %1$s; Watch ≥ %2$s", n = 2L),
+  list(re = "^警示：存貨 YoY≥(-?\\d+(?:\\.\\d+)?)% 且毛利率上升 ≥(-?\\d+(?:\\.\\d+)?) pp$", en = "Alert: inventory YoY≥%1$s% and gross margin up ≥%2$s pp", n = 2L),
+  list(re = "^警示：無形資產成長超營收 ≥(-?\\d+) pp；或應收成長且備抵佔比下降$", en = "Alert: intangibles outgrow revenue by ≥%1$s pp; or AR up while allowance share falls", n = 1L),
+  list(re = "^警示：業務大致沒變（營收 ±10%）但費用率下降 ≥(-?\\d+) pp$", en = "Alert: business roughly unchanged (revenue ±10%) but expense ratio down ≥%1$s pp", n = 1L),
+  list(re = "^OCF YoY (.*?)；應收 YoY (.*?)；有息負債 YoY (.*?)$", en = "OCF YoY %1$s; AR YoY %2$s; interest-bearing debt YoY %3$s", n = 3L),
+  list(re = "^警示：負債／權益 >(-?\\d+(?:\\.\\d+)?) 或營運資金／資產年變 ≥(-?\\d+) pp$", en = "Alert: debt / equity >%1$s or WC / assets YoY change ≥%2$s pp", n = 2L),
+  list(re = "^警示：無形資產YoY超營收≥(-?\\d+) pp，或應收成長且備抵佔比下降$", en = "Alert: intangibles YoY outpace revenue ≥%1$s pp, or AR up and allowance share down", n = 1L),
+  list(re = "^警示：營收±10%但費用率−≥(-?\\d+) pp；觀察：−≥(-?\\d+) pp$", en = "Alert: revenue ±10% but expense ratio −≥%1$s pp; Watch: −≥%2$s pp", n = 2L),
+  list(re = "^警示：DPO\\+≥(-?\\d+)天／預收大增／去庫存\\+毛利惡化，且OCF上升$", en = "Alert: DPO+≥%1$s days / advances surge / destocking + weaker GM, and OCF up", n = 1L),
+  list(re = "^前期減損／營收 (.*?)；本期毛利率差 (.*?)；本期減損／營收 (.*?)$", en = "Prior impairment / revenue %1$s; current GM gap %2$s; current impairment / revenue %3$s", n = 3L),
+  list(re = "^警示：軟性資產／總資產 ≥(-?\\d+(?:\\.\\d+)?)% 且年增 ≥(-?\\d+) pp$", en = "Alert: soft assets / total assets ≥%1$s% and YoY increase ≥%2$s pp", n = 2L),
+  list(re = "^警示：營收成長但現金／應收惡化；或預收落後營收 ≥(-?\\d+) pp$", en = "Alert: revenue up but cash / AR worse; or deferred revenue lags revenue by ≥%1$s pp", n = 1L),
+  list(re = "^警示：遞延收入YoY超營收≥(-?\\d+) pp；觀察：淨利率異常平滑$", en = "Alert: deferred revenue YoY outpaces revenue ≥%1$s pp; Watch: unusually smooth net margin", n = 1L),
+  list(re = "^警示：前期減損≤(-?\\d+(?:\\.\\d+)?)%營收且本期毛利率回升≥(-?\\d+) pp$", en = "Alert: prior impairment ≤%1$s% of revenue and current GM rebound ≥%2$s pp", n = 2L),
+  list(re = "^近年淨利>OCF：(-?\\d+)／(-?\\d+) 年；本期 OCF／淨利 (.*?)$", en = "Recent NI>OCF: %1$s/%2$s years; current OCF/NI %3$s", n = 3L),
+  list(re = "^警示：應收快於營收 ≥(-?\\d+) pp 且收款天數 \\+≥(-?\\d+) 天$", en = "Alert: AR faster than revenue by ≥%1$s pp and collection days +≥%2$s", n = 2L),
+  list(re = "^商譽／資產 (.*?)→(.*?)（差 (.*?)）；商譽相對期初資產 (.*?)$", en = "Goodwill / assets %1$s→%2$s (gap %3$s); goodwill vs beginning assets %4$s", n = 4L),
+  list(re = "^警示：淨利明顯快於本業，或業外收益佔營收年增 ≥(-?\\d+) pp$", en = "Alert: NI clearly faster than operations, or non-operating income / revenue up ≥%1$s pp", n = 1L),
+  list(re = "^商譽／資產差 (.*?)；營收 YoY (.*?)；淨利 YoY (.*?)$", en = "Goodwill / assets gap %1$s; revenue YoY %2$s; NI YoY %3$s", n = 3L),
+  list(re = "^資產 YoY (.*?)；週轉率變化 (.*?)；商譽佔資產增額 (.*?)$", en = "Assets YoY %1$s; turnover change %2$s; goodwill share of asset increase %3$s", n = 3L),
+  list(re = "^警示：毛利率高於產業上限 ≥(-?\\d+) pp（員工數資料不足）$", en = "Alert: GM above industry cap by ≥%1$s pp (headcount data insufficient)", n = 1L),
+  list(re = "^警示：淨利明顯快於營業利益，或業外／營收年增≥(-?\\d+) pp$", en = "Alert: NI clearly faster than operating income, or non-operating / revenue up ≥%1$s pp", n = 1L),
+  list(re = "^警示：M > (-?\\d+(?:\\.\\d+)?)；觀察帶：約 (-?\\d+(?:\\.\\d+)?)～(-?\\d+(?:\\.\\d+)?)$", en = "Alert: M > %1$s; Watch band: about %2$s–%3$s", n = 3L),
+  list(re = "^警示：商譽／資產\\+≥(-?\\d+) pp、營收成長弱但淨利變好$", en = "Alert: goodwill/assets +≥%1$s pp, weak revenue growth but better NI", n = 1L),
+  list(re = "^費用率 (.*?)→(.*?)（差 (.*?)）；營收 YoY (.*?)$", en = "Expense ratio %1$s→%2$s (gap %3$s); revenue YoY %4$s", n = 4L),
+  list(re = "^OCF／淨利 (.*?)（非 GAAP 欄位：資料不足）$", en = "OCF/NI %1$s (non-GAAP field: insufficient data)", n = 1L),
+  list(re = "^營收 YoY (.*?)；毛利率 (.*?)；淨利率 (.*?)$", en = "Revenue YoY %1$s; gross margin %2$s; net margin %3$s", n = 3L),
+  list(re = "^(.*?)佔營收下滑，需對照是否效率改善或短線達標。$", en = "%1$s as a share of revenue declined; check whether this is efficiency or a short-term target cut.", n = 1L),
+  list(re = "^OCF YoY (.*?)；商譽增額／期初資產 (.*?)$", en = "OCF YoY %1$s; goodwill increase / beginning assets %2$s", n = 2L),
+  list(re = "^流動比 (.*?)；速動比 (.*?)；利息保障 (.*?)×$", en = "Current ratio %1$s; quick ratio %2$s; interest coverage %3$s×", n = 3L),
+  list(re = "^商譽＋無形／資產 (.*?)→(.*?)（差 (.*?)）$", en = "Goodwill + intangibles / assets %1$s→%2$s (gap %3$s)", n = 3L),
+  list(re = "^負債／權益 (.*?)；營運資金／資產差 (.*?)$", en = "Debt / equity %1$s; WC / assets gap %2$s", n = 2L),
+  list(re = "^警示：遞延收入成長超營收 ≥(-?\\d+) pp$", en = "Alert: deferred revenue outgrows revenue by ≥%1$s pp", n = 1L),
+  list(re = "^警示：≥(-?\\d+) 年或獲利為正、現金為負$", en = "Alert: ≥%1$s years, or profit positive while cash is negative", n = 1L),
+  list(re = "^存貨 YoY (.*?)；毛利率 (.*?)$", en = "Inventory YoY %1$s; gross margin %2$s", n = 2L),
+  list(re = "^資料不足 (-?\\d+) 項$", en = "Insufficient data %1$s items", n = 1L),
+  list(re = "^通過 (-?\\d+) 項$", en = "Pass %1$s items", n = 1L)
+)
+
+.sh_is_en <- function(locale) {
+  loc <- as.character(locale %||% "zh-TW")[1]
+  if (exists("normalize_ui_locale", mode = "function")) {
+    loc <- tryCatch(normalize_ui_locale(loc), error = function(e) loc)
+  }
+  identical(loc, "en")
+}
+
+.sh_en_rules <- .sh_en_rules[order(vapply(.sh_en_rules, function(r) nchar(r$re), integer(1)), decreasing = TRUE)]
+
+.sh_localize_capture <- function(cap) {
+  cap <- as.character(cap %||% "")[1]
+  if (!nzchar(cap)) return(cap)
+  if (cap %in% names(.sh_en_exact)) return(unname(.sh_en_exact[[cap]]))
+  cap <- sub(" 天$", " days", cap)
+  cap
+}
+
+.sh_localize_text <- function(x, locale = "zh-TW") {
+  x <- as.character(x)
+  if (!.sh_is_en(locale) || !length(x)) return(x)
+  vapply(x, function(s) {
+    if (is.na(s) || !nzchar(s)) return(s)
+    if (s %in% names(.sh_en_exact)) return(unname(.sh_en_exact[[s]]))
+    best <- NULL
+    best_len <- -1L
+    for (rule in .sh_en_rules) {
+      m <- regexec(rule$re, s, perl = TRUE)
+      hit <- regmatches(s, m)[[1]]
+      if (length(hit) != rule$n + 1L) next
+      out <- rule$en
+      if (rule$n >= 1L) {
+        for (k in seq_len(rule$n)) {
+          cap <- .sh_localize_capture(hit[[k + 1L]])
+          out <- gsub(paste0("%", k, "$s"), cap, out, fixed = TRUE)
+        }
+      }
+      out <- sub(" 天$", " days", out)
+      if (!grepl("[\u4e00-\u9fff]", out)) return(out)
+      if (nchar(rule$re) > best_len) {
+        best <- out
+        best_len <- nchar(rule$re)
+      }
+    }
+    if (!is.null(best)) return(best)
+    if (startsWith(s, "計算失敗：")) {
+      return(paste0("Calculation failed: ", substring(s, nchar("計算失敗：") + 1L)))
+    }
+    s
+  }, character(1), USE.NAMES = FALSE)
+}
+
+.sh_localize_status <- function(status, locale = "zh-TW") {
+  .sh_localize_text(status, locale)
+}
+
+
 .sh_item_card <- function(row, aml_marks = NULL, locale = "zh-TW") {
   aml_mark <- .sh_item_aml_mark(row, aml_marks = aml_marks, locale = locale)
+  en <- .sh_is_en(locale)
+  sep_name <- if (en) " " else "　"
   tags$div(
     class = paste("ynow-shen-card", .sh_status_class(row$status)),
     tags$div(
       class = "ynow-shen-card-h",
       tags$span(
         class = "ynow-shen-code",
-        paste0(row$code, "　", row$name),
+        paste0(row$code, sep_name, .sh_localize_text(row$name, locale)),
         if (!is.null(aml_mark)) list(" ", aml_mark) else NULL
       ),
-      tags$span(class = paste("ynow-shen-st", .sh_status_class(row$status)), row$status)
+      tags$span(
+        class = paste("ynow-shen-st", .sh_status_class(row$status)),
+        .sh_localize_status(row$status, locale)
+      )
     ),
-    tags$p(class = "ynow-shen-why", row$reason),
+    tags$p(class = "ynow-shen-why", .sh_localize_text(row$reason, locale)),
     tags$p(
       class = "ynow-shen-metrics",
-      tags$b("目前："), row$value_txt,
-      tags$span(class = "ynow-shen-sep", "｜"),
-      tags$b("門檻："), row$threshold_txt
+      tags$b(if (en) "Now: " else "目前："), .sh_localize_text(row$value_txt, locale),
+      tags$span(class = "ynow-shen-sep", if (en) " | " else "｜"),
+      tags$b(if (en) "Threshold: " else "門檻："), .sh_localize_text(row$threshold_txt, locale)
     )
   )
 }
@@ -1362,7 +1698,7 @@ evaluate_shenanigans <- function(d_is, d_bs, d_cf, industry_key = NULL) {
   if (is.null(df) || nrow(df) < 1L) return(NULL)
   tags$div(
     class = "ynow-shen-cat",
-    tags$h5(tags$b(title)),
+    tags$h5(tags$b(.sh_localize_text(title, locale))),
     lapply(seq_len(nrow(df)), function(i) {
       .sh_item_card(df[i, ], aml_marks = aml_marks, locale = locale)
     })
@@ -1374,10 +1710,18 @@ evaluate_shenanigans <- function(d_is, d_bs, d_cf, industry_key = NULL) {
 #' @param aml_marks Named list from [corp_aml_warning_item_marks]; AML badge on
 #'   overlapping elevated 財報警訊 rows only (veto / risk — never a buy cue).
 shenanigans_results_ui <- function(ev, aml_marks = NULL, locale = "zh-TW") {
+  en <- .sh_is_en(locale)
   if (is.null(ev) || !isTRUE(ev$ok)) {
     return(tags$div(
       class = "ynow-shen-wrap",
-      tags$p(style = "color:#777;font-size:13px;", ev$message %||% "等待財報…")
+      tags$p(
+        style = "color:#777;font-size:13px;",
+        if (en) {
+          "Load income, balance sheet, and cash flow to run the statement checks."
+        } else {
+          ev$message %||% "等待財報…"
+        }
+      )
     ))
   }
   items <- ev$items
@@ -1395,20 +1739,33 @@ shenanigans_results_ui <- function(ev, aml_marks = NULL, locale = "zh-TW") {
     class = "ynow-shen-wrap",
     tags$p(
       class = "ynow-shen-count",
-      tags$span(class = "ynow-shen-st ynow-shen-alert", paste0("警示 ", ev$n_alert, " 項")),
-      tags$span(class = "ynow-shen-st ynow-shen-watch", paste0("觀察 ", ev$n_watch, " 項")),
-      tags$span(class = "ynow-shen-st ynow-shen-pass", paste0("通過 ", ev$n_pass, " 項"))
+      tags$span(
+        class = "ynow-shen-st ynow-shen-alert",
+        if (en) paste0("Alert ", ev$n_alert, " items") else paste0("警示 ", ev$n_alert, " 項")
+      ),
+      tags$span(
+        class = "ynow-shen-st ynow-shen-watch",
+        if (en) paste0("Watch ", ev$n_watch, " items") else paste0("觀察 ", ev$n_watch, " 項")
+      ),
+      tags$span(
+        class = "ynow-shen-st ynow-shen-pass",
+        if (en) paste0("Pass ", ev$n_pass, " items") else paste0("通過 ", ev$n_pass, " 項")
+      )
     ),
     tags$div(
       class = "ynow-shen-strip",
-      tags$h4(icon("exclamation-triangle"), " 財報交叉檢查"),
+      tags$h4(icon("exclamation-triangle"), if (en) " Statement cross-checks" else " 財報交叉檢查"),
       tags$p(
         class = "ynow-shen-strip-lead",
         style = "color:#555;font-size:12.5px;margin:0 0 10px 0;",
-        "先把損益、資產負債、現金流對起來看：帳上獲利有沒有現金、應收／存貨是否跟得上、流動性與費用有沒有異常。"
+        if (en) {
+          "Line up income, balance sheet, and cash flow first: whether book profit has cash behind it, whether receivables / inventory keep up, and whether liquidity or expenses look abnormal."
+        } else {
+          "先把損益、資產負債、現金流對起來看：帳上獲利有沒有現金、應收／存貨是否跟得上、流動性與費用有沒有異常。"
+        }
       ),
       if (nrow(xflag) < 1L) {
-        tags$p(class = "ynow-shen-ok", "目前沒有警示或觀察。")
+        tags$p(class = "ynow-shen-ok", if (en) "No alerts or watch items right now." else "目前沒有警示或觀察。")
       } else {
         lapply(seq_len(nrow(xflag)), function(i) {
           .sh_item_card(xflag[i, ], aml_marks = aml_marks, locale = locale)
@@ -1421,7 +1778,7 @@ shenanigans_results_ui <- function(ev, aml_marks = NULL, locale = "zh-TW") {
     if (nrow(pass) > 0L) {
       tags$details(
         class = "ynow-shen-fold",
-        tags$summary(sprintf("通過 %d 項", nrow(pass))),
+        tags$summary(if (en) sprintf("Pass %d items", nrow(pass)) else sprintf("通過 %d 項", nrow(pass))),
         lapply(seq_len(nrow(pass)), function(i) {
           .sh_item_card(pass[i, ], aml_marks = aml_marks, locale = locale)
         })
@@ -1432,7 +1789,7 @@ shenanigans_results_ui <- function(ev, aml_marks = NULL, locale = "zh-TW") {
     if (nrow(nas) > 0L) {
       tags$details(
         class = "ynow-shen-fold",
-        tags$summary(sprintf("資料不足 %d 項", nrow(nas))),
+        tags$summary(if (en) sprintf("Insufficient data %d items", nrow(nas)) else sprintf("資料不足 %d 項", nrow(nas))),
         lapply(seq_len(nrow(nas)), function(i) {
           .sh_item_card(nas[i, ], aml_marks = aml_marks, locale = locale)
         })

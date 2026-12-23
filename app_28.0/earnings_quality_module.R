@@ -732,6 +732,40 @@ evaluate_earnings_quality <- function(d_is, d_bs, d_cf, f_score_pack = NULL) {
          "ynow-eq-na")
 }
 
+.eq_localize_red_flag <- function(x, locale = "zh-TW", pack = NULL) {
+  x <- as.character(x)[1]
+  if (!identical(as.character(locale)[1], "en") || is.na(x) || !nzchar(x)) return(x)
+  if (grepl("^Beneish M-Score＝", x)) {
+    m <- sub("^Beneish M-Score＝([^（]+)（＞([^）]+)）.*$", "\\1", x)
+    cut <- sub("^Beneish M-Score＝[^（]+（＞([^）]+)）.*$", "\\1", x)
+    return(sprintf("Beneish M-Score = %s (> %s) — elevated earnings-manipulation risk", m, cut))
+  }
+  if (is.list(pack) && is.list(pack$m_sgi_nuance) &&
+      identical(x, as.character(pack$m_sgi_nuance$message_zh %||% "")[1]) &&
+      nzchar(as.character(pack$m_sgi_nuance$message_en %||% "")[1])) {
+    return(as.character(pack$m_sgi_nuance$message_en)[1])
+  }
+  if (grepl("^應收帳款與營收成長脫鉤", x)) {
+    gap <- sub("^應收帳款與營收成長脫鉤 ([^（]+).*$", "\\1", x)
+    return(sprintf("AR–revenue growth decoupling %s (production / valuation divergence)", gap))
+  }
+  if (grepl("^應計項目偏高：Accruals＝", x)) {
+    val <- sub("^應計項目偏高：Accruals＝", "", x)
+    return(paste0("High accruals: Accruals = ", val))
+  }
+  if (grepl("^Piotroski F-Score＝", x)) {
+    sc <- sub("^Piotroski F-Score＝([^／]+).*$", "\\1", x)
+    return(sprintf("Piotroski F-Score = %s / 9 (weak quality screen)", sc))
+  }
+  if (grepl("^盈餘品質 QoE＝", x)) {
+    rest <- sub("^盈餘品質 QoE＝", "", x)
+    rest <- sub("）— 獲利含金量偏弱$", ")", rest)
+    rest <- sub("（", " (", rest)
+    return(paste0("Quality of Earnings QoE = ", rest, " — cash earnings look weak"))
+  }
+  x
+}
+
 .eq_localize_flag <- function(flag, locale = "zh-TW") {
   en <- identical(as.character(locale)[1], "en")
   switch(as.character(flag)[1],
@@ -953,10 +987,10 @@ earnings_quality_dashboard_ui <- function(pack, locale = "zh-TW", alert_ticker =
       class = "ynow-eq-wrap",
       tags$p(
         class = "ynow-eq-waiting",
-        pack$message %||% if (en) {
+        if (en) {
           "Load income, balance sheet, and cash flow to score earnings quality."
         } else {
-          "載入損益、資產負債與現金流後，將顯示盈餘品質評分。"
+          pack$message %||% "載入損益、資產負債與現金流後，將顯示盈餘品質評分。"
         }
       )
     ))
@@ -1108,10 +1142,10 @@ earnings_risk_matrix_ui <- function(pack, locale = "zh-TW") {
       class = "ynow-eq-matrix-wrap",
       tags$p(
         class = "ynow-eq-waiting",
-        pack$message %||% if (en) {
-          "Risk matrix appears after statements load."
+        if (en) {
+          "Load income, balance sheet, and cash flow to show earnings quality and the risk matrix."
         } else {
-          "載入財報後顯示風險矩陣。"
+          pack$message %||% "載入損益、資產負債與現金流後，將顯示盈餘品質與風險矩陣。"
         }
       )
     ))
@@ -1145,11 +1179,16 @@ earnings_risk_matrix_ui <- function(pack, locale = "zh-TW") {
 
   flag_block <- NULL
   if (length(pack$red_flags) > 0L) {
+    flags_disp <- if (en) {
+      vapply(pack$red_flags, .eq_localize_red_flag, character(1), locale = locale, pack = pack)
+    } else {
+      pack$red_flags
+    }
     flag_block <- tags$div(
       class = "ynow-eq-redflags",
       tags$h5(tags$b(if (en) "Red flags" else "紅旗警示")),
       tags$ul(
-        lapply(pack$red_flags, function(x) tags$li(x))
+        lapply(flags_disp, function(x) tags$li(x))
       )
     )
   }
@@ -1173,11 +1212,13 @@ earnings_risk_matrix_ui <- function(pack, locale = "zh-TW") {
 }
 
 #' Red-flag strings for PDF / fraud warning collectors.
-collect_earnings_quality_warnings <- function(d_is, d_bs, d_cf, f_score_pack = NULL) {
+collect_earnings_quality_warnings <- function(d_is, d_bs, d_cf, f_score_pack = NULL, locale = "zh-TW") {
   pack <- tryCatch(
     evaluate_earnings_quality(d_is, d_bs, d_cf, f_score_pack = f_score_pack),
     error = function(e) NULL
   )
   if (is.null(pack) || !isTRUE(pack$ok)) return(character(0))
-  as.character(pack$red_flags %||% character(0))
+  flags <- as.character(pack$red_flags %||% character(0))
+  if (!length(flags)) return(flags)
+  vapply(flags, .eq_localize_red_flag, character(1), locale = locale, pack = pack)
 }

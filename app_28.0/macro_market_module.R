@@ -2410,7 +2410,11 @@ macro_market_server <- function(id = "macro",
           .ui("macro_rf_source_fallback")
         )
       }
-      rf_det_lab <- as.character(det$label %||% "")[1]
+      rf_det_lab <- if (exists("market_rf_label", mode = "function")) {
+        market_rf_label(mode, .loc())
+      } else {
+        as.character(det$label %||% "")[1]
+      }
       rf_hint <- if (isTRUE(rf_loading)) {
         .ui("macro_panel_loading")
       } else if (nzchar(rf_det_lab)) {

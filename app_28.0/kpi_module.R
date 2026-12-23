@@ -32,11 +32,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       isTRUE(is_profile_focus_metric(pid, metric_id))
     }
     .focus_tip <- function() {
-      if (exists("ui_str", mode = "function")) {
-        tryCatch(ui_str("kpi_legend_focus_metric"), error = function(e) "本財報屬性關鍵指標")
-      } else {
-        "本財報屬性關鍵指標"
-      }
+      .kpi_str("kpi_legend_focus_metric", "Vine · Financial-report attribute key metric")
     }
     # Unwrap Bootstrap col-* / shinydashboard width=NULL wrapper so alertable
     # sits directly on .small-box (bell at inner top-right of the gold frame).
@@ -96,18 +92,18 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
         color <- get_box_color(industry_choice(), "gross_profit_margin", NA_real_)
         sub <- .kpi_str(
           "kpi_bank_nii_margin_subtitle",
-          "淨利息收入／營收（銀行啟發式，非毛利率）"
+          "NII / Revenue (bank heuristic, not Gross Margin)"
         )
         val_txt <- if (is.finite(margin)) paste0(sprintf("%.2f", margin), "%") else "N/A"
       } else if (identical(mode, "gross") && is.finite(margin)) {
         color <- get_box_color(industry_choice(), "gross_profit_margin", margin)
-        sub <- .kpi_str("kpi_gross_margin_subtitle", "毛利率 Gross Profit Margin")
+        sub <- .kpi_str("kpi_gross_margin_subtitle", "Gross Profit Margin")
         val_txt <- paste0(sprintf("%.2f", margin), "%")
       } else {
         color <- get_box_color(industry_choice(), "gross_profit_margin", NA_real_)
         sub <- .kpi_str(
           "kpi_gross_margin_unavailable_subtitle",
-          "毛利率 · 資料受限（損益表無 Gross Profit）"
+          "Gross Margin · Data-limited (no Gross Profit on IS)"
         )
         val_txt <- "N/A"
         margin <- NA_real_
@@ -129,7 +125,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "net_profit_margin", margin)
       .box(
         value = if (!is.na(margin)) paste0(sprintf("%.2f", margin), "%") else "N/A",
-        subtitle = "淨利率 Net Profit Margin",
+        subtitle = .kpi_str("kpi_net_profit_margin_subtitle", "Net Profit Margin"),
         color = color,
         icon = icon("percentage"),
         metric_id = "net_profit_margin",
@@ -150,18 +146,18 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
         color <- get_box_color(industry_choice(), "rev_growth", val)
         sub <- .kpi_str(
           "kpi_bank_nii_growth_subtitle",
-          "淨利息收入成長率（銀行啟發式，非毛利成長率）"
+          "NII Growth (bank heuristic, not Gross Profit Growth)"
         )
         val_txt <- if (is.finite(val)) paste0(sprintf("%.2f", val), "%") else "N/A"
       } else if (identical(mode, "gross") && is.finite(val)) {
         color <- get_box_color(industry_choice(), "rev_growth", val)
-        sub <- .kpi_str("kpi_gross_profit_growth_subtitle", "毛利成長率 Gross Profit Growth")
+        sub <- .kpi_str("kpi_gross_profit_growth_subtitle", "Gross Profit Growth")
         val_txt <- paste0(sprintf("%.2f", val), "%")
       } else {
         color <- get_box_color(industry_choice(), "rev_growth", NA_real_)
         sub <- .kpi_str(
           "kpi_gross_profit_growth_unavailable_subtitle",
-          "毛利成長率 · 資料受限（損益表無 Gross Profit）"
+          "Gross Profit Growth · Data-limited (no Gross Profit on IS)"
         )
         val_txt <- "N/A"
         val <- NA_real_
@@ -181,7 +177,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "rev_growth", val)
       .box(
         value = if (!is.na(val)) paste0(sprintf("%.2f", val), "%") else "N/A",
-        subtitle = "營收成長率 Revenue Growth",
+        subtitle = .kpi_str("kpi_rev_growth_subtitle", "Revenue Growth"),
         color = color,
         icon = icon("chart-line"),
         metric_id = "rev_growth",
@@ -196,7 +192,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "opex_ratio", ratio)
       .box(
         value = if (!is.na(ratio)) paste0(sprintf("%.2f", ratio), "%") else "N/A",
-        subtitle = "營運費用比 OPEX Ratio",
+        subtitle = .kpi_str("kpi_opex_ratio_subtitle", "OPEX Ratio"),
         color = color,
         icon = icon("balance-scale"),
         metric_id = "opex_ratio",
@@ -212,7 +208,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "eqt_multiplier", avg_ratio)
       .box(
         value = if (!is.na(avg_ratio)) sprintf("%.2f", avg_ratio) else "N/A",
-        subtitle = "財務槓桿比率 Financial Leverage",
+        subtitle = .kpi_str("kpi_eqt_multiplier_subtitle", "Financial Leverage"),
         color = color,
         icon = icon("chart-line"),
         metric_id = "eqt_multiplier",
@@ -226,7 +222,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "rev_growth", val)
       .box(
         value = if (!is.na(val)) paste0(sprintf("%.2f", val), "%") else "N/A",
-        subtitle = "營業現金成長率 Operating CF Growth",
+        subtitle = .kpi_str("kpi_op_cf_growth_subtitle", "Operating CF Growth"),
         color = color,
         icon = icon("chart-line"),
         metric_id = "op_cash_flow_growth",
@@ -239,7 +235,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "rev_growth", val)
       .box(
         value = if (!is.na(val)) paste0(sprintf("%.2f", val), "%") else "N/A",
-        subtitle = "投資現金成長率 Investing CF Growth",
+        subtitle = .kpi_str("kpi_inv_cf_growth_subtitle", "Investing CF Growth"),
         color = color,
         icon = icon("chart-line"),
         metric_id = "inv_cash_flow_growth",
@@ -252,7 +248,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "rev_growth", val)
       .box(
         value = if (!is.na(val)) paste0(sprintf("%.2f", val), "%") else "N/A",
-        subtitle = "籌資現金成長率 Financing CF Growth",
+        subtitle = .kpi_str("kpi_fin_cf_growth_subtitle", "Financing CF Growth"),
         color = color,
         icon = icon("chart-line"),
         metric_id = "fin_cash_flow_growth",
@@ -268,7 +264,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "roa", ratio)
       .box(
         value = if (!is.na(ratio)) paste0(sprintf("%.2f", ratio), "%") else "N/A",
-        subtitle = "資產報酬率 ROA",
+        subtitle = .kpi_str("kpi_roa_subtitle", "ROA"),
         color = color,
         icon = icon("chart-line"),
         metric_id = "roa",
@@ -283,7 +279,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       color <- get_box_color(industry_choice(), "roe", ratio)
       .box(
         value = if (!is.na(ratio)) paste0(sprintf("%.2f", ratio), "%") else "N/A",
-        subtitle = "股東權益報酬率 ROE",
+        subtitle = .kpi_str("kpi_roe_subtitle", "ROE"),
         color = color,
         icon = icon("chart-line"),
         metric_id = "roe",
@@ -297,7 +293,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       ratio <- if (!is.na(rev) && !is.na(asset) && asset != 0) rev / asset else NA_real_
       .box(
         value = if (!is.na(ratio)) sprintf("%.2f", ratio) else "N/A",
-        subtitle = "資產週轉率 Asset Turnover",
+        subtitle = .kpi_str("kpi_asset_turnover_subtitle", "Asset Turnover"),
         color = "none",
         icon = icon("chart-line"),
         metric_id = "asset_turnover",
@@ -311,7 +307,7 @@ kpi_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_fl
       ratio <- if (!is.na(ocf) && !is.na(net) && net != 0) ocf / net else NA_real_
       .box(
         value = if (!is.na(ratio)) sprintf("%.2f", ratio) else "N/A",
-        subtitle = "現金流與淨利比 OCF / Net Income",
+        subtitle = .kpi_str("kpi_ocf_ni_subtitle", "OCF / Net Income"),
         color = "none",
         icon = icon("chart-line"),
         metric_id = "ocf_net_income",

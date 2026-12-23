@@ -120,8 +120,8 @@ check(
 check("no jargon UI title 共用橋接", !grepl('shared_bridge_title = "共用橋接"', loc, fixed = TRUE))
 check("no jargon UI title Shared bridge", !grepl('shared_bridge_title = "Shared bridge"', loc, fixed = TRUE))
 check(
-  "default box title matches zh-TW Shared model parameters",
-  grepl("模型共用參數", ui, fixed = TRUE)
+  "default box title first-paint is English Shared model parameters",
+  grepl("Shared model parameters", ui, fixed = TRUE)
 )
 pc <- paste(readLines("parameter_completeness.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check("manual bridge_fx input removed from UI", !grepl('id = "bridge_fx"', ui, fixed = TRUE) && !grepl('numericInput("bridge_fx"', ui, fixed = TRUE))

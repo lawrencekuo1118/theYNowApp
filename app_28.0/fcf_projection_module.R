@@ -216,18 +216,18 @@ fcf_projection_module_ui <- function(id) {
            # 前瞻比率屬 FCFF 預測假設（非 Sensitivity）：空白則用當期絕對金額推算佔比
            fluidRow(
              box(
-               title = tagList(icon("percent"), "預測假設：CapEx／ΔNWC 佔營收比"),
+               title = tagList(icon("percent"), ui_i18n("fcf_proj_box_title")),
                width = 12, status = "danger", solidHeader = TRUE,
                uiOutput(ns("fcf_help_proj_rates")),
                fluidRow(
                  column(
                    width = 6,
-                   h4(tags$b("CapEx 預估資本支出佔營收比")),
+                   h4(tags$b(ui_i18n("fcf_capex_rate_title"))),
                    numericInput(ns("proj_capex_rate"), "CapEx / Revenue (%):", value = NA, step = 0.01),
                    uiOutput(ns("txt_hist_capex")),
                    checkboxInput(
                      ns("apply_capex_spike_smooth"),
-                     "啟用 CapEx 暴衝平滑（最新年異常高時改採 N 年均值）",
+                     ui_i18n("fcf_capex_spike_enable"),
                      value = isTRUE(APP_DEFAULTS$apply_capex_spike_smooth)
                    ),
                    fluidRow(
@@ -235,7 +235,7 @@ fcf_projection_module_ui <- function(id) {
                        6,
                        numericInput(
                          ns("capex_spike_mult"),
-                         "暴衝倍數閾值（最新 CapEx/Rev ÷ 前期均值）",
+                         ui_i18n("fcf_capex_spike_mult"),
                          value = APP_DEFAULTS$capex_spike_mult,
                          min = 1.05, max = 3, step = 0.05
                        )
@@ -244,7 +244,7 @@ fcf_projection_module_ui <- function(id) {
                        6,
                        numericInput(
                          ns("capex_spike_avg_years"),
-                         "觸發時均值年數（CapEx/Rev）",
+                         ui_i18n("fcf_capex_spike_years"),
                          value = APP_DEFAULTS$capex_spike_avg_years,
                          min = 2, max = 10, step = 1
                        )
@@ -252,49 +252,35 @@ fcf_projection_module_ui <- function(id) {
                    ),
                    tags$p(
                      style = "font-size: 12px; color: #7f8c8d; margin-top: 0;",
-                     "預設 1.35／3 年為工程啟發式（非學術標準）：",
-                     "若最新 CapEx/Rev 高於「前期均值 × 倍數」，投影改採最近 N 年 CapEx/Rev 平均；",
-                     "否則用最新年。倍數與年數請依產業／週期自行調整。"
+                     ui_i18n("fcf_capex_spike_help")
                    ),
                    uiOutput(ns("txt_capex_spike_status")),
-                   h6(helpText("註：CapEx/Revenue 空白＝依上列規則或當期金額推算（並顯示歷史參考值）。"))
+                   h6(helpText(ui_i18n("fcf_capex_blank_help")))
                  ),
                  column(
                    width = 6,
-                   h4(tags$b("ΔNWC 預估營運資本佔營收變動比")),
+                   h4(tags$b(ui_i18n("fcf_nwc_rate_title"))),
                    numericInput(ns("proj_nwc_rate"), "ΔNWC / ΔRevenue (%)", value = NA, step = 0.01),
                    uiOutput(ns("txt_hist_nwc")),
-                   h6(helpText("註：空白＝套用當期金額推算（並顯示歷史 ΔNWC／ΔRevenue 參考值）。")),
+                   h6(helpText(ui_i18n("fcf_nwc_blank_help"))),
                    tags$div(
                      style = "margin-top:10px;",
                      checkboxInput(
                        ns("nopat_fade_on"),
-                       tagList(
-                         tags$span(class = "ynow-loc-en", "Fade NOPAT margin to a terminal rate"),
-                         tags$span(class = "ynow-loc-zh", "將 NOPAT margin 收斂至終值利潤率")
-                       ),
+                       ui_i18n("fcf_fade_on"),
                        value = FALSE
                      ),
                      conditionalPanel(
                        condition = "input['mod_fcf-nopat_fade_on'] == true",
                        numericInput(
                          ns("nopat_fade_terminal"),
-                         tagList(
-                           tags$span(class = "ynow-loc-en", "Terminal NOPAT margin (%)"),
-                           tags$span(class = "ynow-loc-zh", "終值 NOPAT margin (%)")
-                         ),
+                         ui_i18n("fcf_fade_terminal"),
                          value = NA, step = 0.1
                        )
                      ),
                      tags$p(
-                       class = "ynow-loc-en",
                        style = "font-size:12px; color:#7f8c8d; margin-top:0;",
-                       "Off: the current NOPAT margin is held flat, so today's profitability runs through the terminal year. On: linear fade from the current margin to the terminal rate. RI already fades ROE on its own page."
-                     ),
-                     tags$p(
-                       class = "ynow-loc-zh",
-                       style = "font-size:12px; color:#7f8c8d; margin-top:0;",
-                       "未勾選：目前 NOPAT margin 全程不變，現在的獲利能力會延伸到終值年。勾選後由目前利潤率線性收斂到終值利潤率。RI 分頁另有 ROE 收斂。"
+                       ui_i18n("fcf_fade_help")
                      )
                    )
                  )
@@ -370,7 +356,10 @@ fcf_projection_module_server <- function(
     claim_val <- reactive(as.character(dcf_claim() %||% "fcff")[1])
     claim_fcfe <- reactive(dcf_claim_is_fcfe(claim_val()))
     cf_tag <- reactive(dcf_cf_tag(claim_val()))
-    cf_full <- reactive(dcf_cf_full_zh(claim_val()))
+    .fcf_loc <- function() {
+      tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "en")
+    }
+    cf_full <- reactive(dcf_cf_full_label(claim_val(), .fcf_loc()))
 
     output$fcf_tab_title <- renderText({ cf_tag() })
     outputOptions(output, "fcf_tab_title", suspendWhenHidden = FALSE)
@@ -383,21 +372,13 @@ fcf_projection_module_server <- function(
     })
 
     output$fcf_help_growth <- renderUI({
-      helpText(
-        sprintf("預測表以「營收成長 → 利潤／再投資假設 → %s」展開。", cf_tag()),
-        "歷史方法（CAGR／平均／中位／最近一年）應看營收，而非 FCF 波動；",
-        "基本面法以 RR×ROIC 近似永續成長，並套用 −5%～25% 防呆。"
-      )
+      helpText(gsub("{tag}", cf_tag(), ui_str("fcf_help_growth", .fcf_loc()), fixed = TRUE))
     })
 
     output$fcf_help_proj_rates <- renderUI({
       tags$p(
         style = "font-size:13px; color:#555; margin-top:0;",
-        sprintf(
-          "此處比率驅動下方多期 %s 預測表。CapEx 暴衝平滑（預設 1.35×／3 年）可關閉或調整；",
-          cf_tag()
-        ),
-        "留白時依暴衝規則或當期 CapEx／ΔNWC 推算；可手動覆寫 CapEx/Revenue (%)。"
+        gsub("{tag}", cf_tag(), ui_str("fcf_help_proj_rates", .fcf_loc()), fixed = TRUE)
       )
     })
 
@@ -564,7 +545,7 @@ fcf_projection_module_server <- function(
       hist_df <- data.frame(
         Year = current_year,
         FCF = safe_num(latest_fcf),
-        Type = "Actual (最新財報)",
+        Type = ui_str("fcf_plot_actual", .fcf_loc()),
         stringsAsFactors = FALSE
       )
       proj_cf <- extract_dcf_claim_series(
@@ -576,7 +557,7 @@ fcf_projection_module_server <- function(
       proj_df <- data.frame(
         Year = (current_year + 1):(current_year + nrow(df_proj)),
         FCF = as.numeric(proj_cf),
-        Type = "Projected (預測期)",
+        Type = ui_str("fcf_plot_proj", .fcf_loc()),
         stringsAsFactors = FALSE
       )
       df_plot <- rbind(hist_df, proj_df)
@@ -594,8 +575,9 @@ fcf_projection_module_server <- function(
         scale_y_continuous(labels = label_chart_number(prefix = "$")) +
         theme_minimal(base_size = 14) +
         labs(
-          title = sprintf("歷史與預測自由現金流 (%s) 走勢圖", tag),
-          x = "年份", y = sprintf("自由現金流 (%s)", tag)
+          title = gsub("{tag}", tag, ui_str("fcf_plot_title", .fcf_loc()), fixed = TRUE),
+          x = ui_str("fcf_plot_x", .fcf_loc()),
+          y = gsub("{tag}", tag, ui_str("fcf_plot_y", .fcf_loc()), fixed = TRUE)
         ) +
         theme(legend.position = "top", legend.title = element_blank(), plot.title = element_text(face = "bold", size = 16)) +
         expand_limits(y = max(df_plot$FCF, na.rm = TRUE) * 1.2)
@@ -615,17 +597,29 @@ fcf_projection_module_server <- function(
     output$txt_hist_capex <- renderUI({
       params <- hist_params()
       if (is.null(params) || is.na(params$capex_rate)) {
-        return(HTML("<div style='color: gray; font-size: 13px; margin-bottom: 5px;'>系統歷史推算值：等待財報資料匯入...</div>"))
+        return(HTML(paste0(
+          "<div style='color: gray; font-size: 13px; margin-bottom: 5px;'>",
+          htmltools::htmlEscape(ui_str("fcf_hist_waiting", .fcf_loc())),
+          "</div>"
+        )))
       }
       val <- round(params$capex_rate * 100, 2)
-      HTML(paste0("<div style='color: #222222; font-size: 14px; margin-bottom: 5px;'>系統歷史推算值：<b>", val, " %</b></div>"))
+      HTML(paste0(
+        "<div style='color: #222222; font-size: 14px; margin-bottom: 5px;'>",
+        htmltools::htmlEscape(gsub("{val}", as.character(val), ui_str("fcf_hist_value", .fcf_loc()), fixed = TRUE)),
+        "</div>"
+      ))
     })
 
     output$txt_capex_spike_status <- renderUI({
       df_cf <- tryCatch(d_cash_flow(), error = function(e) NULL)
       df_is <- tryCatch(d_income_statement(), error = function(e) NULL)
       if (is.null(df_cf) || is.null(df_is) || nrow(df_cf) < 1 || nrow(df_is) < 1) {
-        return(HTML("<div style='color: gray; font-size: 12px; margin-top: 6px;'>CapEx 暴衝判定：等待財報...</div>"))
+        return(HTML(paste0(
+          "<div style='color: gray; font-size: 12px; margin-top: 6px;'>",
+          htmltools::htmlEscape(ui_str("fcf_spike_waiting", .fcf_loc())),
+          "</div>"
+        )))
       }
       cap_hist <- select_clean_metric_row(df_cf, "Capital Expenditure", include_ttm = FALSE)
       if (all(is.na(cap_hist))) {
@@ -635,46 +629,61 @@ fcf_projection_module_server <- function(
       settings <- .capex_spike_settings()
       diag <- .capex_spike_diag(abs(cap_hist), rev_hist, settings)
       if (!isTRUE(diag$ok)) {
-        return(HTML("<div style='color: gray; font-size: 12px; margin-top: 6px;'>CapEx 暴衝判定：資料不足</div>"))
+        return(HTML(paste0(
+          "<div style='color: gray; font-size: 12px; margin-top: 6px;'>",
+          htmltools::htmlEscape(ui_str("fcf_spike_need", .fcf_loc())),
+          "</div>"
+        )))
       }
+      loc <- .fcf_loc()
       if (!isTRUE(settings$enabled)) {
+        off <- gsub("{pct}", sprintf("%.2f", diag$latest_pct), ui_str("fcf_spike_off", loc), fixed = TRUE)
         return(HTML(paste0(
           "<div style='font-size: 12px; color: #555; margin-top: 6px; padding: 8px; background: #f9f9f9; border-left: 3px solid #ccc;'>",
-          "暴衝平滑已關閉；投影 CapEx/Rev 以手動欄位或<strong>最新年 ",
-          round(diag$latest_pct, 2), "%</strong> 為準。</div>"
+          htmltools::htmlEscape(off),
+          "</div>"
         )))
       }
       thr <- settings$mult
-      msg <- paste0(
-        "最新 CapEx/Rev <b>", round(diag$latest_pct, 2), "%</b>；",
-        "前期（", settings$prior_n, " 年）均值 <b>",
-        if (is.finite(diag$prior_pct)) round(diag$prior_pct, 2) else "—", "%</b>；",
-        "閾值 ", thr, "× → ",
-        if (isTRUE(diag$spike)) {
-          paste0(
-            "<span style='color:#d35400;'>判定暴衝</span>；投影採 ",
-            settings$avg_n, " 年均值 <b>", round(diag$avg_pct, 2), "%</b>"
-          )
-        } else {
-          paste0(
-            "<span style='color:#27ae60;'>未達暴衝</span>；投影用最新年 ",
-            round(diag$latest_pct, 2), "%"
-          )
-        }
-      )
+      latest_txt <- gsub("{pct}", sprintf("%.2f", diag$latest_pct), ui_str("fcf_spike_latest", loc), fixed = TRUE)
+      prior_pct_txt <- if (is.finite(diag$prior_pct)) sprintf("%.2f", diag$prior_pct) else "—"
+      prior_txt <- gsub("{n}", as.character(settings$prior_n), ui_str("fcf_spike_prior", loc), fixed = TRUE)
+      prior_txt <- gsub("{pct}", prior_pct_txt, prior_txt, fixed = TRUE)
+      thr_txt <- gsub("{mult}", as.character(thr), ui_str("fcf_spike_thr", loc), fixed = TRUE)
+      outcome <- if (isTRUE(diag$spike)) {
+        avg_txt <- gsub("{n}", as.character(settings$avg_n), ui_str("fcf_spike_use_avg", loc), fixed = TRUE)
+        avg_txt <- gsub("{pct}", sprintf("%.2f", diag$avg_pct), avg_txt, fixed = TRUE)
+        paste0("<span style='color:#d35400;'>", htmltools::htmlEscape(ui_str("fcf_spike_yes", loc)), "</span>; ", htmltools::htmlEscape(avg_txt))
+      } else {
+        latest_use <- gsub("{pct}", sprintf("%.2f", diag$latest_pct), ui_str("fcf_spike_use_latest", loc), fixed = TRUE)
+        paste0("<span style='color:#27ae60;'>", htmltools::htmlEscape(ui_str("fcf_spike_no", loc)), "</span>; ", htmltools::htmlEscape(latest_use))
+      }
       HTML(paste0(
         "<div style='font-size: 12px; color: #555; margin-top: 6px; padding: 8px; background: #f9f9f9; border-left: 3px solid #222;'>",
-        "<b>CapEx 暴衝判定：</b> ", msg, "</div>"
+        "<b>", htmltools::htmlEscape(ui_str("fcf_spike_status", loc)), "</b> ",
+        htmltools::htmlEscape(latest_txt), "; ",
+        htmltools::htmlEscape(prior_txt), "; ",
+        htmltools::htmlEscape(thr_txt), " ",
+        outcome,
+        "</div>"
       ))
     })
 
     output$txt_hist_nwc <- renderUI({
       params <- hist_params()
       if (is.null(params) || is.na(params$nwc_rate)) {
-        return(HTML("<div style='color: gray; font-size: 13px; margin-bottom: 5px;'>系統歷史推算值：等待財報資料匯入...</div>"))
+        return(HTML(paste0(
+          "<div style='color: gray; font-size: 13px; margin-bottom: 5px;'>",
+          htmltools::htmlEscape(ui_str("fcf_hist_waiting", .fcf_loc())),
+          "</div>"
+        )))
       }
       val <- round(params$nwc_rate * 100, 2)
-      HTML(paste0("<div style='color: #222222; font-size: 14px; margin-bottom: 5px;'>系統歷史推算值：<b>", val, " %</b></div>"))
+      HTML(paste0(
+        "<div style='color: #222222; font-size: 14px; margin-bottom: 5px;'>",
+        htmltools::htmlEscape(gsub("{val}", as.character(val), ui_str("fcf_hist_value", .fcf_loc()), fixed = TRUE)),
+        "</div>"
+      ))
     })
     
     # ==========================================
@@ -769,7 +778,7 @@ fcf_projection_module_server <- function(
     # 🔄 2. 手動連動：保留給使用者「玩壞參數」後，想一鍵重置的按鈕
     observeEvent(input$btn_sync_fcf_params, {
       do_sync_financials()
-      showNotification("✅ 已手動重置並重新載入最新財報 FCF 參數！", type = "message")
+      showNotification(ui_str("fcf_reset_ok", .fcf_loc()), type = "message")
     })
     
     # --- 核心估算邏輯：包含天花板開關 ---
@@ -971,7 +980,7 @@ fcf_projection_module_server <- function(
     # --- 渲染 UI 元件 ---
     output$vbx_est_ocf <- renderValueBox({
       res <- fcf_estimator_results()
-      valueBox(format_dollar_abbr(res$ocf), "營業現金流 (OCF)", icon = icon("money-bill-wave"), color = "teal")
+      valueBox(format_dollar_abbr(res$ocf), ui_str("fcf_vbx_ocf", .fcf_loc()), icon = icon("money-bill-wave"), color = "teal")
     })
     
     output$vbx_est_fcf <- renderValueBox({
@@ -995,20 +1004,22 @@ fcf_projection_module_server <- function(
       method <- as.character(global_g_method() %||% "")
       method_label <- switch(
         method,
-        "fundamental" = "基本面 (ROIC × RR)",
-        "cagr" = "營收 CAGR",
-        "mean" = "營收 YoY 平均",
-        "median" = "營收 YoY 中位",
-        "last_year" = "營收最近一年",
-        "custom" = "自訂營收成長率",
-        "預估營收成長率"
+        "fundamental" = ui_str("fcf_g_fund", .fcf_loc()),
+        "cagr" = ui_str("fcf_g_cagr_lab", .fcf_loc()),
+        "mean" = ui_str("fcf_g_mean_lab", .fcf_loc()),
+        "median" = ui_str("fcf_g_median_lab", .fcf_loc()),
+        "last_year" = ui_str("fcf_g_last_lab", .fcf_loc()),
+        "custom" = ui_str("fcf_g_custom_lab", .fcf_loc()),
+        ui_str("fcf_g_est_lab", .fcf_loc())
       )
       res <- fcf_estimator_results()
       subtitle_html <- method_label
       if (identical(method, "fundamental") && isTRUE(res$ceiling_on) && isTRUE(res$raw_g > 25)) {
         subtitle_html <- HTML(paste0(
           method_label,
-          " <span style='color:#ffcccc;font-size:12px;font-weight:bold;'>(模型代入 25%)</span>"
+          " <span style='color:#ffcccc;font-size:12px;font-weight:bold;'>",
+          htmltools::htmlEscape(ui_str("fcf_g_capped_note", .fcf_loc())),
+          "</span>"
         ))
       }
       valueBox(
@@ -1020,7 +1031,10 @@ fcf_projection_module_server <- function(
     })
     
     output$title_dynamic_years <- renderUI({
-      h4(tags$b(paste0("未來 ", input_years(), " 年", cf_full(), "（營收佔比推算）")))
+      title_txt <- ui_str("fcf_future_title", .fcf_loc())
+      title_txt <- gsub("{n}", as.character(input_years()), title_txt, fixed = TRUE)
+      title_txt <- gsub("{cf}", cf_full(), title_txt, fixed = TRUE)
+      h4(tags$b(title_txt))
     })
     
     output$tbl_fcf_projection <- DT::renderDataTable({
@@ -1038,20 +1052,23 @@ fcf_projection_module_server <- function(
           NetBorrowing = comp$NetBorrowing,
           FCFE = comp$FCFE
         )
+        loc <- .fcf_loc()
         colnames(out) <- c(
-          "預測期", "預估營收", "稅後營業利益 (NOPAT)", "折舊攤銷 (D&A)",
-          "資本支出 (CapEx)", "營運資金變動 (ΔNWC)",
-          "稅後利息", "淨舉債", "股權自由現金流 (FCFE)"
+          ui_str("fcf_col_year", loc), ui_str("fcf_col_rev", loc), ui_str("fcf_col_nopat", loc),
+          ui_str("fcf_col_da", loc), ui_str("fcf_col_capex", loc), ui_str("fcf_col_nwc", loc),
+          ui_str("fcf_col_iat", loc), ui_str("fcf_col_nb", loc), ui_str("fcf_col_fcfe", loc)
         )
-        highlight <- "股權自由現金流 (FCFE)"
+        highlight <- ui_str("fcf_col_fcfe", loc)
         curr_cols <- 2:9
       } else {
         out <- df
+        loc <- .fcf_loc()
         colnames(out) <- c(
-          "預測期", "預估營收", "稅後營業利益 (NOPAT)", "折舊攤銷 (D&A)",
-          "資本支出 (CapEx)", "營運資金變動 (ΔNWC)", "企業自由現金流 (FCFF)"
+          ui_str("fcf_col_year", loc), ui_str("fcf_col_rev", loc), ui_str("fcf_col_nopat", loc),
+          ui_str("fcf_col_da", loc), ui_str("fcf_col_capex", loc), ui_str("fcf_col_nwc", loc),
+          ui_str("fcf_col_fcff", loc)
         )
-        highlight <- "企業自由現金流 (FCFF)"
+        highlight <- ui_str("fcf_col_fcff", loc)
         curr_cols <- 2:7
       }
       
@@ -1071,15 +1088,19 @@ fcf_projection_module_server <- function(
     # 🌟 動態偵測缺失值
     output$alert_missing_values <- renderUI({
       ui_missing_data_alert(
-        check_list = list(
-          "當期營收" = input$fcf_revenue,
-          "稅後營業利益" = input$fcf_nopat,
-          "折舊與攤銷" = input$fcf_depreciation,
-          "資本支出" = input$fcf_capex,
-          "營運資金變動" = input$fcf_delta_nwc,
-          "總投入資本" = input$fcf_invested_capital
+        check_list = stats::setNames(
+          list(
+            input$fcf_revenue, input$fcf_nopat, input$fcf_depreciation,
+            input$fcf_capex, input$fcf_delta_nwc, input$fcf_invested_capital
+          ),
+          c(
+            ui_str("fcf_miss_rev", .fcf_loc()), ui_str("fcf_miss_nopat", .fcf_loc()),
+            ui_str("fcf_miss_da", .fcf_loc()), ui_str("fcf_miss_capex", .fcf_loc()),
+            ui_str("fcf_miss_nwc", .fcf_loc()), ui_str("fcf_miss_ic", .fcf_loc())
+          )
         ),
-        fallback_msg = ui_str("param_missing_body", ui_locale())
+        fallback_msg = ui_str("param_missing_body", .fcf_loc()),
+        locale = .fcf_loc()
       )
     })
     

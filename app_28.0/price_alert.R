@@ -652,15 +652,15 @@ price_alert_tab_body_ui <- function() {
           column(5, selectInput(
             "pa_kind", .pa_bi("pa_kind"),
             choices = c(
-              "Last price ≥ target / 最新價 ≥ 目標價" = "price_gte",
-              "Last price ≤ target / 最新價 ≤ 目標價" = "price_lte",
-              "Daily change ≥ % / 日漲跌幅 ≥ %" = "day_chg_gte",
-              "Daily change ≤ % / 日漲跌幅 ≤ %" = "day_chg_lte",
-              "Price ≤ fair × (1 − MOS) / 最新價 ≤ 公允價值 × (1 − MOS)" = "below_fair",
-              "Value ≥ level / 數值 ≥ 水準" = "value_gte",
-              "Value ≤ level / 數值 ≤ 水準" = "value_lte",
-              "Grade ≥ / 評等 ≥" = "grade_gte",
-              "Grade ≤ / 評等 ≤" = "grade_lte"
+              "Last price ≥ target" = "price_gte",
+              "Last price ≤ target" = "price_lte",
+              "Daily change ≥ %" = "day_chg_gte",
+              "Daily change ≤ %" = "day_chg_lte",
+              "Last price at or below fair value × (1 − MOS)" = "below_fair",
+              "Value ≥ level" = "value_gte",
+              "Value ≤ level" = "value_lte",
+              "Grade ≥ threshold" = "grade_gte",
+              "Grade ≤ threshold" = "grade_lte"
             ),
             width = "100%"
           ))
@@ -903,6 +903,24 @@ price_alert_server <- function(input, output, session, ui_locale_rv = NULL,
   say <- function(key) ui_str(key, loc())
   pa_refresh <- reactiveVal(0L)
   hist_refresh <- reactiveVal(0L)
+  observe({
+    if (!is.null(ui_locale_rv)) ui_locale_rv()
+    locale <- loc()
+    kind_choices <- c(
+      stats::setNames("price_gte", ui_str("pa_kind_price_gte", locale)),
+      stats::setNames("price_lte", ui_str("pa_kind_price_lte", locale)),
+      stats::setNames("day_chg_gte", ui_str("pa_kind_day_chg_gte", locale)),
+      stats::setNames("day_chg_lte", ui_str("pa_kind_day_chg_lte", locale)),
+      stats::setNames("below_fair", ui_str("pa_kind_below_fair", locale)),
+      stats::setNames("value_gte", ui_str("pa_kind_value_gte", locale)),
+      stats::setNames("value_lte", ui_str("pa_kind_value_lte", locale)),
+      stats::setNames("grade_gte", ui_str("pa_kind_grade_gte", locale)),
+      stats::setNames("grade_lte", ui_str("pa_kind_grade_lte", locale))
+    )
+    sel <- isolate(input$pa_kind)
+    if (is.null(sel) || !nzchar(as.character(sel)[1])) sel <- "price_gte"
+    updateSelectInput(session, "pa_kind", choices = kind_choices, selected = sel)
+  })
   screener_server(
     input, output, session,
     ui_locale_rv = ui_locale_rv,

@@ -1085,6 +1085,7 @@ if (!exists("%||%", mode = "function")) {
     list(
       rf_fallback = if (identical(mode, "TW")) 1.8 else 5.0,
       rf_label_zh = if (identical(mode, "TW")) "台灣 10 年期公債（TPEx）" else "美國 10 年期公債（^TNX）",
+      rf_label_en = if (identical(mode, "TW")) "Taiwan 10-year government bond (TPEx)" else "US 10-year Treasury (^TNX)",
       rf_symbol = if (identical(mode, "TW")) "TPEX_CURVE_10Y" else "^TNX"
     )
   }
@@ -1242,10 +1243,26 @@ TICKER_PRESETS_TW <- c(
   "0050 — 元大台灣50" = "0050.TW"
 )
 
+TICKER_PRESETS_TW_EN <- c(
+  "2330 — TSMC" = "2330.TW",
+  "2317 — Hon Hai" = "2317.TW",
+  "2454 — MediaTek" = "2454.TW",
+  "2308 — Delta Electronics" = "2308.TW",
+  "2382 — Quanta" = "2382.TW",
+  "2303 — UMC" = "2303.TW",
+  "2881 — Fubon Financial" = "2881.TW",
+  "2882 — Cathay Financial" = "2882.TW",
+  "2891 — CTBC Financial" = "2891.TW",
+  "2412 — Chunghwa Telecom" = "2412.TW",
+  "1301 — Formosa Plastics" = "1301.TW",
+  "2002 — China Steel" = "2002.TW",
+  "0050 — Yuanta Taiwan 50" = "0050.TW"
+)
+
 # 向後相容：合併預設（搜尋仍可用）
 TICKER_PRESETS <- c(TICKER_PRESETS_US, TICKER_PRESETS_TW)
 
-ticker_presets_for_market <- function(mode = NULL) {
+ticker_presets_for_market <- function(mode = NULL, locale = NULL) {
   mode <- if (!is.null(mode)) {
     if (exists("normalize_market_mode", mode = "function")) normalize_market_mode(mode) else "US"
   } else if (exists("get_market_mode", mode = "function")) {
@@ -1253,7 +1270,18 @@ ticker_presets_for_market <- function(mode = NULL) {
   } else {
     "US"
   }
-  if (identical(mode, "TW")) TICKER_PRESETS_TW else TICKER_PRESETS_US
+  loc <- if (!is.null(locale) && exists("normalize_ui_locale", mode = "function")) {
+    normalize_ui_locale(locale)
+  } else if (!is.null(locale)) {
+    as.character(locale)[1]
+  } else {
+    "zh-TW"
+  }
+  if (identical(mode, "TW")) {
+    if (identical(loc, "en") && exists("TICKER_PRESETS_TW_EN")) TICKER_PRESETS_TW_EN else TICKER_PRESETS_TW
+  } else {
+    TICKER_PRESETS_US
+  }
 }
 
 #' 建議列標籤：TW 顯示乾淨代號；US 維持原 label
@@ -1289,7 +1317,7 @@ YNOW_SEARCH_DEBOUNCE_COALESCE_MS <- 50L
 #' On remote failure, still returns local/universe hits when possible and sets
 #' `attr(result, "typeahead_network_error") <- TRUE` so the UI can show a soft
 #' error without wiping suggestions (no flicker).
-search_ticker_choices <- function(query, max_results = 12L, market = NULL) {
+search_ticker_choices <- function(query, max_results = 12L, market = NULL, locale = NULL) {
   mode <- if (!is.null(market)) {
     if (exists("normalize_market_mode", mode = "function")) normalize_market_mode(market) else "US"
   } else if (exists("get_market_mode", mode = "function")) {
@@ -1297,7 +1325,7 @@ search_ticker_choices <- function(query, max_results = 12L, market = NULL) {
   } else {
     "US"
   }
-  presets <- ticker_presets_for_market(mode)
+  presets <- ticker_presets_for_market(mode, locale = locale)
   query <- trimws(as.character(query %||% ""))
   if (!nzchar(query)) return(presets)
   if (identical(mode, "TW") && grepl("^[0-9]{4,6}[A-Za-z]?-(TW|TWO)$", query, ignore.case = TRUE)) {
@@ -1481,6 +1509,37 @@ search_ticker_choices <- function(query, max_results = 12L, market = NULL) {
       merged <- c(merged[exact_idx], merged[-exact_idx])
       merged <- merged[!duplicated(unname(merged))]
     }
+  }
+
+  loc_sug <- if (!is.null(locale) && exists("normalize_ui_locale", mode = "function")) {
+    normalize_ui_locale(locale)
+  } else if (!is.null(locale)) {
+    as.character(locale)[1]
+  } else {
+    "zh-TW"
+  }
+  if (identical(loc_sug, "en") && length(merged)) {
+    labs_en <- names(merged)
+    vals_en <- unname(merged)
+    for (i in seq_along(labs_en)) {
+      lab_i <- as.character(labs_en[[i]] %||% "")[1]
+      if (!grepl("[\u4e00-\u9fff]", lab_i, perl = TRUE)) next
+      sym_i <- as.character(vals_en[[i]])[1]
+      en_lab <- ""
+      if (exists("TICKER_PRESETS_TW_EN", inherits = TRUE)) {
+        hit <- names(TICKER_PRESETS_TW_EN)[unname(TICKER_PRESETS_TW_EN) == sym_i]
+        if (length(hit) && nzchar(hit[[1]])) en_lab <- hit[[1]]
+      }
+      if (!nzchar(en_lab)) {
+        en_lab <- if (exists("display_ticker_for_market", mode = "function")) {
+          display_ticker_for_market(sym_i, mode)
+        } else {
+          sym_i
+        }
+      }
+      labs_en[[i]] <- en_lab
+    }
+    merged <- stats::setNames(vals_en, labs_en)
   }
 
   .with_typeahead_err <- function(x) {

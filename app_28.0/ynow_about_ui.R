@@ -36,7 +36,8 @@
     class = "ynow-about-data-sources",
     tags$h3(
       class = "ynow-about-section-title",
-      paste0(zh$about_data_sources_section_title, " / ", en$about_data_sources_section_title)
+      tags$span(class = "ynow-loc-zh", zh$about_data_sources_section_title),
+      tags$span(class = "ynow-loc-en", en$about_data_sources_section_title)
     ),
     fluidRow(
       class = "ynow-legal-row",
@@ -87,7 +88,8 @@
     class = "ynow-legal-notices",
     tags$h3(
       class = "ynow-about-section-title",
-      paste0(zh$legal_section_title, " / ", en$legal_section_title)
+      tags$span(class = "ynow-loc-zh", zh$legal_section_title),
+      tags$span(class = "ynow-loc-en", en$legal_section_title)
     ),
     .about_bilingual_pair(
       zh$legal_privacy_title, zh$legal_privacy_body,
@@ -227,7 +229,7 @@
     ),
     tags$p(
       class = "ynow-about-github",
-      tags$span("GitHub："),
+      tags$span("GitHub:"),
       tags$a(
         href = github_url,
         target = "_blank",
@@ -344,7 +346,7 @@
     ),
     tags$p(
       class = "ynow-about-github",
-      tags$span("GitHub："),
+      tags$span("GitHub:"),
       tags$a(
         href = github_url,
         target = "_blank",

@@ -117,6 +117,17 @@ check(
   "Lite About keeps free core wording",
   grepl("簡化版", about, fixed = TRUE) && grepl("Lite principle", about, fixed = TRUE)
 )
+css <- paste(readLines(file.path(app_dir, "www", "ynow_widgets.css"), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+check(
+  "English About hides the zh column",
+  grepl('html:not([lang^="zh"]) .ynow-about-col--zh', css, fixed = TRUE)
+)
+check(
+  "About section titles use locale spans",
+  grepl('class = "ynow-loc-zh"', about, fixed = TRUE) &&
+    grepl('class = "ynow-loc-en"', about, fixed = TRUE) &&
+    !grepl("GitHub：", about, fixed = TRUE)
+)
 
 parse_ok <- tryCatch({
   parse(about_path)

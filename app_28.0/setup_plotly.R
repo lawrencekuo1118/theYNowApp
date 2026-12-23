@@ -18,7 +18,15 @@
   df[idx, , drop = FALSE]
 }
 
-generate_safe_line_plot <- function(data, ticker_name, metric_name) {
+generate_safe_line_plot <- function(data, ticker_name, metric_name, locale = "en") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  .ps <- function(key, fb) {
+    if (exists("ui_str", mode = "function")) {
+      tryCatch(ui_str(key, loc), error = function(e) fb)
+    } else {
+      fb
+    }
+  }
   empty_plot <- function(msg) {
     plotly::plotly_empty() %>%
       plotly::layout(title = list(
@@ -26,8 +34,9 @@ generate_safe_line_plot <- function(data, ticker_name, metric_name) {
         font = list(size = 15, color = "#856404", family = "Arial, sans-serif")
       ))
   }
+  no_data <- .ps("plot_no_data", if (identical(loc, "en")) "(no data)" else "(無資料)")
   if (is.null(data) || !is.data.frame(data) || nrow(data) == 0) {
-    return(empty_plot(paste0(ticker_name, " - ", metric_name, " (無資料)")))
+    return(empty_plot(paste0(ticker_name, " - ", metric_name, " ", no_data)))
   }
 
   # 多列命中時取第一列（呼叫端應已優先挑精確科目）
@@ -37,7 +46,7 @@ generate_safe_line_plot <- function(data, ticker_name, metric_name) {
   labels <- colnames(data)[-1]
   vals <- parse_financial_number(as.character(unlist(data[1, -1], use.names = FALSE)))
   if (length(labels) == 0 || length(vals) == 0) {
-    return(empty_plot(paste0(ticker_name, " - ", metric_name, " (無資料)")))
+    return(empty_plot(paste0(ticker_name, " - ", metric_name, " ", no_data)))
   }
 
   # CAGR 僅用財年欄位（排除 TTM）；必須是有限正值才算，避免 if(NA)
@@ -63,9 +72,9 @@ generate_safe_line_plot <- function(data, ticker_name, metric_name) {
   hover <- paste0(
     "<b>", ticker_name, " - ", metric_name, "</b><br>",
     "---------------------<br>",
-    "年份 (FY): <b>", labels, "</b><br>",
-    "數值: <b>", format_dollar_abbr(vals), "</b><br>",
-    "狀態: <b>", status_txt, "</b>"
+    .ps("plot_hover_year", if (identical(loc, "en")) "Year (FY):" else "年份 (FY):"), " <b>", labels, "</b><br>",
+    .ps("plot_hover_value", if (identical(loc, "en")) "Value:" else "數值:"), " <b>", format_dollar_abbr(vals), "</b><br>",
+    .ps("plot_hover_status", if (identical(loc, "en")) "Status:" else "狀態:"), " <b>", status_txt, "</b>"
   )
   title_txt <- paste0(ticker_name, " - ", metric_name, safe_cagr_msg)
   y_prefix <- tryCatch(money_prefix(), error = function(e) "")

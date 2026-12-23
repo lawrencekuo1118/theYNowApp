@@ -549,8 +549,26 @@ kpi_gross_margin_box_metrics <- function(d_is) {
 # ==========================================
 # 🚨 數據缺失警示 UI 共用函數
 # ==========================================
-ui_missing_data_alert <- function(check_list, fallback_msg = "系統已自動將上述項目視為 0 代入計算。請確認是否需要手動補齊數值以確保預測精確度。") {
-  
+ui_missing_data_alert <- function(check_list, fallback_msg = NULL, locale = "en") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  if (is.null(fallback_msg) || !nzchar(as.character(fallback_msg)[1])) {
+    fallback_msg <- if (exists("ui_str", mode = "function")) {
+      ui_str("missing_data_default", loc)
+    } else if (identical(loc, "en")) {
+      "The items above were treated as 0. Confirm whether you need to fill them to keep the forecast accurate."
+    } else {
+      "系統已自動將上述項目視為 0 代入計算。請確認是否需要手動補齊數值以確保預測精確度。"
+    }
+  }
+  title <- if (exists("ui_str", mode = "function")) {
+    ui_str("missing_data_title", loc)
+  } else if (identical(loc, "en")) {
+    " Missing data detected:"
+  } else {
+    " 偵測到資料缺漏："
+  }
+  sep <- if (identical(loc, "en")) ", " else "、 "
+
   # 找出 NA, NULL 或空字串的項目
   missing_items <- names(check_list)[sapply(check_list, function(x) {
     is.null(x) || is.na(x) || (is.character(x) && trimws(x) == "")
@@ -559,9 +577,9 @@ ui_missing_data_alert <- function(check_list, fallback_msg = "系統已自動將
   if (length(missing_items) > 0) {
     shiny::div(
       style = "color: #a94442; background-color: #f2dede; border: 1px solid #ebccd1; padding: 15px; border-radius: 4px; margin-bottom: 20px;",
-      shiny::icon("exclamation-triangle"), 
-      shiny::tags$b(" 偵測到資料缺漏："), 
-      shiny::tags$span(style = "color: #c7254e; font-weight: bold;", paste(missing_items, collapse = "、 ")),
+      shiny::icon("exclamation-triangle"),
+      shiny::tags$b(title),
+      shiny::tags$span(style = "color: #c7254e; font-weight: bold;", paste(missing_items, collapse = sep)),
       shiny::br(),
       shiny::span(style = "font-size: 13px;", fallback_msg)
     )
@@ -586,33 +604,57 @@ PARAM_SENSITIVITY_SHOCK <- 0.01
   x * (1 + sign * shock)
 }
 
+.param_sens_ui <- function(key, locale = "zh-TW") {
+  loc <- as.character(locale %||% "zh-TW")[1]
+  if (exists("normalize_ui_locale", mode = "function")) {
+    loc <- tryCatch(normalize_ui_locale(loc), error = function(e) loc)
+  }
+  if (exists("ui_str", mode = "function")) {
+    out <- tryCatch(ui_str(key, loc), error = function(e) "")
+    if (is.character(out) && nzchar(out[1]) && !identical(out[1], key)) return(as.character(out)[1])
+  }
+  key
+}
+
 #' Build one row for relative ±1% elasticity tables (DCF / DDM / RI / P/B).
 #' Shock is multiplicative on the parameter; Δ估值% ≈ elasticity ε when shock = 1%.
-.param_sensitivity_infl_row <- function(param, base_val, unit, p0, p_down, p_up, note = "") {
+.param_sensitivity_infl_row <- function(param, base_val, unit, p0, p_down, p_up, note = "",
+                                        locale = "zh-TW") {
   d_dn <- if (is.finite(p_down) && is.finite(p0) && abs(p0) > 1e-9) 100 * (p_down - p0) / abs(p0) else NA_real_
   d_up <- if (is.finite(p_up) && is.finite(p0) && abs(p0) > 1e-9) 100 * (p_up - p0) / abs(p0) else NA_real_
   infl <- mean(c(abs(d_dn), abs(d_up)), na.rm = TRUE)
   if (!is.finite(infl)) infl <- NA_real_
-  data.frame(
-    參數 = param,
-    基準值 = if (identical(unit, "%")) sprintf("%.2f%%", base_val) else
+  loc <- as.character(locale %||% "zh-TW")[1]
+  out <- data.frame(
+    param,
+    if (identical(unit, "%")) sprintf("%.2f%%", base_val) else
       if (identical(unit, "$")) {
         if (exists("format_dollar_abbr", mode = "function")) format_dollar_abbr(base_val) else sprintf("%.2f", base_val)
       } else if (identical(unit, "x")) sprintf("%.2f", base_val) else as.character(base_val),
-    `估值Δ% (−1%)` = if (is.finite(d_dn)) sprintf("%+.2f%%", d_dn) else "N/A",
-    `估值Δ% (+1%)` = if (is.finite(d_up)) sprintf("%+.2f%%", d_up) else "N/A",
-    `｜ε｜` = if (is.finite(infl)) sprintf("%.2f", infl) else "N/A",
-    說明 = note,
+    if (is.finite(d_dn)) sprintf("%+.2f%%", d_dn) else "N/A",
+    if (is.finite(d_up)) sprintf("%+.2f%%", d_up) else "N/A",
+    if (is.finite(infl)) sprintf("%.2f", infl) else "N/A",
+    note,
     check.names = FALSE,
     stringsAsFactors = FALSE
   )
+  names(out) <- c(
+    .param_sens_ui("param_sens_col_param", loc),
+    .param_sens_ui("param_sens_col_base", loc),
+    .param_sens_ui("param_sens_col_dn", loc),
+    .param_sens_ui("param_sens_col_up", loc),
+    .param_sens_ui("param_sens_col_eps", loc),
+    .param_sens_ui("param_sens_col_note", loc)
+  )
+  out
 }
 
 #' Elasticity row when the feasible shock on x is not exactly ±1% (e.g. integer n).
 #' Converts (ΔV/V)/(Δx/x) into the same ±1% display units as `.param_sensitivity_infl_row`.
 .param_sensitivity_infl_row_xy <- function(param, base_val, unit, v0, v_dn, v_up,
                                            x0, x_dn, x_up, note = "",
-                                           shock = PARAM_SENSITIVITY_SHOCK) {
+                                           shock = PARAM_SENSITIVITY_SHOCK,
+                                           locale = "zh-TW") {
   .el <- function(v1, x1) {
     if (!all(is.finite(c(v0, v1, x0, x1))) || abs(v0) <= 1e-9) return(NA_real_)
     if (!is.finite(x0) || abs(x0) < 1e-12 || abs(x1 - x0) < 1e-12) return(NA_real_)
@@ -624,7 +666,7 @@ PARAM_SENSITIVITY_SHOCK <- 0.01
   d_up <- if (is.finite(e_up)) 100 * e_up * shock else NA_real_
   p_dn <- if (is.finite(d_dn) && is.finite(v0)) v0 * (1 + d_dn / 100) else NA_real_
   p_up <- if (is.finite(d_up) && is.finite(v0)) v0 * (1 + d_up / 100) else NA_real_
-  .param_sensitivity_infl_row(param, base_val, unit, v0, p_dn, p_up, note)
+  .param_sensitivity_infl_row(param, base_val, unit, v0, p_dn, p_up, note, locale = locale)
 }
 
 #' True when a parameter can take a relative ±1% shock (skip ~0 like DCF g).
@@ -836,17 +878,19 @@ dcf_gordon_tv_pv <- function(last_cf, g, r, discount_factor_n) {
 
 #' Elasticity rows for CAPM inputs that feed Ke (DDM / RI). `p_at_ke_pct(ke_pct)` returns value.
 .param_sensitivity_capm_ke_rows <- function(v0, p_at_ke_pct, rf0, beta0, rm0,
-                                            shock = PARAM_SENSITIVITY_SHOCK) {
+                                            shock = PARAM_SENSITIVITY_SHOCK,
+                                            locale = "zh-TW") {
   rows <- list()
   .rel <- function(x, sign = -1) .param_rel_shock(x, sign = sign, shock = shock)
   .ke <- function(rf = rf0, beta = beta0, rm = rm0) .capm_ke_pct(rf, beta, rm)
   if (!is.finite(.ke()) || !is.finite(v0)) return(rows)
+  note <- .param_sens_ui("capm_sens_note", locale)
   if (.param_sensitivity_rel_ok(rf0)) {
     rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-      "無風險利率 Rf", rf0, "%", v0,
+      .param_sens_ui("capm_sens_rf", locale), rf0, "%", v0,
       p_at_ke_pct(.ke(rf = .rel(rf0, -1))),
       p_at_ke_pct(.ke(rf = .rel(rf0, +1))),
-      "CAPM：Ke = Rf + β(Rm−Rf)"
+      note, locale = locale
     )
   }
   if (.param_sensitivity_rel_ok(beta0)) {
@@ -854,15 +898,15 @@ dcf_gordon_tv_pv <- function(last_cf, g, r, discount_factor_n) {
       "Beta (β)", beta0, "x", v0,
       p_at_ke_pct(.ke(beta = .rel(beta0, -1))),
       p_at_ke_pct(.ke(beta = .rel(beta0, +1))),
-      "CAPM：Ke = Rf + β(Rm−Rf)"
+      note, locale = locale
     )
   }
   if (.param_sensitivity_rel_ok(rm0)) {
     rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-      "市場報酬率 Rm", rm0, "%", v0,
+      .param_sens_ui("capm_sens_rm", locale), rm0, "%", v0,
       p_at_ke_pct(.ke(rm = .rel(rm0, -1))),
       p_at_ke_pct(.ke(rm = .rel(rm0, +1))),
-      "CAPM：Ke = Rf + β(Rm−Rf)"
+      note, locale = locale
     )
   }
   rows
@@ -934,6 +978,17 @@ dcf_cf_full_zh <- function(claim) {
   if (dcf_claim_is_fcfe(claim)) "股權自由現金流 (FCFE)" else "企業自由現金流 (FCFF)"
 }
 
+dcf_cf_full_label <- function(claim, locale = "en") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  if (identical(loc, "en") && exists("ui_str", mode = "function")) {
+    return(if (dcf_claim_is_fcfe(claim)) ui_str("dcf_cf_full_fcfe", "en") else ui_str("dcf_cf_full_fcff", "en"))
+  }
+  if (identical(loc, "en")) {
+    return(if (dcf_claim_is_fcfe(claim)) "Equity free cash flow (FCFE)" else "Free cash flow to the firm (FCFF)")
+  }
+  dcf_cf_full_zh(claim)
+}
+
 #' Projection-tab formula banner (FCFF identity, or FCFE conversion + FCFF identity).
 #' FCFE mode returns two lines (FCFE conversion, then FCFF identity); no pipe separator.
 dcf_formula_banner_txt <- function(claim) {
@@ -948,16 +1003,35 @@ dcf_formula_banner_txt <- function(claim) {
   }
 }
 
-dcf_hist_cf_label <- function(claim) {
+dcf_hist_cf_label <- function(claim, locale = "en") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  if (identical(loc, "en") && exists("ui_str", mode = "function")) {
+    return(if (dcf_claim_is_fcfe(claim)) ui_str("dcf_hist_fcf", "en") else ui_str("dcf_hist_fcff", "en"))
+  }
+  if (identical(loc, "en")) {
+    return(if (dcf_claim_is_fcfe(claim)) "Historical cash flow (FCF)" else "Historical cash flow (FCFF)")
+  }
   if (dcf_claim_is_fcfe(claim)) "歷史現金流 (FCF)" else "歷史現金流 (FCFF)"
 }
 
-dcf_fcst_cf_label <- function(claim) {
-  sprintf("預測現金流 (%s)", dcf_cf_tag(claim))
+dcf_fcst_cf_label <- function(claim, locale = "en") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  tag <- dcf_cf_tag(claim)
+  if (identical(loc, "en") && exists("ui_str", mode = "function")) {
+    return(gsub("{tag}", tag, ui_str("dcf_fcst_cf", "en"), fixed = TRUE))
+  }
+  if (identical(loc, "en")) return(sprintf("Forecast cash flow (%s)", tag))
+  sprintf("預測現金流 (%s)", tag)
 }
 
-dcf_yearly_pv_label <- function(claim) {
-  sprintf("各年折現現金流 (PV／%s)", dcf_disc_tag(claim))
+dcf_yearly_pv_label <- function(claim, locale = "en") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  disc <- dcf_disc_tag(claim)
+  if (identical(loc, "en") && exists("ui_str", mode = "function")) {
+    return(gsub("{disc}", disc, ui_str("dcf_pv_cf", "en"), fixed = TRUE))
+  }
+  if (identical(loc, "en")) return(sprintf("Yearly discounted cash flow (PV / %s)", disc))
+  sprintf("各年折現現金流 (PV／%s)", disc)
 }
 
 #' Reconstruct unlevered FCFF from statements (CFA / Damodaran CFO identity).
@@ -1177,7 +1251,16 @@ recommend_dcf_claim <- function(d_bs = NULL,
                                 fcfe = NA_real_,
                                 high_lev = 0.50,
                                 lev_range_unstable = 0.15,
-                                lev_range_stable = 0.10) {
+                                lev_range_stable = 0.10,
+                                locale = "zh-TW") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  .claim_str <- function(key, fallback) {
+    if (exists("ui_str", mode = "function")) {
+      tryCatch(ui_str(key, loc), error = function(e) fallback)
+    } else {
+      fallback
+    }
+  }
   fcff <- suppressWarnings(as.numeric(fcff)[1])
   fcfe <- suppressWarnings(as.numeric(fcfe)[1])
   dr <- .dcf_claim_debt_ratios(d_bs)
@@ -1189,23 +1272,40 @@ recommend_dcf_claim <- function(d_bs = NULL,
 
   if (is.finite(fcff) && fcff > 0 && is.finite(fcfe) && fcfe < 0) {
     prefer <- "fcff"
-    reasons <- c(reasons, "FCFE 為負而 FCFF 為正（高槓桿／償債後現金不足時不宜硬用 FCFE）")
+    reasons <- c(reasons, .claim_str(
+      "dcf_claim_reason_fcfe_neg",
+      "FCFE is negative while FCFF is positive (high leverage / cash after debt service is insufficient for FCFE)"
+    ))
   }
   if (is.finite(lev_now) && lev_now >= high_lev) {
     prefer <- "fcff"
-    reasons <- c(reasons, sprintf("目前負債比偏高（D/(D+E)≈%.0f%%）", 100 * lev_now))
+    reasons <- c(reasons, gsub(
+      "{pct}", sprintf("%.0f", 100 * lev_now),
+      .claim_str("dcf_claim_reason_lev_high", "Current leverage is high (D/(D+E)≈{pct}%)"),
+      fixed = TRUE
+    ))
   }
   if (is.finite(lev_span) && lev_span >= lev_range_unstable) {
     prefer <- "fcff"
-    reasons <- c(reasons, sprintf("負債比變動大（全距約 %.0f 個百分點），不必逐年預測淨舉債", 100 * lev_span))
+    reasons <- c(reasons, gsub(
+      "{pct}", sprintf("%.0f", 100 * lev_span),
+      .claim_str("dcf_claim_reason_lev_span", "Leverage varies a lot (range about {pct} percentage points); yearly net borrowing need not be forecast"),
+      fixed = TRUE
+    ))
   }
   if (identical(prefer, "fcff") && !length(reasons)) {
-    reasons <- c("實務與 CFA 調查以 FCFF／WACC 為預設；與折扣率配對即可")
+    reasons <- c(.claim_str(
+      "dcf_claim_reason_default",
+      "Practice and CFA surveys default to FCFF / WACC; pair the discount rate accordingly"
+    ))
   }
   if (is.finite(lev_span) && lev_span < lev_range_stable && length(dr) >= 2L &&
       is.finite(fcfe) && fcfe > 0 && !(is.finite(lev_now) && lev_now >= high_lev)) {
     fcfe_ok <- TRUE
-    reasons <- c(reasons, "負債比相對穩定且 FCFE 為正，固定槓桿近似下可用 FCFE／Ke")
+    reasons <- c(reasons, .claim_str(
+      "dcf_claim_reason_fcfe_ok",
+      "Leverage is relatively stable and FCFE is positive; FCFE / Ke is usable under a constant-leverage approximation"
+    ))
   }
   list(
     prefer = prefer,
@@ -1221,10 +1321,12 @@ recommend_dcf_claim <- function(d_bs = NULL,
 #' Holding / conglomerate NAV from a balance sheet (book SOTP).
 #' NAV = Equity − holdco_discount × identified investments.
 #' If no investment lines, NAV = common equity (same as book).
-extract_nav_components <- function(df_bs, holdco_discount = 0) {
+extract_nav_components <- function(df_bs, holdco_discount = 0, locale = "zh-TW") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else locale
+  en <- identical(loc, "en")
   empty <- list(
     cash = NA_real_, investments = NA_real_, equity = NA_real_,
-    nav = NA_real_, discount = 0, note = "無資產負債表"
+    nav = NA_real_, discount = 0, note = if (en) "No balance sheet" else "無資產負債表"
   )
   if (is.null(df_bs) || !is.data.frame(df_bs) || nrow(df_bs) == 0) return(empty)
   disc <- suppressWarnings(as.numeric(holdco_discount)[1])
@@ -1266,16 +1368,17 @@ extract_nav_components <- function(df_bs, holdco_discount = 0) {
     return(list(
       cash = cash, investments = inv, equity = equity,
       nav = NA_real_, discount = disc,
-      note = "無法取得股東權益，NAV 未計算"
+      note = if (en) "Equity unavailable; NAV not computed" else "無法取得股東權益，NAV 未計算"
     ))
   }
   nav <- equity - disc * inv
   note <- if (inv > 0 && disc > 0) {
-    sprintf("NAV＝權益 − %.0f%%×投資科目（控股折價）", disc * 100)
+    if (en) sprintf("NAV = equity − %.0f%% × investments (HoldCo discount)", disc * 100)
+    else sprintf("NAV＝權益 − %.0f%%×投資科目（控股折價）", disc * 100)
   } else if (inv > 0) {
-    "已辨識投資科目；折價=0 時 NAV＝帳面權益"
+    if (en) "Investments identified; when discount = 0, NAV = book equity" else "已辨識投資科目；折價=0 時 NAV＝帳面權益"
   } else {
-    "無獨立投資科目，NAV＝帳面淨值"
+    if (en) "No separate investment line; NAV = book equity" else "無獨立投資科目，NAV＝帳面淨值"
   }
   list(cash = cash, investments = inv, equity = equity, nav = nav, discount = disc, note = note)
 }
@@ -1543,8 +1646,9 @@ extract_nav_components <- function(df_bs, holdco_discount = 0) {
 #' Sort elasticity table rows by |ε| descending.
 .param_sensitivity_sort_by_abs_eps <- function(out) {
   if (is.null(out) || !is.data.frame(out) || nrow(out) == 0) return(out)
-  if (!("｜ε｜" %in% names(out))) return(out)
-  infl_num <- suppressWarnings(as.numeric(out$`｜ε｜`))
+  eps_col <- if ("｜ε｜" %in% names(out)) "｜ε｜" else if ("|ε|" %in% names(out)) "|ε|" else ""
+  if (!nzchar(eps_col)) return(out)
+  infl_num <- suppressWarnings(as.numeric(out[[eps_col]]))
   out <- out[order(-infl_num, na.last = TRUE), , drop = FALSE]
   rownames(out) <- NULL
   out
@@ -2341,7 +2445,13 @@ estimate_perpetual_g <- function(method = "macro",
     g_pct <- round(rf_pct, 2)
     # Always show two decimals so live ~4.998% is not mistaken for integer fallback "5%"
     g_txt <- sprintf("%.2f", g_pct)
-    lab <- if (nzchar(rf_label)) rf_label else "10Y Treasury / 10 年期公債"
+    lab <- if (nzchar(rf_label)) {
+      rf_label
+    } else if (en) {
+      "10Y Treasury"
+    } else {
+      "10 年期公債"
+    }
     if (identical(rf_source, "fallback")) {
       reason <- if (en) {
         paste0(
@@ -2453,7 +2563,7 @@ source(file.path(.ynow_setup_dir, "setup_feedback.R"), local = TRUE, encoding = 
 # ==========================================
 # Shared gray「回復預設」button (all valuation models)
 # ==========================================
-ynow_reset_defaults_btn <- function(input_id, label = "回復預設", block = TRUE) {
+ynow_reset_defaults_btn <- function(input_id, label = "Reset to defaults", block = TRUE) {
   actionButton(
     input_id,
     label,
