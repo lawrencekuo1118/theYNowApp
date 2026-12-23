@@ -1,3 +1,8 @@
+## [v28.90] — 2026-12-23 · English UI without Chinese copy
+
+- zh-TW：英文模式不再顯示中文介面文案，含台股財報科目、金額單位、About、YNOW 與報表；台股公司名稱改用英文法定名稱或常用英文名。顯示版號 v28.90、bundle 12980869（#876）。
+- en-US: English mode no longer shows Chinese UI copy, including TW statement labels, unit captions, About, YNOW, and reports. TW company names use the English legal name or a common English name. Display v28.90; bundle 12980869 (#876).
+
 ## [v28.70] — 2026-11-23 · shinyapps boot without headless Chrome
 
 - zh-TW：shinyapps Listen 路徑不再載入 pagedown／尋找 headless Chrome，避免「Cannot find headless Chrome after 20 attempts」（#802）。顯示版號 v28.70、bundle 12856577。
