@@ -50,10 +50,9 @@ pb_asset_module_shell_ui <- function(id) {
         "P/B Overview", value = "pb_overview", icon = icon("landmark"),
         fluidRow(
           class = "ynow-model-kpi-row",
-          column(3, class = "ynow-model-kpi-result ynow-model-kpi-outline", `data-ynow-lock` = "output:pb_fair_value", valueBoxOutput(ns("vbx_fair"), width = 12)),
-          column(3, class = "ynow-model-kpi-tone-2", valueBoxOutput(ns("vbx_bvps"), width = 12)),
-          column(3, class = "ynow-model-kpi-tone-3", valueBoxOutput(ns("vbx_tbvps"), width = 12)),
-          column(3, class = "ynow-model-kpi-tone-4", valueBoxOutput(ns("vbx_mkt_pb"), width = 12))
+          column(4, class = "ynow-model-kpi-result ynow-model-kpi-outline", `data-ynow-lock` = "output:pb_fair_value", valueBoxOutput(ns("vbx_fair"), width = 12)),
+          column(4, class = "ynow-model-kpi-tone-2", valueBoxOutput(ns("vbx_metric"), width = 12)),
+          column(4, class = "ynow-model-kpi-tone-3", valueBoxOutput(ns("vbx_mkt_pb"), width = 12))
         ),
         uiOutput(ns("value_why")),
         fluidRow(
@@ -344,6 +343,9 @@ pb_asset_module_server <- function(id,
     }
     .pb_nav_kind <- function() {
       .pb_nav_metric_kind(input$nav_delta_asset, input$nav_delta_liability)
+    }
+    .pb_kpi_spec <- function() {
+      .pb_overview_kpis(input$basis %||% APP_DEFAULTS$pb_basis, .pb_nav_kind())
     }
     .pb_basis_label <- function(basis = NULL) {
       b <- as.character((basis %||% input$basis) %||% "bvps")[1]
@@ -1126,6 +1128,7 @@ pb_asset_module_server <- function(id,
     })
     
     output$vbx_fair <- renderValueBox({
+      spec <- .pb_kpi_spec()
       live <- tryCatch(pb_live_band(), error = function(e) NULL)
       raw <- if (is.null(live) || !is.finite(live$mid)) {
         "N/A"
@@ -1134,34 +1137,34 @@ pb_asset_module_server <- function(id,
       }
       valueBox(
         ynow_model_result_num(raw),
-        ui_str("pb_vbx_fair", .loc()),
+        ui_str(spec$fair_key, .loc()),
         icon = icon("balance-scale"), color = "aqua"
       )
     })
 
-    output$vbx_bvps <- renderValueBox({
-      val <- input$bvps
-      valueBox(
-        if (is.null(val) || is.na(val)) "N/A" else paste0(money_prefix(quote_currency()), round(val, 2)),
-        "每股帳面淨值 BVPS", icon = icon("book"), color = "aqua"
+    output$vbx_metric <- renderValueBox({
+      spec <- .pb_kpi_spec()
+      val <- switch(
+        spec$metric_input,
+        tbvps = input$tbvps,
+        navps = input$navps,
+        input$bvps
       )
-    })
-    
-    output$vbx_tbvps <- renderValueBox({
-      val <- input$tbvps
       valueBox(
         if (is.null(val) || is.na(val)) "N/A" else paste0(money_prefix(quote_currency()), round(val, 2)),
-        "有形每股淨值 TBVPS", icon = icon("cube"), color = "light-blue"
+        ui_str(spec$metric_key, .loc()),
+        icon = icon(spec$metric_icon), color = "aqua"
       )
     })
     
     output$vbx_mkt_pb <- renderValueBox({
+      spec <- .pb_kpi_spec()
       basis_val <- .pb_basis_val()
       px <- suppressWarnings(as.numeric(current_price()))
       mkt_pb <- if (length(px) == 1 && !is.na(px) && !is.na(basis_val) && basis_val > 0) px / basis_val else NA
       valueBox(
         if (is.na(mkt_pb)) "N/A" else sprintf("%.2f×", mkt_pb),
-        paste0("目前市價／", .pb_basis_label()), icon = icon("chart-bar"), color = "maroon"
+        ui_str(spec$mkt_key, .loc()), icon = icon("chart-bar"), color = "maroon"
       )
     })
     

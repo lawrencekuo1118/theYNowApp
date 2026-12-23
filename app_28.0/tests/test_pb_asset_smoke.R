@@ -300,6 +300,97 @@ check(
     regexpr('"P/B Settings"', shell, fixed = TRUE)[1]
 )
 
+check(".pb_overview_kpis exported", exists(".pb_overview_kpis", mode = "function"))
+kpi_bv <- .pb_overview_kpis("bvps")
+kpi_tb <- .pb_overview_kpis("tbvps")
+kpi_nv <- .pb_overview_kpis("navps", "navps")
+kpi_adj <- .pb_overview_kpis("navps", "adjusted_bvps")
+check(
+  "Book Value KPIs use BVPS only",
+  identical(kpi_bv$metric_input, "bvps") &&
+    identical(kpi_bv$fair_key, "pb_vbx_fair_bvps") &&
+    identical(kpi_bv$metric_key, "pb_bvps_label") &&
+    identical(kpi_bv$mkt_key, "pb_vbx_mkt_bvps")
+)
+check(
+  "Tangible Book KPIs use TBVPS only",
+  identical(kpi_tb$metric_input, "tbvps") &&
+    identical(kpi_tb$fair_key, "pb_vbx_fair_tbvps") &&
+    identical(kpi_tb$metric_key, "pb_tbvps_label") &&
+    identical(kpi_tb$mkt_key, "pb_vbx_mkt_tbvps")
+)
+check(
+  "NAV KPIs use NAVPS only",
+  identical(kpi_nv$metric_input, "navps") &&
+    identical(kpi_nv$fair_key, "pb_vbx_fair_navps") &&
+    identical(kpi_nv$metric_key, "nav_navps_label") &&
+    identical(kpi_nv$mkt_key, "pb_vbx_mkt_navps")
+)
+check(
+  "NAV without MTM uses Adjusted BVPS labels",
+  identical(kpi_adj$metric_input, "navps") &&
+    identical(kpi_adj$fair_key, "pb_vbx_fair_adj") &&
+    identical(kpi_adj$metric_key, "pb_vbx_adj_bvps") &&
+    identical(kpi_adj$mkt_key, "pb_vbx_mkt_adj")
+)
+check(
+  "Unknown basis falls back to Book Value KPIs",
+  identical(.pb_overview_kpis("other")$metric_input, "bvps")
+)
+
+if (!exists("ui_str", mode = "function") || !exists(".UI_STRINGS", inherits = TRUE)) {
+  source("ui_locale.R", local = FALSE)
+}
+.kpi_label_text <- function(spec, locale) {
+  paste(
+    ui_str(spec$fair_key, locale),
+    ui_str(spec$metric_key, locale),
+    ui_str(spec$mkt_key, locale),
+    sep = " | "
+  )
+}
+.kpi_has <- function(txt, token) grepl(token, txt, fixed = TRUE)
+for (loc in c("en", "zh-TW")) {
+  bv_txt <- .kpi_label_text(kpi_bv, loc)
+  tb_txt <- .kpi_label_text(kpi_tb, loc)
+  nv_txt <- .kpi_label_text(kpi_nv, loc)
+  adj_txt <- .kpi_label_text(kpi_adj, loc)
+  check(
+    paste(loc, "Book Value labels show BVPS and hide TBVPS/NAVPS"),
+    .kpi_has(bv_txt, "BVPS") && !.kpi_has(bv_txt, "TBVPS") && !.kpi_has(bv_txt, "NAVPS")
+  )
+  check(
+    paste(loc, "Tangible Book labels show TBVPS and hide NAVPS"),
+    .kpi_has(tb_txt, "TBVPS") && !.kpi_has(tb_txt, "NAVPS") &&
+      !grepl("(^|[^T])BVPS", tb_txt, perl = TRUE)
+  )
+  check(
+    paste(loc, "NAV labels show NAVPS and hide BVPS/TBVPS"),
+    .kpi_has(nv_txt, "NAVPS") && !.kpi_has(nv_txt, "BVPS") && !.kpi_has(nv_txt, "TBVPS")
+  )
+  check(
+    paste(loc, "Adjusted BVPS labels stay on the no-MTM NAV path"),
+    .kpi_has(adj_txt, "Adjusted BVPS") && !.kpi_has(adj_txt, "TBVPS") && !.kpi_has(adj_txt, "NAVPS")
+  )
+}
+check(
+  "Overview KPI row shows one metric box for the selected sub-model",
+  grepl('valueBoxOutput(ns("vbx_metric")', shell, fixed = TRUE) &&
+    !grepl('valueBoxOutput(ns("vbx_bvps")', shell, fixed = TRUE) &&
+    !grepl('valueBoxOutput(ns("vbx_tbvps")', shell, fixed = TRUE) &&
+    !grepl('valueBoxOutput(ns("vbx_navps")', shell, fixed = TRUE)
+)
+check(
+  "Overview KPI labels follow the selected sub-model",
+  grepl(".pb_overview_kpis(", server_src, fixed = TRUE) &&
+    grepl('output$vbx_metric', server_src, fixed = TRUE) &&
+    grepl("spec$fair_key", server_src, fixed = TRUE) &&
+    grepl("spec$metric_key", server_src, fixed = TRUE) &&
+    grepl("spec$mkt_key", server_src, fixed = TRUE) &&
+    !grepl("每股帳面淨值 BVPS", server_src, fixed = TRUE) &&
+    !grepl("有形每股淨值 TBVPS", server_src, fixed = TRUE)
+)
+
 if (fail > 0L) {
   cat("FAILED ", fail, " checks\n", sep = "")
   quit(status = 1L)
