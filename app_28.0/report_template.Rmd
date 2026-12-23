@@ -607,12 +607,17 @@ if (is.finite(fs_n)) {
       "Earnings quality miss (OCF not above operating earnings)"
     else "盈餘品質未達標（OCF 未高於營業利益）"
   }
+  fs_line <- if (.en) {
+    sprintf("F-Score: %d / 9 (%s)", as.integer(fs_n), htmlEscape(grade))
+  } else {
+    sprintf("F-Score：%d / 9（%s）", as.integer(fs_n), htmlEscape(grade))
+  }
   emit_html(sprintf(
 "<div class='fscore-box'>
-<div class='fscore-score'>F-Score：%d / 9（%s）</div>
+<div class='fscore-score'>%s</div>
 <p class='section-lead' style='margin-top:6px; margin-bottom:0;'>%s</p>
 </div>",
-    as.integer(fs_n), htmlEscape(grade), htmlEscape(q_txt)
+    fs_line, htmlEscape(q_txt)
   ))
 } else {
   emit_html(sprintf(
@@ -712,7 +717,7 @@ if (!isTRUE(params$report_condensed)) {
 
 <div class="disclaimer">
 
-**Disclaimer / 重要聲明**
+**`r if (.en) "Disclaimer" else "重要聲明"`**
 
 `r .tt$disclaimer`
 

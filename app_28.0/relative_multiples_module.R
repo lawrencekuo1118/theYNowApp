@@ -924,14 +924,16 @@ relative_multiples_module_server <- function(id,
       sh_res <- tryCatch(
         resolve_valuation_shares(
           d_bs, sum_df, ticker = tk,
-          quote_currency = q_ccy0, financial_currency = f_ccy0
+          quote_currency = q_ccy0, financial_currency = f_ccy0,
+          locale = .loc()
         ),
         error = function(e) NULL
       )
       if (is.null(sh_res)) {
         sh_res <- resolve_shares_for_price(
           NA_real_, price = px_quote, market_cap = mcap, ticker = tk,
-          quote_currency = q_ccy0, financial_currency = f_ccy0
+          quote_currency = q_ccy0, financial_currency = f_ccy0,
+          locale = .loc()
         )
       }
       adopted <- adopt_valuation_shares(sh_res, f_ccy0, q_ccy0)

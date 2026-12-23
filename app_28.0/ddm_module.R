@@ -37,7 +37,8 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
           summary_df(),
           ticker = tryCatch(current_ticker(), error = function(e) ""),
           quote_currency = q_ccy,
-          financial_currency = f_ccy
+          financial_currency = f_ccy,
+          locale = .ddm_loc()
         ),
         error = function(e) NULL
       )
@@ -252,7 +253,7 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
         paste0(money_prefix(quote_currency()), res$value)
       }
       infoBox(
-        "每股估值（DDM）",
+        .ddm_str("ddm_ibx_ps"),
         ynow_model_result_num(val),
         icon = icon("hand-holding-usd"), color = "yellow", fill = TRUE
       )
@@ -261,11 +262,11 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
     output$ibx_ddm_d1 <- renderInfoBox({
       res <- .ddm_calc_snapshot()
       title <- if (!is.null(res) && identical(res$mode, "two_stage")) {
-        "明年股利 D1（二階段）"
+        .ddm_str("ddm_ibx_d1_two")
       } else if (!is.null(res) && identical(res$mode, "spm")) {
-        "股利 D（SPM 定額永續）"
+        .ddm_str("ddm_ibx_d_spm")
       } else {
-        "預估明年股利 (D1)"
+        .ddm_str("ddm_ibx_d1")
       }
       val <- if (is.null(res) || !identical(res$status, "success")) {
         "N/A"
@@ -291,7 +292,7 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
       if (identical(mode, "two_stage")) {
         g1 <- suppressWarnings(as.numeric(input$g_stage1)[1])
         n1 <- suppressWarnings(as.integer(input$yr_stage1)[1])
-        extra <- glue::glue("<b>高速期：</b> {if (is.finite(n1)) n1 else '—'} 年 ／ g1 = {if (is.finite(g1)) paste0(g1, '%') else '—'} <br/>")
+        extra <- glue::glue("<b>{.ddm_str('ddm_detail_high')}</b> {sprintf(.ddm_str('ddm_detail_years_g1'), if (is.finite(n1)) n1 else '—', if (is.finite(g1)) paste0(g1, '%') else '—')} <br/>")
       }
       if (identical(mode, "spm")) {
         eps <- suppressWarnings(as.numeric(input$est_eps)[1])
@@ -301,13 +302,13 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
       d0_txt <- if (is.finite(d0)) paste0(money_prefix(quote_currency()), round(d0, 2)) else "—"
       g_txt <- if (is.finite(g)) paste0(g, "%") else "—"
       ke_txt <- if (is.finite(ke)) paste0(ke, "%") else "—"
-      d_label <- if (identical(mode, "spm")) "股利 D（定額永續）" else "剛配股利 D0"
-      g_label <- if (identical(mode, "spm")) "盈餘／股利成長 g" else "永續股利成長 g"
+      d_label <- if (identical(mode, "spm")) .ddm_str("ddm_d_spm_label") else .ddm_str("ddm_d0_label")
+      g_label <- if (identical(mode, "spm")) .ddm_str("ddm_g_spm_label") else .ddm_str("ddm_g_gordon_label")
       HTML(glue::glue("<div style='padding: 15px; background: #fcfcfc; border: 1px solid #eee; font-size: 14px;'>
-                  <b>評價模式：</b> {mode_lab} <br/>
-                  {extra}<b>{d_label}：</b> {d0_txt} <br/>
-                  <b>{g_label}：</b> {g_txt} <br/>
-                  <b>折現率 r（Ke）：</b> {ke_txt}</div>"))
+                  <b>{.ddm_str('ddm_detail_mode')}</b> {mode_lab} <br/>
+                  {extra}<b>{d_label}:</b> {d0_txt} <br/>
+                  <b>{g_label}:</b> {g_txt} <br/>
+                  <b>{.ddm_str('ddm_detail_ke')}</b> {ke_txt}</div>"))
     })
 
     # DDM：Gordon／SPM／二階段；單位 D0（SPM 另含 EPS）
@@ -336,24 +337,26 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
         }
       }
       v0 <- if (identical(mode, "spm")) .p(d0u = if (is.finite(d0)) d0 else 0) else .p()
+      loc <- .ddm_loc()
       validate(need(
         is.finite(v0),
         if (identical(mode, "spm")) {
-          "基準公式尚未就緒：請確認 EPS、D、g、r（r > 0）。"
+          .ddm_str("ddm_sens_need_spm")
         } else {
-          "基準公式尚未就緒：請確認 g、r（且 r > g）。"
+          .ddm_str("ddm_sens_need_gordon")
         }
       ))
       .rel <- function(x, sign = -1) .param_rel_shock(x, sign = sign, shock = shock_pct)
       d0_show <- if (is.finite(d0)) d0 else 1
       d0_unit <- if (is.finite(d0)) money_prefix(quote_currency()) else "x"
-      d0_label <- if (identical(mode, "spm")) "股利 D（定額）" else "剛配股利 D0"
+      d0_label <- if (identical(mode, "spm")) .ddm_str("ddm_sens_d_spm") else .ddm_str("ddm_d0_label")
       rows <- list(
         .param_sensitivity_infl_row(
           d0_label, d0_show, d0_unit, v0,
           if (identical(mode, "spm")) .p(d0u = d0_show * (1 - shock_pct)) else .p(d0u = 1 - shock_pct),
           if (identical(mode, "spm")) .p(d0u = d0_show * (1 + shock_pct)) else .p(d0u = 1 + shock_pct),
-          if (identical(mode, "spm")) "SPM：V0 含 D/r 項" else "V0 ∝ D0 ⇒ |ε|=1（公式；與股利金額／股價無關）"
+          if (identical(mode, "spm")) .ddm_str("ddm_sens_note_spm_d") else .ddm_str("ddm_sens_note_d0"),
+          locale = loc
         )
       )
       if (identical(mode, "spm") && .param_sensitivity_rel_ok(eps0)) {
@@ -361,23 +364,25 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
           "EPS (E)", eps0, money_prefix(quote_currency()), v0,
           .p(eps_u = .rel(eps0, -1)),
           .p(eps_u = .rel(eps0, +1)),
-          "SPM：成長項 ∝ E × g / r²"
+          .ddm_str("ddm_sens_note_spm_eps"),
+          locale = loc
         )
       }
       if (identical(mode, "two_stage") && .param_sensitivity_rel_ok(g1_0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "高速期成長 g1", g1_0, "%", v0,
+          .ddm_str("ddm_sens_g1"), g1_0, "%", v0,
           .p(g1_pct = .rel(g1_0, -1)),
           .p(g1_pct = .rel(g1_0, +1)),
-          "二階段：前 n1 年股利成長"
+          .ddm_str("ddm_sens_note_g1"),
+          locale = loc
         )
       }
       g_label <- if (identical(mode, "two_stage")) {
-        "永續股利成長 g2"
+        .ddm_str("ddm_sens_g2")
       } else if (identical(mode, "spm")) {
-        "成長率 g"
+        .ddm_str("ddm_sens_g_spm")
       } else {
-        "股利成長率 g"
+        .ddm_str("ddm_sens_g_gordon")
       }
       if (.param_sensitivity_rel_ok(g0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
@@ -385,24 +390,26 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
           .p(g_pct = .rel(g0, -1)),
           .p(g_pct = .rel(g0, +1)),
           if (identical(mode, "two_stage")) {
-            "終值 Gordon：g2 < r"
+            .ddm_str("ddm_sens_note_g2")
           } else if (identical(mode, "spm")) {
-            "SPM：成長項 ∝ g（無需 r > g）"
+            .ddm_str("ddm_sens_note_spm_g")
           } else {
-            "ε = g/(1+g)+g/(r−g)（取決於 r、g）"
-          }
+            .ddm_str("ddm_sens_note_gordon_g")
+          },
+          locale = loc
         )
       }
       if (.param_sensitivity_rel_ok(ke0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "折現率 r（Ke）", ke0, "%", v0,
+          .ddm_str("ddm_sens_ke"), ke0, "%", v0,
           .p(ke_pct = .rel(ke0, -1)),
           .p(ke_pct = .rel(ke0, +1)),
           if (identical(mode, "spm")) {
-            "SPM：對 r 敏感度通常低於 Gordon"
+            .ddm_str("ddm_sens_note_spm_ke")
           } else {
-            "ε = −r/(r−g)（取決於 r、g）"
-          }
+            .ddm_str("ddm_sens_note_gordon_ke")
+          },
+          locale = loc
         )
       }
       if (isTRUE(use_estimated_re())) {
@@ -411,7 +418,7 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
         rm0 <- suppressWarnings(as.numeric(capm_rm())[1])
         capm_rows <- .param_sensitivity_capm_ke_rows(
           v0, function(ke_pct) .p(ke_pct = ke_pct),
-          rf0, beta0, rm0, shock = shock_pct
+          rf0, beta0, rm0, shock = shock_pct, locale = loc
         )
         if (length(capm_rows)) rows <- c(rows, capm_rows)
       }
@@ -426,13 +433,13 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
       d0_sc <- suppressWarnings(as.numeric(d0_sc)[1])
       if (!is.finite(d0_sc) || d0_sc < 0) d0_sc <- 0
       val <- paste0(money_prefix(quote_currency()), round(d0_sc, 2))
-      infoBox("財報最新股利 (D0)", val, icon = icon("money-bill-wave"), color = "aqua", fill = TRUE)
+      infoBox(.ddm_str("ddm_ibx_d0_scraped"), val, icon = icon("money-bill-wave"), color = "aqua", fill = TRUE)
     })
     
     output$ibx_d0_eps <- renderInfoBox({
       df <- summary_df()
       val <- if(!is.null(df) && "EPS (TTM)" %in% df$Item) df$Value[df$Item == "EPS (TTM)"] else "N/A"
-      infoBox("近四季 EPS (TTM)", val, icon = icon("chart-bar"), color = "green", fill = TRUE)
+      infoBox(.ddm_str("ddm_ibx_eps_ttm"), val, icon = icon("chart-bar"), color = "green", fill = TRUE)
     })
     
     output$ibx_d0_payout <- renderInfoBox({
@@ -443,7 +450,7 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
       
       payout <- if(!is.na(d0) && !is.na(eps_val) && eps_val > 0) round((d0 / eps_val) * 100, 2) else NA
       val <- if(is.na(payout)) "N/A" else paste0(payout, "%")
-      infoBox("目前配息率", val, icon = icon("percent"), color = "purple", fill = TRUE)
+      infoBox(.ddm_str("ddm_ibx_payout"), val, icon = icon("percent"), color = "purple", fill = TRUE)
     })
     
     observeEvent(summary_df(), {
@@ -456,8 +463,15 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
       new_d0 <- input$est_eps * (input$est_payout / 100)
       
       updateNumericInput(session, "d0", value = round(new_d0, 2))
-      output$txt_d0_payout_res <- renderUI({ HTML(glue::glue("<div style='color: #00a65a; font-weight: bold;'>已成功將 D0 更新為 {money_prefix(quote_currency())}{round(new_d0, 2)}</div>")) })
-      showNotification("D0 已依目標配息率更新，請回 Overview 重新試算", type = "message")
+      output$txt_d0_payout_res <- renderUI({
+        val <- paste0(money_prefix(quote_currency()), round(new_d0, 2))
+        HTML(paste0(
+          "<div style='color: #00a65a; font-weight: bold;'>",
+          htmltools::htmlEscape(gsub("{val}", val, .ddm_str("ddm_d0_updated"), fixed = TRUE)),
+          "</div>"
+        ))
+      })
+      showNotification(.ddm_str("ddm_d0_payout_ok"), type = "message")
     })
     
     observeEvent(input$calc_d0_average, {
@@ -465,7 +479,7 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
       cf <- d_cash_flow()
       if (!isTRUE(.ddm_cf_money_ok_for_d0(cf))) {
         showNotification(
-          "無法計算平均 D0：財報幣與報價幣未對齊／缺少匯率換算（請改用 Summary 股利或手動輸入）",
+          .ddm_str("ddm_d0_avg_fx"),
           type = "error"
         )
         return()
@@ -490,14 +504,20 @@ ddm_module_server <- function(id, auto_calc_pulse = reactive(0L),
       avg_div <- mean(valid_divs)
       new_d0 <- if (!is.na(shares) && shares > 0) avg_div / shares else NA_real_
       if (is.na(new_d0)) {
-        showNotification("無法計算平均 D0：股數資料不足", type = "error")
+        showNotification(.ddm_str("ddm_d0_avg_shares"), type = "error")
         return()
       }
       ui_text <- paste0(money_prefix(quote_currency()), round(new_d0, 2))
       
       updateNumericInput(session, "d0", value = round(new_d0, 2))
-      output$txt_d0_avg_res <- renderUI({ HTML(glue::glue("<div style='color: #00a65a; font-weight: bold;'>已成功將 D0 更新為 {ui_text}</div>")) })
-      showNotification("D0 已依歷史平均更新，請回 Overview 重新試算", type = "message")
+      output$txt_d0_avg_res <- renderUI({
+        HTML(paste0(
+          "<div style='color: #00a65a; font-weight: bold;'>",
+          htmltools::htmlEscape(gsub("{val}", ui_text, .ddm_str("ddm_d0_updated"), fixed = TRUE)),
+          "</div>"
+        ))
+      })
+      showNotification(.ddm_str("ddm_d0_avg_ok"), type = "message")
     })
     
     return(list(

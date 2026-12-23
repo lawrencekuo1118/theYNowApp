@@ -1657,9 +1657,9 @@
             });
             if (LAST_BADGE_MAP) {
               LAST_BADGE_MAP.labels = {
-                primary: s.menu_badge_primary || (LAST_BADGE_MAP.labels && LAST_BADGE_MAP.labels.primary) || '推薦',
-                secondary: s.menu_badge_secondary || (LAST_BADGE_MAP.labels && LAST_BADGE_MAP.labels.secondary) || '備選',
-                reference: s.menu_badge_reference || (LAST_BADGE_MAP.labels && LAST_BADGE_MAP.labels.reference) || '參照'
+                primary: s.menu_badge_primary || (LAST_BADGE_MAP.labels && LAST_BADGE_MAP.labels.primary) || 'Recommend',
+                secondary: s.menu_badge_secondary || (LAST_BADGE_MAP.labels && LAST_BADGE_MAP.labels.secondary) || 'Secondary',
+                reference: s.menu_badge_reference || (LAST_BADGE_MAP.labels && LAST_BADGE_MAP.labels.reference) || 'Reference'
               };
               applySidebarBadges(LAST_BADGE_MAP);
             }
@@ -1979,6 +1979,10 @@
             if (ddmOverviewHint && s.ddm_overview_hint) ddmOverviewHint.textContent = s.ddm_overview_hint;
             var ddmD0Banner = document.getElementById('ynow_ddm_d0_banner');
             if (ddmD0Banner && s.ddm_d0_banner) ddmD0Banner.textContent = s.ddm_d0_banner;
+            var ddmD0Lab = document.querySelector('label[for="mod_ddm-d0"]');
+            if (ddmD0Lab && s.ddm_d0_label) ddmD0Lab.textContent = s.ddm_d0_label;
+            var sgrReasonTitle = document.getElementById('ynow_sgr_reason_title');
+            if (sgrReasonTitle && s.sgr_reason_title) sgrReasonTitle.textContent = s.sgr_reason_title;
             var ddmTwoStageHelp = document.getElementById('ynow_ddm_two_stage_help');
             if (ddmTwoStageHelp && s.ddm_two_stage_help) ddmTwoStageHelp.textContent = s.ddm_two_stage_help;
             var waccBoxTitle = document.getElementById('ynow_wacc_box_title');
@@ -2251,7 +2255,9 @@
             var kpiFocus = document.getElementById('ynow_kpi_legend_focus');
             if (kpiFocus && s.kpi_legend_focus_metric) kpiFocus.textContent = s.kpi_legend_focus_metric;
             var fundProfLab = document.getElementById('ynow_fund_profile_label');
-            if (fundProfLab && s.fund_profile_label) fundProfLab.textContent = s.fund_profile_label + '：';
+            if (fundProfLab && s.fund_profile_label) {
+              fundProfLab.textContent = s.fund_profile_label + (incoming === 'en' ? ': ' : '：');
+            }
             var fundBadge = document.getElementById('ynow_fund_profile_badge_text');
             if (fundBadge) {
               var pid = fundBadge.getAttribute('data-profile-id') || '';

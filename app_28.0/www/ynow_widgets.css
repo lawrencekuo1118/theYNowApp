@@ -4255,6 +4255,16 @@
         .ynow-about-col--zh {
           border-right: 1px solid #e5e8eb;
         }
+        /* English mode: About is English-only. zh-TW keeps the bilingual columns. */
+        html:not([lang^="zh"]) .ynow-about-col--zh {
+          display: none !important;
+        }
+        html:not([lang^="zh"]) .ynow-about-bilingual .ynow-about-col--en,
+        html:not([lang^="zh"]) .ynow-legal-row .ynow-about-col--en,
+        html:not([lang^="zh"]) .ynow-about-data-sources .ynow-about-col--en {
+          width: 100% !important;
+          float: none;
+        }
         @media (max-width: 991px) {
           .ynow-about-col--zh {
             border-right: none;

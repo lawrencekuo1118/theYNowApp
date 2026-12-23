@@ -224,7 +224,8 @@ resolve_shares_for_price <- function(shares_bs,
                                      market_cap = NA_real_,
                                      ticker = "",
                                      quote_currency = NULL,
-                                     financial_currency = NULL) {
+                                     financial_currency = NULL,
+                                     locale = NULL) {
   shares_bs <- suppressWarnings(as.numeric(shares_bs)[1])
   price <- suppressWarnings(as.numeric(price)[1])
   market_cap <- suppressWarnings(as.numeric(market_cap)[1])
@@ -246,7 +247,20 @@ resolve_shares_for_price <- function(shares_bs,
     ratio <- shares_implied / shares_bs
     thr <- if (isTRUE(adr_fx)) SHARE_UNIT_MISMATCH_RATIO_ADR else SHARE_UNIT_MISMATCH_RATIO
     if (is.finite(ratio) && (ratio > thr || ratio < (1 / thr))) {
-      kind <- if (isTRUE(adr_fx)) {
+      loc_sh <- if (!is.null(locale) && exists("normalize_ui_locale", mode = "function")) {
+        normalize_ui_locale(locale)
+      } else if (!is.null(locale) && nzchar(as.character(locale)[1])) {
+        as.character(locale)[1]
+      } else {
+        "en"
+      }
+      kind <- if (identical(loc_sh, "en")) {
+        if (isTRUE(adr_fx)) {
+          "ADR / quoted shares do not match statement ordinary-share units"
+        } else {
+          "Share units / equity class do not match the quote"
+        }
+      } else if (isTRUE(adr_fx)) {
         "ADR／報價股與財報普通股級距不符"
       } else {
         "股數單位／股權級距與報價不符"
@@ -254,10 +268,17 @@ resolve_shares_for_price <- function(shares_bs,
       return(list(
         shares = shares_implied,
         method = "market_cap_per_price",
-        note = sprintf(
-          "%s（約當／財報 ≈ %.2fx），搜尋時已自動改用 市值÷股價",
-          kind, ratio
-        ),
+        note = if (identical(loc_sh, "en")) {
+          sprintf(
+            "%s (implied / statement ≈ %.2fx); Search auto-switched to market cap ÷ price",
+            kind, ratio
+          )
+        } else {
+          sprintf(
+            "%s（約當／財報 ≈ %.2fx），搜尋時已自動改用 市值÷股價",
+            kind, ratio
+          )
+        },
         ratio = ratio
       ))
     }
@@ -284,7 +305,8 @@ resolve_valuation_shares <- function(d_bs,
                                      summary_df,
                                      ticker = "",
                                      quote_currency = NULL,
-                                     financial_currency = NULL) {
+                                     financial_currency = NULL,
+                                     locale = NULL) {
   shares_bs <- tryCatch(
     select_current_metric_any(d_bs, SHARE_PATTERNS, "stock"),
     error = function(e) NA_real_
@@ -312,7 +334,8 @@ resolve_valuation_shares <- function(d_bs,
     market_cap = qm$market_cap,
     ticker = ticker,
     quote_currency = quote_currency,
-    financial_currency = financial_currency
+    financial_currency = financial_currency,
+    locale = locale
   )
   sh$shares_bs <- shares_bs
   sh$price <- qm$price
@@ -627,7 +650,8 @@ align_fundamentals_shares_to_quote <- function(fund,
                                               quote_currency = NULL,
                                               financial_currency = NULL,
                                               price = NA_real_,
-                                              market_cap = NA_real_) {
+                                              market_cap = NA_real_,
+                                              locale = NULL) {
   empty_align <- function(method = "none", scale = 1, note = NULL, ...) {
     list(method = method, scale = scale, note = note, ...)
   }
@@ -660,7 +684,8 @@ align_fundamentals_shares_to_quote <- function(fund,
     market_cap = mc,
     ticker = ticker,
     quote_currency = quote_currency,
-    financial_currency = financial_currency
+    financial_currency = financial_currency,
+    locale = locale
   )
 
   if (!shares_auto_adjust_method(sh$method) ||

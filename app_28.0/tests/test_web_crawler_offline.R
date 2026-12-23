@@ -119,6 +119,12 @@ check("US presets named character", is.character(us_p) && length(us_p) >= 5L && 
 check("TW presets named character", is.character(tw_p) && length(tw_p) >= 5L && !is.null(names(tw_p)))
 check("US presets include AAPL", "AAPL" %in% unname(us_p))
 check("TW presets include 2330.TW", "2330.TW" %in% unname(tw_p))
+tw_en <- ticker_presets_for_market("TW", locale = "en")
+check(
+  "TW en presets have no Han",
+  !any(grepl("[\u4e00-\u9fff]", names(tw_en), perl = TRUE))
+)
+check("TW en presets include 2330.TW", "2330.TW" %in% unname(tw_en))
 check("US/TW presets differ", !identical(us_p, tw_p))
 
 lab_us <- .format_suggest_label("MSFT", "MSFT — Microsoft", "US")

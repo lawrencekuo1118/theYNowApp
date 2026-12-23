@@ -41,6 +41,7 @@ market_profile <- function(mode = get_market_mode()) {
       wacc_tax = 20,
       rf_symbol = "TPEX_CURVE_10Y",
       rf_label_zh = "台灣 10 年期公債（櫃買 TPEx 殖利率曲線，即時）",
+      rf_label_en = "Taiwan 10-year government bond (TPEx yield curve, live)",
       # 僅在即時抓取與 last-known 皆失敗時使用；非「標準 Rf」
       rf_fallback = 1.8,
       data_source_note_zh = paste0(
@@ -89,6 +90,7 @@ market_profile <- function(mode = get_market_mode()) {
       wacc_tax = 21,
       rf_symbol = "^TNX",
       rf_label_zh = "美國 10 年期公債（Yahoo ^TNX，即時）",
+      rf_label_en = "US 10-year Treasury (Yahoo ^TNX, live)",
       # 僅在即時抓取與 last-known 皆失敗時使用；非「標準 Rf」
       rf_fallback = 5.0,
       data_source_note_zh = paste0(
@@ -130,6 +132,47 @@ market_profile <- function(mode = get_market_mode()) {
         "QQQ — Nasdaq 100 ETF" = "QQQ"
       )
     )
+  }
+}
+
+#' Locale-aware market / Rf copy for EN chrome.
+market_mode_label <- function(mode = get_market_mode(), locale = "en") {
+  mode <- normalize_market_mode(mode)
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else "en"
+  key <- if (identical(mode, "TW")) "market_label_tw" else "market_label_us"
+  if (exists("ui_str", mode = "function")) {
+    return(ui_str(key, loc))
+  }
+  if (identical(loc, "zh-TW")) {
+    if (identical(mode, "TW")) "台股" else "美股"
+  } else {
+    if (identical(mode, "TW")) "Taiwan stocks" else "US stocks"
+  }
+}
+
+market_rf_label <- function(mode = get_market_mode(), locale = "en") {
+  mode <- normalize_market_mode(mode)
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else "en"
+  prof <- market_profile(mode)
+  if (identical(loc, "en")) {
+    as.character(prof$rf_label_en %||% prof$rf_label_zh %||% "Rf")[1]
+  } else {
+    as.character(prof$rf_label_zh %||% "Rf")[1]
+  }
+}
+
+market_data_source_note <- function(mode = get_market_mode(), locale = "en") {
+  mode <- normalize_market_mode(mode)
+  loc <- if (exists("normalize_ui_locale", mode = "function")) normalize_ui_locale(locale) else "en"
+  key <- if (identical(mode, "TW")) "data_source_note_tw" else "data_source_note_us"
+  if (exists("ui_str", mode = "function")) {
+    return(ui_str(key, loc))
+  }
+  prof <- market_profile(mode)
+  if (identical(loc, "en")) {
+    as.character(prof$rf_label_en %||% "")[1]
+  } else {
+    as.character(prof$data_source_note_zh %||% "")[1]
   }
 }
 

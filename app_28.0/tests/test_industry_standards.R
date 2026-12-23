@@ -25,6 +25,14 @@ check <- function(label, cond) {
 check("catalog size >= 55", length(industry_standards) >= 55L)
 check("labels match standards", identical(sort(names(industry_labels)), sort(names(industry_standards))))
 check("en labels match standards", identical(sort(names(industry_labels_en)), sort(names(industry_standards))))
+check("en industry picker labels have no Han", !any(grepl("[\u4e00-\u9fff]", names(industry_picker_choices("en")), perl = TRUE)))
+check(
+  "en industry_label has no Han",
+  !any(vapply(names(industry_standards), function(k) {
+    grepl("[\u4e00-\u9fff]", industry_label(k, locale = "en"), perl = TRUE)
+  }, logical(1)))
+)
+check("zh industry_label still Traditional", grepl("[\u4e00-\u9fff]", industry_label(names(industry_standards)[1], locale = "zh-TW"), perl = TRUE))
 
 snap_mets <- c("rev_growth", "roe", "roa", "opex_ratio", "eqt_multiplier")
 for (m in snap_mets) {

@@ -41,7 +41,7 @@ nav_module_shell_ui <- function(id) {
         )
       ),
       ynow_calc_reset_row(
-        ynow_calc_btn(ns("btn_calc_nav"), "試算 NAV"),
+        ynow_calc_btn(ns("btn_calc_nav"), ui_i18n("btn_calc_nav")),
         ynow_reset_defaults_btn(ns("btn_reset_nav"))
       ),
       fluidRow(
@@ -80,7 +80,7 @@ nav_module_shell_ui <- function(id) {
           min = 0, max = 50, step = 1
         )),
         column(4, br(), actionButton(
-          ns("btn_sync_nav"), "從財報帶入",
+          ns("btn_sync_nav"), ui_i18n("nav_sync_from_fs"),
           icon = icon("sync"), class = "btn-sm",
           style = paste(
             "background-color:#1a1a1a; color:white; border:none;",
@@ -91,19 +91,19 @@ nav_module_shell_ui <- function(id) {
       fluidRow(column(12, uiOutput(ns("alert_missing_nav")))),
       fluidRow(column(12, tableOutput(ns("tbl_nav_breakdown")))),
       hr(style = "border-top:1px solid #BDC3C7;"),
-      h4(tags$b("NAV 折價／溢價倍數（Bear／Base／Bull）")),
-      helpText("合理價 = NAVPS × 倍數。×1.00＝平價帳面 NAV；不使用產業／歷史 P/B 或 Justified／SGR。"),
+      h4(tags$b(ui_i18n("nav_mult_title"))),
+      helpText(ui_i18n("nav_mult_help")),
       fluidRow(
         column(4, numericInput(
-          ns("nav_low"), "保守 NAV 倍數 (×)",
+          ns("nav_low"), ui_i18n("nav_mult_low"),
           value = APP_DEFAULTS$nav_low %||% 0.90, step = 0.05, min = 0.1
         )),
         column(4, numericInput(
-          ns("nav_mid"), "基準 NAV 倍數 (×)",
+          ns("nav_mid"), ui_i18n("nav_mult_mid"),
           value = APP_DEFAULTS$nav_mid %||% 1.00, step = 0.05, min = 0.1
         )),
         column(4, numericInput(
-          ns("nav_high"), "樂觀 NAV 倍數 (×)",
+          ns("nav_high"), ui_i18n("nav_mult_high"),
           value = APP_DEFAULTS$nav_high %||% 1.05, step = 0.05, min = 0.1
         ))
       ),
@@ -181,7 +181,8 @@ nav_module_server <- function(id,
         market_cap = mcap,
         ticker = tk,
         quote_currency = tryCatch(quote_currency(), error = function(e) NULL),
-        financial_currency = tryCatch(financial_currency(), error = function(e) NULL)
+        financial_currency = tryCatch(financial_currency(), error = function(e) NULL),
+        locale = .loc()
       )
       auto_adj <- shares_auto_adjust_method(sh_adj$method)
       q_ccy0 <- tryCatch(quote_currency(), error = function(e) NA_character_)
@@ -195,23 +196,23 @@ nav_module_server <- function(id,
         infer_statement_currency(f_ccy0, q_ccy0, sh_adj$method), q_ccy0
       ))) {
         shares <- NA_real_
-        shares_resolve_note("報價幣≠財報幣且無法約當 ADR 股數，不顯示每股淨資產")
+        shares_resolve_note(ui_str("shares_ccy_mismatch_nav", .loc()))
       } else {
         shares <- if (is.finite(shares_bs) && shares_bs > 0) shares_bs else sh_adj$shares
         shares_resolve_note(NULL)
       }
       if (!is.finite(shares) || shares <= 0) {
-        showNotification("無法推算股數，請檢查財報／市值。", type = "warning", duration = 6)
+        showNotification(ui_str("nav_err_shares", .loc()), type = "warning", duration = 6)
         return(invisible(NULL))
       }
       nav_shares(shares)
       disc_pct <- suppressWarnings(as.numeric(input$holdco_discount)[1])
       if (!is.finite(disc_pct)) disc_pct <- (APP_DEFAULTS$nav_holdco_discount %||% 0) * 100
-      navc <- extract_nav_components(df_bs, holdco_discount = disc_pct / 100)
+      navc <- extract_nav_components(df_bs, holdco_discount = disc_pct / 100, locale = .loc())
       nav_components(navc)
       updateNumericInput(session, "navps", value = NA_real_)
       if (!is.finite(navc$nav)) {
-        showNotification("無法計算 NAV（缺少股東權益）。", type = "warning", duration = 6)
+        showNotification(ui_str("nav_err_equity", .loc()), type = "warning", duration = 6)
         return(invisible(NULL))
       }
       q_ccy <- tryCatch(quote_currency(), error = function(e) NA_character_)
@@ -238,7 +239,7 @@ nav_module_server <- function(id,
     )
     observeEvent(input$btn_sync_nav, {
       sync_nav_from_bs()
-      showNotification("已從財報帶入 NAV／NAVPS", type = "message")
+      showNotification(ui_str("nav_synced", .loc()), type = "message")
     })
     observeEvent(input$holdco_discount, {
       df_bs <- tryCatch(d_balance_sheet(), error = function(e) NULL)
@@ -254,7 +255,7 @@ nav_module_server <- function(id,
       updateNumericInput(session, "nav_mid", value = APP_DEFAULTS$nav_mid %||% 1.00)
       updateNumericInput(session, "nav_high", value = APP_DEFAULTS$nav_high %||% 1.05)
       sync_nav_from_bs()
-      showNotification("🔁 NAV 參數已回復預設", type = "message")
+      showNotification(ui_str("nav_reset", .loc()), type = "message")
     })
 
     output$txt_shares_resolve_note <- renderUI({
@@ -265,21 +266,24 @@ nav_module_server <- function(id,
           "font-size:12px; margin:0 0 10px 0; padding:8px 10px; border-left:3px solid #e67e22;",
           " background:#fff8e6; color:#b85c00;"
         ),
-        paste0("已自動對齊報價股：", note)
+        gsub("{note}", note, ui_str("nav_shares_aligned", .loc()), fixed = TRUE)
       )
     })
 
     output$alert_missing_nav <- renderUI({
       ui_missing_data_alert(
         check_list = list("NAVPS" = input$navps),
-        fallback_msg = "請先載入財報或手動輸入 NAVPS，否則無法計算合理價。"
+        fallback_msg = ui_str("nav_missing_fallback", .loc()),
+        locale = .loc()
       )
     })
 
     output$tbl_nav_breakdown <- renderTable({
       navc <- nav_components()
       if (is.null(navc) || !is.finite(navc$equity)) {
-        return(data.frame(科目 = "NAV 拆解", 金額 = "載入財報後顯示", check.names = FALSE))
+        out <- data.frame(ui_str("nav_bd_empty_item", .loc()), ui_str("nav_bd_empty_amt", .loc()), check.names = FALSE)
+        names(out) <- c(ui_str("nav_col_item", .loc()), ui_str("nav_col_amount", .loc()))
+        return(out)
       }
       sh <- suppressWarnings(as.numeric(nav_shares())[1])
       navps <- if (is.finite(navc$nav) && is.finite(sh) && sh > 0) navc$nav / sh else NA_real_
@@ -287,9 +291,16 @@ nav_module_server <- function(id,
         if (!is.finite(x)) return("N/A")
         format(round(x, 0), big.mark = ",", scientific = FALSE)
       }
-      data.frame(
-        科目 = c("股東權益", "已辨識投資", "控股折價", "NAV", "NAVPS", "說明"),
-        金額 = c(
+      out <- data.frame(
+        c(
+          ui_str("nav_bd_equity", .loc()),
+          ui_str("nav_bd_invest", .loc()),
+          ui_str("nav_bd_holdco", .loc()),
+          "NAV",
+          "NAVPS",
+          ui_str("nav_bd_note", .loc())
+        ),
+        c(
           fmt(navc$equity),
           fmt(navc$investments),
           sprintf("%.0f%%", 100 * (navc$discount %||% 0)),
@@ -299,6 +310,8 @@ nav_module_server <- function(id,
         ),
         check.names = FALSE
       )
+      names(out) <- c(ui_str("nav_col_item", .loc()), ui_str("nav_col_amount", .loc()))
+      out
     }, striped = TRUE, hover = TRUE, bordered = TRUE, width = "100%")
 
     .nav_calc_requested <- function() {
@@ -312,16 +325,16 @@ nav_module_server <- function(id,
       if (!isTRUE(.nav_calc_requested())) return(list(status = "idle"))
       navps <- safe_num(input$navps)
       if (!is.finite(navps) || navps <= 0) {
-        return(list(status = "error", message = "計算無效：請先提供有效的 NAVPS（須 > 0）。"))
+        return(list(status = "error", message = ui_str("nav_err_navps", .loc())))
       }
       lo <- safe_num(input$nav_low)
       mid <- safe_num(input$nav_mid)
       hi <- safe_num(input$nav_high)
       if (lo <= 0 || mid <= 0 || hi <= 0) {
-        return(list(status = "error", message = "NAV 倍數必須大於 0。"))
+        return(list(status = "error", message = ui_str("nav_err_mult", .loc())))
       }
       if (lo > mid || mid > hi) {
-        return(list(status = "error", message = "請維持 保守 ≤ 基準 ≤ 樂觀 的 NAV 倍數順序。"))
+        return(list(status = "error", message = ui_str("nav_err_order", .loc())))
       }
       px <- suppressWarnings(as.numeric(current_price())[1])
       list(
@@ -400,14 +413,14 @@ nav_module_server <- function(id,
         ),
         div(
           style = "text-align:center; flex:1; min-width:120px;",
-          p(style = "font-size:13px; color:#7f8c8d; margin-bottom:5px; font-weight:bold;", "基準目標價"),
+          p(style = "font-size:13px; color:#7f8c8d; margin-bottom:5px; font-weight:bold;", ui_str("nav_result_base", .loc())),
           p(style = "font-size:28px; color:#1a1a1a; font-weight:bold; margin:0;",
             paste0(money_prefix(quote_currency()), round(res$fair_mid, 2))),
           p(style = "font-size:12px; color:#95a5a6;", sprintf("@ %.2f× NAV", res$nav_mid))
         ),
         div(
           style = "text-align:center; flex:1; min-width:120px;",
-          p(style = "font-size:13px; color:#7f8c8d; margin-bottom:5px; font-weight:bold;", "市價"),
+          p(style = "font-size:13px; color:#7f8c8d; margin-bottom:5px; font-weight:bold;", ui_str("nav_result_mkt", .loc())),
           p(style = "font-size:22px; color:#2c3e50; font-weight:bold; margin:0;", mkt_txt)
         ),
         div(
@@ -415,7 +428,7 @@ nav_module_server <- function(id,
             "text-align:center; flex:1; min-width:140px; background-color:#f5f5f5;",
             "padding:12px; border-radius:8px; border-left:4px solid #1a1a1a;"
           ),
-          p(style = "font-size:13px; color:#2471a3; margin-bottom:5px; font-weight:bold;", "相對基準潛在報酬"),
+          p(style = "font-size:13px; color:#2471a3; margin-bottom:5px; font-weight:bold;", ui_str("nav_result_upside", .loc())),
           p(style = paste0("font-size:28px; font-weight:bold; margin:0; color:", upside_color, ";"),
             upside_txt)
         )
@@ -426,7 +439,7 @@ nav_module_server <- function(id,
       val <- input$navps
       valueBox(
         if (is.null(val) || is.na(val)) "N/A" else paste0(money_prefix(quote_currency()), round(val, 2)),
-        "每股淨資產 NAVPS", icon = icon("sitemap"), color = "olive"
+        ui_str("nav_navps_label", .loc()), icon = icon("sitemap"), color = "olive"
       )
     })
     output$vbx_nav_mid <- renderValueBox({
@@ -438,14 +451,14 @@ nav_module_server <- function(id,
       }
       valueBox(
         ynow_model_result_num(raw),
-        "基準 NAV 合理價", icon = icon("balance-scale"), color = "aqua"
+        ui_str("nav_vbx_mid", .loc()), icon = icon("balance-scale"), color = "aqua"
       )
     })
     output$vbx_mkt <- renderValueBox({
       px <- suppressWarnings(as.numeric(current_price())[1])
       valueBox(
         if (!is.finite(px)) "N/A" else paste0(money_prefix(quote_currency()), round(px, 2)),
-        "目前市價", icon = icon("chart-line"), color = "maroon"
+        ui_str("nav_vbx_mkt", .loc()), icon = icon("chart-line"), color = "maroon"
       )
     })
 
@@ -463,30 +476,42 @@ nav_module_server <- function(id,
           ui_str("audit_formula_mismatch", .loc())
         }
       }, character(1))
-      data.frame(
-        情境 = c("保守", "基準", "樂觀"),
-        `NAV 倍數` = sprintf("%.2f×", mults),
-        `合理股價` = sprintf("$%.2f", fairs),
-        檢核 = checks,
+      out <- data.frame(
+        c(ui_str("scenario_bear", .loc()), ui_str("scenario_base", .loc()), ui_str("scenario_bull", .loc())),
+        sprintf("%.2f×", mults),
+        sprintf("$%.2f", fairs),
+        checks,
         check.names = FALSE
       )
+      names(out) <- c(
+        ui_str("band_col_scenario", .loc()),
+        ui_str("band_col_nav_mult", .loc()),
+        ui_str("band_col_fair", .loc()),
+        ui_str("band_col_check", .loc())
+      )
+      out
     }, striped = TRUE, hover = TRUE, bordered = TRUE, align = "c", width = "100%")
 
     output$plt_nav_band <- renderPlot({
       req(.nav_calc_requested())
       res <- nav_calc()
       req(identical(res$status, "success"))
+      sc_labs <- c(ui_str("scenario_bear", .loc()), ui_str("scenario_base", .loc()), ui_str("scenario_bull", .loc()))
       df <- data.frame(
-        Scenario = factor(c("保守", "基準", "樂觀"), levels = c("保守", "基準", "樂觀")),
+        Scenario = factor(sc_labs, levels = sc_labs),
         Price = c(res$fair_low, res$fair_mid, res$fair_high)
       )
       p <- ggplot(df, aes(x = Scenario, y = Price, fill = Scenario)) +
         geom_col(width = 0.55, alpha = 0.85) +
         geom_text(aes(label = format_dollar_abbr(Price)), vjust = -0.4, fontface = "bold", size = 4.2) +
-        scale_fill_manual(values = c("保守" = "#7f8c8d", "基準" = "#2980b9", "樂觀" = "#27ae60")) +
+        scale_fill_manual(values = stats::setNames(c("#7f8c8d", "#2980b9", "#27ae60"), sc_labs)) +
         scale_y_continuous(labels = label_chart_number(prefix = money_prefix(quote_currency()))) +
         theme_minimal(base_size = 14) +
-        labs(title = "NAV 合理價區間", x = NULL, y = paste0("每股合理價 (", money_label(), ")")) +
+        labs(
+          title = ui_str("nav_chart_title", .loc()),
+          x = NULL,
+          y = gsub("{ccy}", money_label(), ui_str("nav_chart_y", .loc()), fixed = TRUE)
+        ) +
         theme(legend.position = "none", plot.title = element_text(face = "bold")) +
         expand_limits(y = max(df$Price, na.rm = TRUE) * 1.15)
       if (is.finite(res$market_price)) {
@@ -494,7 +519,7 @@ nav_module_server <- function(id,
           geom_hline(yintercept = res$market_price, linetype = "dashed", color = "#c0392b", linewidth = 1) +
           annotate(
             "text", x = 1.2, y = res$market_price,
-            label = paste0("市價 ", format_dollar_abbr(res$market_price)),
+            label = gsub("{px}", format_dollar_abbr(res$market_price), ui_str("chart_market_price", .loc()), fixed = TRUE),
             vjust = -0.6, color = "#c0392b", fontface = "bold"
           )
       }

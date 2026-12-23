@@ -332,7 +332,8 @@ check("locale drops GP herding caution", !grepl("Herding", loc, fixed = TRUE) &&
         !grepl("羊群", loc, fixed = TRUE))
 check("locale keeps GP mean label", grepl('gp_crowd_simple_mean = "Simple mean:"', loc, fixed = TRUE) &&
         grepl('gp_crowd_simple_mean = "兩市簡單平均："', loc, fixed = TRUE))
-check("locale feex venue name", grepl("gp_venue_feex = \"未來事件交易所\"", loc, fixed = TRUE))
+check("locale feex venue name", grepl("gp_venue_feex = \"Future Events Exchange\"", loc, fixed = TRUE) &&
+        grepl("gp_venue_feex = \"未來事件交易所\"", loc, fixed = TRUE))
 check("gate layout includes gp", grepl(
   'c("lab", "checklist", "alerts", "atx", "gp")',
   auth,

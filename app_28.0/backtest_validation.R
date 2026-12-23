@@ -53,7 +53,13 @@
 #' identity. Residual (missed_trend) = compounded terminal shortfall − that sum.
 #'
 #' @param max_exp Strategy max exposure from this run (shown on the panel)
-analyze_bh_gap <- function(equity_df, valuation_df, max_exp = 0.90) {
+analyze_bh_gap <- function(equity_df, valuation_df, max_exp = 0.90, locale = "zh-TW") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) {
+    tryCatch(normalize_ui_locale(locale), error = function(e) "zh-TW")
+  } else {
+    as.character(locale %||% "zh-TW")[1]
+  }
+  en <- identical(loc, "en")
   stopifnot(is.data.frame(equity_df))
   if (!("Model_B" %in% colnames(equity_df)) && ("Trade_B" %in% colnames(equity_df))) {
     equity_df$Model_B <- equity_df$Trade_B
@@ -166,33 +172,45 @@ analyze_bh_gap <- function(equity_df, valuation_df, max_exp = 0.90) {
   pct0 <- function(x) sprintf("%.0f%%", 100 * .bv_safe_num(x, 0))
 
   if (shortfall_a > 0.001) {
-    headline <- "基本面策略淨值落後 Buy & Hold"
+    headline <- if (en) "Fundamental strategy NAV lagged Buy & Hold" else "基本面策略淨值落後 Buy & Hold"
     outcome <- "behind"
   } else if (shortfall_a < -0.001) {
-    headline <- "基本面策略淨值領先 Buy & Hold"
+    headline <- if (en) "Fundamental strategy NAV led Buy & Hold" else "基本面策略淨值領先 Buy & Hold"
     outcome <- "ahead"
   } else {
-    headline <- "基本面策略淨值與 Buy & Hold 大致持平"
+    headline <- if (en) "Fundamental strategy NAV was roughly flat vs Buy & Hold" else "基本面策略淨值與 Buy & Hold 大致持平"
     outcome <- "flat"
   }
 
   bullets <- character(0)
   bullets <- c(bullets, sprintf(
-    "終值（從 1 起算）：基本面策略 %+0.1f%%，B&H %+0.1f%%，差額 %+0.1f pp（複利）。情緒策略 %+0.1f%%（vs B&H %+0.1f pp）。",
+    if (en) {
+      "Ending wealth (from 1): fundamental strategy %+0.1f%%, B&H %+0.1f%%, gap %+0.1f pp (compounded). Sentiment strategy %+0.1f%% (vs B&H %+0.1f pp)."
+    } else {
+      "終值（從 1 起算）：基本面策略 %+0.1f%%，B&H %+0.1f%%，差額 %+0.1f pp（複利）。情緒策略 %+0.1f%%（vs B&H %+0.1f pp）。"
+    },
     100 * .bv_safe_num(a_term, 0), 100 * .bv_safe_num(bh_term, 0),
     100 * shortfall_a,
     100 * .bv_safe_num(b_term, 0), 100 * shortfall_b
   ))
 
   pos_bits <- sprintf(
-    "本次設定最大持股 %d%%；平均 Exp_A %s（現金部位報酬＝0）。空手日 %d／%d（%s）。",
+    if (en) {
+      "This run max exposure %d%%; average Exp_A %s (cash-sleeve return = 0). Flat days %d / %d (%s)."
+    } else {
+      "本次設定最大持股 %d%%；平均 Exp_A %s（現金部位報酬＝0）。空手日 %d／%d（%s）。"
+    },
     max_exp_pct, pct0(avg_exp_a), n_zero_a, n_ret, pct0(pct_zero_a)
   )
   if (is.finite(n_rebal) && n_rebal > 0 && is.finite(n_filter_fail) && n_filter_fail > 0) {
     pos_bits <- paste0(
       pos_bits,
       sprintf(
-        " 持倉條件未過：%d／%d 次再平衡（%s），對應 %d 日（%s）Exp_A＝0。",
+        if (en) {
+          " Filter failed: %d / %d rebalances (%s), covering %d days (%s) with Exp_A = 0."
+        } else {
+          " 持倉條件未過：%d／%d 次再平衡（%s），對應 %d 日（%s）Exp_A＝0。"
+        },
         n_filter_fail, n_rebal, pct0(pct_rebal_fail),
         n_days_filter_fail, pct0(pct_days_filter_fail)
       )
@@ -200,32 +218,43 @@ analyze_bh_gap <- function(equity_df, valuation_df, max_exp = 0.90) {
   } else if (is.finite(n_rebal) && n_rebal > 0) {
     pos_bits <- paste0(
       pos_bits,
-      sprintf(" 持倉條件：%d 次再平衡皆通過（本頁未顯示 Filter 空手）。", n_rebal)
+      sprintf(
+        if (en) " Filter: all %d rebalances passed (this page does not show Filter flats)." else " 持倉條件：%d 次再平衡皆通過（本頁未顯示 Filter 空手）。",
+        n_rebal
+      )
     )
   }
   bullets <- c(bullets, pos_bits)
 
   bullets <- c(bullets, sprintf(
-    "B&H 上漲日 %d／%d：把 (1−Exp_A)×r 加總得 %+0.1f pp（現金拖累 %+0.1f、提前出場 %+0.1f、高估減碼 %+0.1f）。此加總 ≠ 複利終值差 %+0.1f pp；殘差 %+0.1f pp＝終值差−加總（近似，非對數財富恆等）。",
+    if (en) {
+      "B&H up days %d / %d: summing (1−Exp_A)×r gives %+0.1f pp (cash drag %+0.1f, early exit %+0.1f, trim-when-rich %+0.1f). This sum ≠ compounded ending gap %+0.1f pp; residual %+0.1f pp = ending gap − sum (approximate, not a log-wealth identity)."
+    } else {
+      "B&H 上漲日 %d／%d：把 (1−Exp_A)×r 加總得 %+0.1f pp（現金拖累 %+0.1f、提前出場 %+0.1f、高估減碼 %+0.1f）。此加總 ≠ 複利終值差 %+0.1f pp；殘差 %+0.1f pp＝終值差−加總（近似，非對數財富恆等）。"
+    },
     n_up, n_ret, 100 * additive_up,
     100 * cash_drag_contrib, 100 * early_contrib, 100 * overval_contrib,
     100 * shortfall_a, 100 * missed_trend
   ))
 
   if (identical(outcome, "behind") && is.finite(bh_term) && bh_term > 0.02) {
-    why <- sprintf("本次 B&H 終值為正（%+0.1f%%）。", 100 * bh_term)
+    why <- sprintf(if (en) "This run B&H ending wealth was positive (%+0.1f%%)." else "本次 B&H 終值為正（%+0.1f%%）。", 100 * bh_term)
     if (max_exp < 0.999) {
-      why <- paste0(why, sprintf(" 最大持股 %d%%，即使滿檔也不到 100%%。", max_exp_pct))
+      why <- paste0(why, sprintf(if (en) " Max exposure %d%%, so even a full sleeve is under 100%%." else " 最大持股 %d%%，即使滿檔也不到 100%%。", max_exp_pct))
     }
     if (n_filter_fail > 0) {
-      why <- paste0(why, " Filter 未過日為空手，上漲日會計入現金拖累。")
+      why <- paste0(why, if (en) " Filter-fail days stay flat, so up days count as cash drag." else " Filter 未過日為空手，上漲日會計入現金拖累。")
     }
     bullets <- c(bullets, why)
   }
 
   narrative_a <- paste(bullets, collapse = " ")
   narrative_b <- sprintf(
-    "情緒策略平均 Exp_B %s。相對基本面、僅上漲日：(Exp_A−Exp_B)×r 減碼 %+0.1f pp；加碼 %+0.1f pp。",
+    if (en) {
+      "Sentiment strategy average Exp_B %s. Vs fundamental, up days only: (Exp_A−Exp_B)×r trim %+0.1f pp; add %+0.1f pp."
+    } else {
+      "情緒策略平均 Exp_B %s。相對基本面、僅上漲日：(Exp_A−Exp_B)×r 減碼 %+0.1f pp；加碼 %+0.1f pp。"
+    },
     pct0(avg_exp_b), 100 * sent_contrib, 100 * sent_boost_contrib
   )
 
@@ -406,13 +435,19 @@ validate_mos_effectiveness <- function(valuation_df, price_df) {
 
 #' Compare forward returns for CHEAP (MOS > 10%) vs other rebalances.
 #' Cheap bucket is MOS only: mos = (FV − price) / FV > 0.1 (model above market).
-validate_fair_value_edge <- function(valuation_df, price_df) {
+validate_fair_value_edge <- function(valuation_df, price_df, locale = "zh-TW") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) {
+    tryCatch(normalize_ui_locale(locale), error = function(e) "zh-TW")
+  } else {
+    as.character(locale %||% "zh-TW")[1]
+  }
+  en <- identical(loc, "en")
   if (is.null(valuation_df) || nrow(valuation_df) == 0) {
     return(list(
       table = data.frame(group = character(0), n = integer(0),
                          ret_1y = numeric(0), ret_3y = numeric(0), ret_5y = numeric(0),
                          stringsAsFactors = FALSE),
-      answer = "資料不足 / insufficient data",
+      answer = if (en) "Insufficient data" else "資料不足 / insufficient data",
       edge_1y = NA_real_, edge_3y = NA_real_, edge_5y = NA_real_
     ))
   }
@@ -444,10 +479,20 @@ validate_fair_value_edge <- function(valuation_df, price_df) {
   edge_5y <- if (length(edge_5y) == 0) NA_real_ else edge_5y
 
   ans <- if (is.finite(edge_1y) && edge_1y > 0) {
-    sprintf("是。MOS>10%%（模型價高於市價）組 forward 1Y 平均高出 %.1fpp。", 100 * edge_1y)
+    sprintf(
+      if (en) "Yes. The MOS>10%% bucket (model above market) beat the other bucket by %.1fpp on forward 1Y average." else "是。MOS>10%%（模型價高於市價）組 forward 1Y 平均高出 %.1fpp。",
+      100 * edge_1y
+    )
   } else if (is.finite(edge_1y)) {
-    sprintf("否。MOS>10%% 組 1Y 未能勝出，差距 %.1fpp。", 100 * edge_1y)
-  } else "資料不足以判斷。"
+    sprintf(
+      if (en) "No. The MOS>10%% bucket did not win on 1Y; gap %.1fpp." else "否。MOS>10%% 組 1Y 未能勝出，差距 %.1fpp。",
+      100 * edge_1y
+    )
+  } else if (en) {
+    "Insufficient data to judge."
+  } else {
+    "資料不足以判斷。"
+  }
 
   list(table = tab, answer = ans,
        edge_1y = edge_1y, edge_3y = edge_3y, edge_5y = edge_5y)
@@ -1421,6 +1466,12 @@ summarize_fv_market_validation <- function(valuation_df, from = NULL, to = NULL,
                                            locale = "zh-TW",
                                            thr = NULL) {
   oos_mode <- match.arg(oos_mode)
+  loc <- if (exists("normalize_ui_locale", mode = "function")) {
+    tryCatch(normalize_ui_locale(locale), error = function(e) "zh-TW")
+  } else {
+    as.character(locale %||% "zh-TW")[1]
+  }
+  en <- identical(loc, "en")
   thr_use <- if (is.null(thr)) {
     hfv_scenario_threshold_defaults()
   } else {
@@ -1432,7 +1483,7 @@ summarize_fv_market_validation <- function(valuation_df, from = NULL, to = NULL,
     p_up = NA_real_, p_down = NA_real_,
     mean_ret = NA_real_, median_ret = NA_real_,
     mean_up = NA_real_, mean_down = NA_real_,
-    small_sample = TRUE, note = "資料不足"
+    small_sample = TRUE, note = if (en) "Insufficient data" else "資料不足"
   )
   empty <- list(
     pairs = pairs,
@@ -1477,9 +1528,9 @@ summarize_fv_market_validation <- function(valuation_df, from = NULL, to = NULL,
     to = to,
     as_of = as_of,
     small_sample = TRUE,
-    note = "資料不足",
-    frame = "歷史基本面驗證：市價下期漲跌與相對 FV（非策略回測）",
-    fallbacks = summarize_hist_param_fallbacks(valuation_df, locale = locale),
+    note = if (en) "Insufficient data" else "資料不足",
+    frame = if (en) "Historical Fundamental Validation: next-period price direction vs FV (not a strategy backtest)" else "歷史基本面驗證：市價下期漲跌與相對 FV（非策略回測）",
+    fallbacks = summarize_hist_param_fallbacks(valuation_df, locale = loc),
     no_strategy_fv = FALSE,
     mos_stats = summarize_mos_next_period_stats(valuation_df),
     mos_outlook = .empty_outlook,
@@ -1497,10 +1548,17 @@ summarize_fv_market_validation <- function(valuation_df, from = NULL, to = NULL,
   if (nrow(pairs) < 1) {
     if (n_fv < 1L) {
       empty$no_strategy_fv <- TRUE
-      empty$note <- paste0(
-        "目前無復盤理論 FV（未選擇復盤模型，或該模型無有限值）。",
-        "請於「復盤模型」單選 DCF／DDM／RI／P/B／NAV 後再驗證；復盤結果僅依單選模型，不暗設平均。"
-      )
+      empty$note <- if (en) {
+        paste0(
+          "No Replay Fair Value yet (no Replay model selected, or that model has no finite value). ",
+          "Pick DCF / DDM / RI / P/B / NAV in Replay model, then validate; Replay uses that single model only and does not average."
+        )
+      } else {
+        paste0(
+          "目前無復盤理論 FV（未選擇復盤模型，或該模型無有限值）。",
+          "請於「復盤模型」單選 DCF／DDM／RI／P/B／NAV 後再驗證；復盤結果僅依單選模型，不暗設平均。"
+        )
+      }
     }
     fc0 <- build_hfv_direction_forecasts(valuation_df)
     empty$direction_forecasts <- fc0
@@ -1533,7 +1591,7 @@ summarize_fv_market_validation <- function(valuation_df, from = NULL, to = NULL,
   if (n < 1) {
     empty$pairs <- pp
     empty$scenarios <- scenarios
-    empty$note <- "選定期間內無已實現下期配對"
+    empty$note <- if (en) "No realized next-period pairs in the selected window" else "選定期間內無已實現下期配對"
     fc0 <- build_hfv_direction_forecasts(valuation_df)
     empty$direction_forecasts <- fc0
     empty$direction_tip <- tip_hfv_direction_forecast(fc0, locale = locale)
@@ -1616,12 +1674,20 @@ summarize_fv_market_validation <- function(valuation_df, from = NULL, to = NULL,
   small <- n < 5L
   note <- if (small) {
     sprintf(
-      "樣本 n=%d＜5，僅供參考（Yahoo 年報深度有限；重編財報仍有 look-ahead 風險）。可衡量時刻機率僅用 Date下一期≤tip 的因果先驗，不以未來回推。",
+      if (en) {
+        "Sample n=%d < 5; treat as indicative only (Yahoo annual depth is limited; restated statements still carry look-ahead risk). Tip odds use causal priors with Date_next ≤ tip only — no future backfill."
+      } else {
+        "樣本 n=%d＜5，僅供參考（Yahoo 年報深度有限；重編財報仍有 look-ahead 風險）。可衡量時刻機率僅用 Date下一期≤tip 的因果先驗，不以未來回推。"
+      },
       n
     )
   } else {
     sprintf(
-      "樣本 n=%d：以復盤估值×歷史實際股價（MOS）之擴張窗因果關係，預測可衡量時刻下期實際市價漲跌機率（Date下一期≤tip；禁止未來資料回推）；另報告相對 FV 縮小／擴大（非交易策略回測；非預測保證）。",
+      if (en) {
+        "Sample n=%d: expanding-window causal Replay FV × historical actual price (MOS) for tip next actual-price odds (Date_next ≤ tip; no future backfill); also reports whether price moved toward / away from FV (not a trading-strategy backtest; not a forecast guarantee)."
+      } else {
+        "樣本 n=%d：以復盤估值×歷史實際股價（MOS）之擴張窗因果關係，預測可衡量時刻下期實際市價漲跌機率（Date下一期≤tip；禁止未來資料回推）；另報告相對 FV 縮小／擴大（非交易策略回測；非預測保證）。"
+      },
       n
     )
   }
@@ -1669,8 +1735,8 @@ summarize_fv_market_validation <- function(valuation_df, from = NULL, to = NULL,
     as_of = as_of,
     small_sample = small,
     note = note,
-    frame = "歷史基本面驗證：市價下期漲跌與相對 FV（非策略回測）",
-    fallbacks = summarize_hist_param_fallbacks(valuation_df, locale = locale),
+    frame = if (en) "Historical Fundamental Validation: next-period price direction vs FV (not a strategy backtest)" else "歷史基本面驗證：市價下期漲跌與相對 FV（非策略回測）",
+    fallbacks = summarize_hist_param_fallbacks(valuation_df, locale = loc),
     no_strategy_fv = FALSE,
     mos_stats = mos_stats,
     mos_outlook = mos_outlook,
@@ -1693,8 +1759,13 @@ summarize_fv_convergence <- function(valuation_df, from = NULL, to = NULL,
 }
 
 #' Static Live vs Hist parameter inventory for Backtest UI (US-first).
-pit_param_inventory_table <- function() {
-  data.frame(
+pit_param_inventory_table <- function(locale = "zh-TW") {
+  loc <- if (exists("normalize_ui_locale", mode = "function")) {
+    tryCatch(normalize_ui_locale(locale), error = function(e) "zh-TW")
+  } else {
+    as.character(locale %||% "zh-TW")[1]
+  }
+  df <- data.frame(
     模型 = c(
       "共用", "共用", "共用", "共用", "共用", "共用", "共用",
       "DCF", "DCF", "DCF", "DCF", "DCF",
@@ -1732,5 +1803,50 @@ pit_param_inventory_table <- function() {
     ),
     stringsAsFactors = FALSE
   )
+  if (!identical(loc, "en")) return(df)
+  df$模型[df$模型 == "共用"] <- "Shared"
+  names(df) <- c("Model", "Parameter", "Live source", "Hist PIT source", "Status")
+  en_map <- c(
+    "IS/BS/CF 年欄" = "IS/BS/CF year columns",
+    "NOPAT·CapEx·ΔNWC 全表" = "NOPAT · CapEx · ΔNWC full table",
+    "US:^TNX；TW:session/fallback" = "US: ^TNX; TW: session/fallback",
+    "Summary／產業／手動" = "Summary / industry / manual",
+    "產業 rm_avg／UI" = "Industry rm_avg / UI",
+    "市值結構" = "Market-cap structure",
+    "BS＋報價對齊" = "BS + quote alignment",
+    "FCF 預測表" = "FCF projection table",
+    "永續 g 方法／UI" = "Perpetual g method / UI",
+    "Interest/Debt；稅率 UI" = "Interest/Debt; tax-rate UI",
+    "CF 股利÷股數" = "CF dividends / shares",
+    "中央 Ke／SGR" = "Central Ke / SGR",
+    "Equity÷股數" = "Equity / shares",
+    "Justified＋產業＋歷史" = "Justified + industry + history",
+    "US:^TNX；TW:session Rf（無台債序列）" = "US: ^TNX; TW: session Rf (no TW bond series)",
+    "trailing realized bench（US:SPY／TW:0050）" = "trailing realized bench (US: SPY / TW: 0050)",
+    "當日價×PIT shares/debt" = "That-day price × PIT shares/debt",
+    "年欄股數（ADR 倍率固定）" = "Year-column shares (ADR ratio held fixed)",
+    "CF Free Cash Flow 列；優先 NOPAT/D&A/CapEx/ΔNWC 邊際×營收" = "CF Free Cash Flow row; prefer NOPAT/D&A/CapEx/ΔNWC margins × Revenue",
+    "截至該年營收／NI／FCF 成長（clamp＜r）" = "Revenue / NI / FCF growth through that year (clamp < r)",
+    "Rolling β＋Rf＋Rm＋PIT We/Wd" = "Rolling β + Rf + Rm + PIT We/Wd",
+    "Interest/Debt；Tax/Pretax（缺則 session／法定稅）" = "Interest/Debt; Tax/Pretax (else session / statutory tax)",
+    "有邊際則 .dcf_unit_fcff_path；否則幾何 FCF" = "If margins exist, .dcf_unit_fcff_path; else geometric FCF",
+    "dividends_paid÷shares" = "dividends_paid / shares",
+    "PIT Ke；g 同上" = "PIT Ke; g as above",
+    "equity_book÷shares" = "equity_book / shares",
+    "當期 ROE／payout" = "Current ROE / payout",
+    "PIT（約 4 FY；period_end+90d）" = "PIT (~4 FY; period_end+90d)",
+    "PIT（非 Damodaran ERP）" = "PIT (not Damodaran ERP)",
+    "PIT（推估）" = "PIT (estimated)",
+    "PIT（有資料時）" = "PIT (when data exist)",
+    "PIT 邊際近似／Fallback" = "PIT margin approximation / Fallback",
+    "PIT（Justified）" = "PIT (Justified)"
+  )
+  for (col in c("Parameter", "Live source", "Hist PIT source", "Status")) {
+    vals <- as.character(df[[col]])
+    hit <- vals %in% names(en_map)
+    vals[hit] <- unname(en_map[vals[hit]])
+    df[[col]] <- vals
+  }
+  df
 }
 

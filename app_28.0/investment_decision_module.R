@@ -95,11 +95,14 @@ decision_ui <- function(id) {
           id = "ynow_funnel_page_sub",
           class = "ynow-funnel-report__lead",
           paste0(
-            "點選盈餘品質 (QoE)、品質檢核 (F-Score)、財報警訊（含 Beneish M-Score）可捲動至對應區塊。",
-            "閱讀順序：財報結論 → 自動化風險矩陣 → 財報體質（QoE／F-Score）→ 財報警訊（M-Score／Schilit）。",
-            "YNOW 專注財報操縱／盈餘品質，結論僅依已載入財報數字；不需先完成「決策檢核」Decision SOP；",
-            "決策檢核仍可作選用紀律流程。風險矩陣為綜合概覽。",
-            "動態產業泡沫與權重集中度在「總體經濟與大盤趨勢」分頁最下方。"
+            "Click Quality of Earnings (QoE), Quality screen (F-Score), ",
+            "or Statement alerts (includes Beneish M-Score) to scroll. ",
+            "Reading order: statement verdict → automated risk matrix → statement quality (QoE / F-Score) → ",
+            "statement alerts (M-Score / Schilit). ",
+            "YNOW focuses on earnings-manipulation / statement-quality screens and labels from loaded statements only — ",
+            "no Decision Checklist / Decision SOP unlock is required; the Checklist remains an optional discipline workflow. ",
+            "The risk matrix is a composite overview. ",
+            "Dynamic industry bubble and weight concentration sit at the bottom of Macro & Market Trends."
           )
         )
       ),
@@ -113,7 +116,7 @@ decision_ui <- function(id) {
             class = "ynow-funnel-kpi-jump",
             id = "ynow_kpi_jump_qoe",
             role = "button",
-            `aria-label` = "跳至 YNOW 財報結論（QoE 為結論輸入）",
+            `aria-label` = "Jump to YNOW statement verdict (Quality of Earnings is an input to that verdict)",
             uiOutput(ns("vbox_qoe"))
           )
         ),
@@ -124,7 +127,7 @@ decision_ui <- function(id) {
             class = "ynow-funnel-kpi-jump",
             id = "ynow_kpi_jump_fscore",
             role = "button",
-            `aria-label` = "跳至品質檢核 (F-Score) 清單",
+            `aria-label` = "Jump to Quality screen (F-Score) checklist",
             uiOutput(ns("vbox_fscore"))
           )
         ),
@@ -135,7 +138,7 @@ decision_ui <- function(id) {
             class = "ynow-funnel-kpi-jump",
             id = "ynow_kpi_jump_alerts",
             role = "button",
-            `aria-label` = "跳至第二章財報警訊（含 Beneish M-Score）",
+            `aria-label` = "Jump to Section II Statement alerts (includes Beneish M-Score)",
             uiOutput(ns("vbox_fraud"))
           )
         )
@@ -151,12 +154,12 @@ decision_ui <- function(id) {
           tags$span(
             class = "ynow-funnel-chapter__kicker",
             id = "ynow_funnel_verdict_kicker",
-            "財報結論"
+            "Statement verdict"
           ),
           tags$h3(
             class = "ynow-funnel-chapter__title",
             id = "ynow_funnel_verdict_title",
-            "YNOW 財報結論"
+            "YNOW statement verdict"
           )
         ),
         tags$div(
@@ -167,9 +170,11 @@ decision_ui <- function(id) {
               id = "ynow_funnel_verdict_lead",
               class = "ynow-funnel-chapter__lead",
               paste0(
-                "依財報數字綜合 QoE、F-Score、Beneish M-Score 與 Schilit 警訊的操縱／品質標籤（非下單指令，亦不含 MOS／股價／動能）。",
-                "搜尋載入財報後即可顯示，不需先解鎖「決策檢核」Decision SOP；",
-                "決策檢核仍可作選用紀律。下方自動化風險矩陣為並列參考。"
+                "Manipulation / earnings-quality label from statement numbers only — QoE, F-Score, Beneish M-Score, ",
+                "and Schilit alerts (not a trade ticket; no MOS, price, or momentum). ",
+                "Results appear after Search loads statements — ",
+                "no Decision Checklist / Decision SOP unlock is required; the Checklist remains optional discipline. ",
+                "The automated risk matrix below is parallel context."
               )
             )
           )
@@ -186,12 +191,12 @@ decision_ui <- function(id) {
           tags$span(
             class = "ynow-funnel-chapter__kicker",
             id = "ynow_funnel_risk_kicker",
-            "綜合概覽"
+            "Overview"
           ),
           tags$h3(
             class = "ynow-funnel-chapter__title",
             id = "ynow_funnel_risk_title",
-            "自動化風險矩陣"
+            "Automated risk matrix"
           )
         ),
         tags$div(
@@ -206,8 +211,8 @@ decision_ui <- function(id) {
               id = "ynow_funnel_risk_lead",
               class = "ynow-funnel-chapter__lead",
               paste0(
-                "將 F-Score、Beneish M-Score、應收／營收脫鉤與應計交叉成綜合風險旗標；",
-                "屬否決／風險警語，非買進訊號。細節分見下方第一章（品質）與第二章（舞弊／詭計）。"
+                "Crosses F-Score, Beneish M-Score, AR–Revenue decoupling, and accruals into composite risk flags. ",
+                "Veto / risk context only—not a buy signal. Detail lives in Section I (quality) and Section II (fraud / shenanigans)."
               )
             )
           )
@@ -223,12 +228,12 @@ decision_ui <- function(id) {
           tags$span(
             class = "ynow-funnel-chapter__kicker",
             id = "ynow_funnel_ch1_kicker",
-            "第一章"
+            "Section I"
           ),
           tags$h3(
             class = "ynow-funnel-chapter__title",
             id = "ynow_funnel_ch1_title",
-            "財報體質"
+            "Statement quality"
           )
         ),
         tags$div(
@@ -242,7 +247,7 @@ decision_ui <- function(id) {
             style = "display:none;",
             tags$span(
               id = "ynow_funnel_fscore_list_title",
-              "F-Score 品質檢核清單"
+              "F-Score quality screen"
             )
           ),
           tags$div(
@@ -255,8 +260,9 @@ decision_ui <- function(id) {
               id = "ynow_funnel_ch1_lead",
               class = "ynow-funnel-chapter__lead",
               paste0(
-                "先看盈餘品質 (Quality of Earnings) 獲利含金量評分，再對照 Piotroski F-Score 九項品質檢核；",
-                "通過／未達標僅供品質檢核，不單獨構成買進理由。舞弊／操弄風險見第二章 Beneish M-Score。"
+                "Start with the Quality of Earnings (cash-earnings) score, then the Piotroski F-Score ",
+                "nine-item quality screen; Pass / Fail is a quality screen only—not a standalone buy reason. ",
+                "Manipulation / fraud risk is in Section II (Beneish M-Score)."
               )
             )
           )
@@ -272,12 +278,12 @@ decision_ui <- function(id) {
           tags$span(
             class = "ynow-funnel-chapter__kicker",
             id = "ynow_funnel_ch2_kicker",
-            "第二章"
+            "Section II"
           ),
           tags$h3(
             class = "ynow-funnel-chapter__title",
             id = "ynow_funnel_ch2_title",
-            "財報警訊"
+            "Statement alerts"
           )
         ),
         tags$div(
@@ -296,9 +302,9 @@ decision_ui <- function(id) {
               id = "ynow_funnel_ch2_lead",
               class = "ynow-funnel-chapter__lead",
               paste0(
-                "Beneish M-Score（盈餘操弄／舞弊風險）與 Schilit 財報詭計自動判讀；",
-                "警示／觀察優先展開。屬否決／風險警語，非買進訊號。",
-                "上方「自動化風險矩陣」為含 F-Score 的綜合交叉總覽。"
+                "Beneish M-Score (earnings-manipulation / fraud risk) plus Schilit-style screening; ",
+                "alerts/watch items expand first. Veto / risk context only—not a buy signal. ",
+                "The automated risk matrix above is the composite cross-check that also includes F-Score."
               )
             )
           )

@@ -88,28 +88,32 @@ compute_ri_valuation <- function(b0,
 
   warnings <- character(0)
   if (!is.finite(b0)) {
-    return(list(status = "error", message = "B0 無效，無法計算。", warnings = warnings))
+    msg <- if (exists("ui_str", mode = "function")) ui_str("ri_err_b0", locale) else "B0 is invalid; RI cannot be computed."
+    return(list(status = "error", message = msg, warnings = warnings))
   }
   if (validate && b0 <= 0) {
-    warnings <- c(warnings, "帳面淨值 B0 ≤ 0：RI 模型可能不可靠。")
+    warnings <- c(warnings, if (exists("ui_str", mode = "function")) ui_str("ri_warn_b0_neg", locale) else "Book value B0 ≤ 0: the RI model may be unreliable.")
   }
   if (!is.finite(ke) || !is.finite(g)) {
-    return(list(status = "error", message = "Ke 或 g 無效。", warnings = warnings))
+    msg <- if (exists("ui_str", mode = "function")) ui_str("ri_err_ke_g", locale) else "Ke or g is invalid."
+    return(list(status = "error", message = msg, warnings = warnings))
   }
   if (g >= ke) {
+    msg <- if (exists("ui_str", mode = "function")) ui_str("ri_err_g_ge_ke", locale) else "Cannot compute: perpetual growth g must be strictly less than cost of equity Ke (g ≥ Ke)."
     return(list(
       status = "error",
-      message = "無法計算：永續成長率 g 必須嚴格小於股權成本 Ke（g ≥ Ke）。",
+      message = msg,
       warnings = warnings
     ))
   }
 
   roe_path <- as.numeric(roe_path)
   if (length(roe_path) != n || any(!is.finite(roe_path))) {
-    return(list(status = "error", message = "ROE 路徑長度／數值無效。", warnings = warnings))
+    msg <- if (exists("ui_str", mode = "function")) ui_str("ri_err_roe_path", locale) else "ROE path length / values are invalid."
+    return(list(status = "error", message = msg, warnings = warnings))
   }
   if (any(roe_path < ke)) {
-    warnings <- c(warnings, "部分年度 ROE < Ke：剩餘收益將為負（價值減損）。")
+    warnings <- c(warnings, if (exists("ui_str", mode = "function")) ui_str("ri_warn_roe_lt_ke", locale) else "Some years have ROE < Ke: residual income will be negative (value impairment).")
   }
 
   df <- data.frame(
@@ -221,7 +225,7 @@ ri_module_shell_ui <- function(id) {
         column(
           12,
           ynow_calc_reset_row(
-            ynow_calc_btn(ns("btn_calc_ri"), "試算 RI"),
+            ynow_calc_btn(ns("btn_calc_ri"), ui_i18n("btn_calc_ri")),
             ynow_reset_defaults_btn(ns("btn_reset_ri_params"))
           ),
           tags$p(
@@ -260,10 +264,10 @@ ri_module_shell_ui <- function(id) {
     ),
     tabPanel(
       "RI Settings", icon = icon("cogs"),
-      h4(tags$b("每股帳面淨值 (B0) 估算區")),
+      h4(tags$b(ui_i18n("ri_b0_title"))),
       fluidRow(
         div(
-          "B0 = 普通股股東權益 (Common Equity) ÷ 流通在外股數 (Shares Outstanding)",
+          ui_i18n("ri_b0_formula"),
           style = paste(
             "font-size: 15px; font-weight: bold; color: #2C3E50; text-align: center;",
             "margin-bottom: 12px; padding: 10px; background-color: #F8F9F9;",
@@ -272,40 +276,40 @@ ri_module_shell_ui <- function(id) {
         )
       ),
       fluidRow(
-        column(4, numericInput(ns("b0"), "期初每股帳面淨值 B0", value = NA, step = 0.5)),
+        column(4, numericInput(ns("b0"), ui_i18n("ri_b0_label"), value = NA, step = 0.5)),
         column(
           8, br(),
           actionButton(
-            ns("btn_sync_b0"), "從財報帶入",
+            ns("btn_sync_b0"), ui_i18n("ri_sync_b0"),
             icon = icon("sync"), class = "btn-sm",
             style = "background-color: #1a1a1a; color: white; border: none; padding: 8px 15px; font-weight: bold; border-radius: 5px; margin-top: 5px;"
           )
         )
       ),
       hr(style = "border-top: 1px solid #BDC3C7;"),
-      h4(tags$b("模型參數假設")),
+      h4(tags$b(ui_i18n("ri_params_title"))),
       fluidRow(
-        column(4, numericInput(ns("ri_years"), "預測期 (Years)", value = n0, min = 1, max = 15, step = 1)),
-        column(4, numericInput(ns("ri_ke"), "股東權益成本 Ke (%)", value = APP_DEFAULTS$ddm_ke %||% 8.0, step = 0.1)),
-        column(4, numericInput(ns("ri_g"), "終值永續成長率 g (%)", value = APP_DEFAULTS$sgr %||% 2.0, step = 0.1))
+        column(4, numericInput(ns("ri_years"), ui_i18n("ri_years_label"), value = n0, min = 1, max = 15, step = 1)),
+        column(4, numericInput(ns("ri_ke"), ui_i18n("ri_ke_label"), value = APP_DEFAULTS$ddm_ke %||% 8.0, step = 0.1)),
+        column(4, numericInput(ns("ri_g"), ui_i18n("ri_g_label"), value = APP_DEFAULTS$sgr %||% 2.0, step = 0.1))
       ),
       fluidRow(
-        column(6, numericInput(ns("ri_roe"), "起始／預期 ROE (%)", value = roe0, step = 0.1)),
-        column(6, numericInput(ns("ri_payout"), "預期現金配息率 Payout (%)", value = APP_DEFAULTS$ri_payout %||% 40.0, step = 1))
+        column(6, numericInput(ns("ri_roe"), ui_i18n("ri_roe_label"), value = roe0, step = 0.1)),
+        column(6, numericInput(ns("ri_payout"), ui_i18n("ri_payout_label"), value = APP_DEFAULTS$ri_payout %||% 40.0, step = 1))
       ),
       uiOutput(ns("ui_ri_param_sources")),
       hr(style = "border-top: 1px solid #BDC3C7;"),
-      h4(tags$b("ROE 預測方法")),
+      h4(tags$b(ui_i18n("ri_roe_method_title"))),
       fluidRow(
         column(
           6,
           selectInput(
-            ns("roe_method"), "ROE 預測方法",
+            ns("roe_method"), ui_i18n("ri_roe_method_label"),
             choices = c(
-              "固定 ROE（Constant）" = "constant",
-              "線性淡化（Linear Fade）" = "linear",
-              "產業收斂（Industry Fade）" = "industry",
-              "自訂向量（Custom）" = "custom"
+              "Constant ROE" = "constant",
+              "Linear fade" = "linear",
+              "Industry fade" = "industry",
+              "Custom vector" = "custom"
             ),
             selected = APP_DEFAULTS$roe_method %||% "constant"
           )
@@ -318,17 +322,17 @@ ri_module_shell_ui <- function(id) {
         condition = sprintf("input['%s'] == 'linear'", ns("roe_method")),
         fluidRow(
           column(4, numericInput(
-            ns("roe_terminal"), "終值 ROE (%)",
+            ns("roe_terminal"), ui_i18n("ri_roe_terminal"),
             value = max(5, roe0 - 8), step = 0.1
           )),
-          column(8, helpText("由起始 ROE 線性淡化至終值 ROE，年數＝預測期。"))
+          column(8, helpText(ui_i18n("ri_roe_linear_help")))
         )
       ),
       conditionalPanel(
         condition = sprintf("input['%s'] == 'industry'", ns("roe_method")),
         fluidRow(
-          column(4, numericInput(ns("roe_industry"), "產業平均 ROE (%)", value = 12, step = 0.1)),
-          column(8, helpText("由起始 ROE 線性收斂至產業平均。產業切換時會覆寫此值。"))
+          column(4, numericInput(ns("roe_industry"), ui_i18n("ri_roe_industry_label"), value = 12, step = 0.1)),
+          column(8, helpText(ui_i18n("ri_roe_industry_help")))
         )
       ),
       conditionalPanel(
@@ -338,10 +342,10 @@ ri_module_shell_ui <- function(id) {
             12,
             textInput(
               ns("roe_custom_txt"),
-              "自訂 ROE 向量（%，逗號分隔）",
+              ui_i18n("ri_roe_custom_label"),
               value = paste(round(rep(roe0, n0), 1), collapse = ", ")
             ),
-            helpText("例：31, 29, 27, 25, 23 — 長度不足會沿用最後一值；過長會截斷。")
+            helpText(ui_i18n("ri_roe_custom_help"))
           )
         )
       ),
@@ -386,7 +390,7 @@ ri_module_body_ui <- function(id) {
       )
     ),
     .model_param_sensitivity_box(
-      "RI 公式參數：每股估值貢獻與敏感度",
+      ui_i18n("ri_formula_contrib_title"),
       ns("param_sensitivity_table")
     )
   )
@@ -423,6 +427,24 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
     .loc <- function() {
       tryCatch(normalize_ui_locale(ui_locale()), error = function(e) "zh-TW")
     }
+    observeEvent(ui_locale(), {
+      loc <- .loc()
+      sel <- isolate(input$roe_method) %||% (APP_DEFAULTS$roe_method %||% "constant")
+      updateSelectInput(
+        session, "roe_method",
+        label = ui_str("ri_roe_method_label", loc),
+        choices = stats::setNames(
+          c("constant", "linear", "industry", "custom"),
+          c(
+            ui_str("ri_roe_constant", loc),
+            ui_str("ri_roe_linear", loc),
+            ui_str("ri_roe_industry", loc),
+            ui_str("ri_roe_custom", loc)
+          )
+        ),
+        selected = sel
+      )
+    }, ignoreInit = FALSE)
 
     industry_roe_pct <- reactive({
       v <- .industry_roe_pct(industry_choice())
@@ -447,7 +469,8 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
         market_cap = mcap,
         ticker = tk,
         quote_currency = q_ccy,
-        financial_currency = f_ccy
+        financial_currency = f_ccy,
+        locale = .loc()
       )
       if (shares_auto_adjust_method(sh$method) && is.finite(sh$shares) && sh$shares > 0) {
         return(list(shares = sh$shares, method = sh$method))
@@ -531,11 +554,11 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
     output$ui_ri_param_sources <- renderUI({
       tags$ul(
         style = "margin: 4px 0 0 0; padding-left: 18px; color: #555; font-size: 12px;",
-        tags$li(tags$b("B0："), "資產負債表 Common Equity ÷ 流通股數（ADR／雙重股權以市值÷股價約當）"),
-        tags$li(tags$b("ROE："), "損益表 Net Income ÷ Common Equity"),
-        tags$li(tags$b("Payout："), "現金流量表 Cash Dividends Paid ÷ Net Income（無股利則 0）"),
-        tags$li(tags$b("Ke："), "中央股權成本（WACC／CAPM 之 rₑ；勾選採用估算時跟 CAPM）"),
-        tags$li(tags$b("g："), "基礎設定 終值永續成長率 SGR")
+        tags$li(tags$b("B0: "), ui_str("ri_src_b0", .loc())),
+        tags$li(tags$b("ROE: "), ui_str("ri_src_roe", .loc())),
+        tags$li(tags$b("Payout: "), ui_str("ri_src_payout", .loc())),
+        tags$li(tags$b("Ke: "), ui_str("ri_src_ke", .loc())),
+        tags$li(tags$b("g: "), ui_str("ri_src_g", .loc()))
       )
     })
 
@@ -547,18 +570,18 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
       payout <- suppressWarnings(as.numeric(input$ri_payout)[1])
       tags$div(
         style = "margin: 0 0 10px 0; padding: 8px 10px; background: #f8f9fa; border-radius: 6px; font-size: 12px; color: #444;",
-        tags$b("參數資料來源（已套用）"),
+        tags$b(ui_str("ri_source_applied", .loc())),
         tags$ul(
           style = "margin: 4px 0 0 0; padding-left: 18px;",
-          tags$li(sprintf("B0＝%s（Common Equity／股數）",
+          tags$li(sprintf(ui_str("ri_source_b0", .loc()),
                           if (is.finite(b0)) sprintf("%.2f", b0) else "N/A")),
-          tags$li(sprintf("Ke＝%s%%（中央 CAPM／WACC rₑ）",
+          tags$li(sprintf(ui_str("ri_source_ke", .loc()),
                           if (is.finite(ke)) sprintf("%.2f", ke) else "N/A")),
-          tags$li(sprintf("g＝%s%%（SGR）",
+          tags$li(sprintf(ui_str("ri_source_g", .loc()),
                           if (is.finite(g)) sprintf("%.2f", g) else "N/A")),
-          tags$li(sprintf("ROE＝%s%%（NI／Equity）",
+          tags$li(sprintf(ui_str("ri_source_roe", .loc()),
                           if (is.finite(roe)) sprintf("%.2f", roe) else "N/A")),
-          tags$li(sprintf("Payout＝%s%%（Cash Dividends Paid／NI）",
+          tags$li(sprintf(ui_str("ri_source_payout", .loc()),
                           if (is.finite(payout)) sprintf("%.2f", payout) else "N/A"))
         )
       )
@@ -583,12 +606,12 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
         )
         if (is.finite(calc_b0)) {
           updateNumericInput(session, "b0", value = round(calc_b0, 2))
-          showNotification(paste0("✅ 已成功從資產負債表更新 B0 為 $", round(calc_b0, 2)), type = "message")
+          showNotification(gsub("{val}", paste0(money_prefix(quote_currency()), round(calc_b0, 2)), ui_str("ri_b0_updated", .loc()), fixed = TRUE), type = "message")
         } else {
-          showNotification("⚠️ 無法對齊匯率／ADR 股數，B0 未更新", type = "error")
+          showNotification(ui_str("ri_b0_fx_fail", .loc()), type = "error")
         }
       } else {
-        showNotification("⚠️ 無法從目前財報讀取完整 B0 所需欄位", type = "error")
+        showNotification(ui_str("ri_b0_fields_fail", .loc()), type = "error")
       }
     })
 
@@ -628,7 +651,7 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
           }
         }
       }, error = function(e) invisible(NULL))
-      showNotification("🔁 RI 參數已回復預設", type = "message")
+      showNotification(ui_str("ri_reset", .loc()), type = "message")
     })
 
     observeEvent(global_re(), {
@@ -659,12 +682,9 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
     output$ui_roe_method_params <- renderUI({
       method <- input$roe_method %||% "constant"
       if (identical(method, "industry")) {
-        helpText(sprintf(
-          "預設＝目前所選產業 ROE 估計（中位 %.1f%%）；可手動覆寫。由起始 ROE 線性收斂至產業平均。",
-          industry_roe_pct()
-        ))
+        helpText(gsub("{pct}", sprintf("%.1f", industry_roe_pct()), ui_str("ri_ind_roe_help", .loc()), fixed = TRUE))
       } else if (identical(method, "constant")) {
-        helpText("固定：各年 ROE 皆等於「起始／預期 ROE」。")
+        helpText(ui_str("ri_const_roe_help", .loc()))
       } else {
         NULL
       }
@@ -689,7 +709,7 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
       if (!length(path)) return(NULL)
       tags$div(
         style = "margin-top: 8px; font-size: 13px; color: #34495e;",
-        tags$b("ROE 路徑 (%): "),
+        tags$b(paste0(ui_str("ri_roe_path", .loc()), " ")),
         paste(sprintf("%.1f", path), collapse = " → ")
       )
     })
@@ -767,7 +787,7 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
             div(
               style = "margin-bottom:10px;padding:12px;background:#fdf2f2;border-left:5px solid #d9534f;border-radius:4px;color:#a94442;font-weight:600;",
               icon("fire"), " ",
-              "終值（Terminal Value）佔比過高。請考慮降低永續成長率或拉長預測期。"
+              ui_str("ri_tv_high", .loc())
             )
           ))
         } else if (res$tv_ratio > 0.70) {
@@ -775,7 +795,7 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
             div(
               style = "margin-bottom:10px;padding:12px;background:#fff8e6;border-left:5px solid #f0ad4e;border-radius:4px;color:#8a6d3b;font-weight:600;",
               icon("exclamation-triangle"), " ",
-              "終值貢獻超過總估值 70%。模型對 Ke 與永續成長率高度敏感。"
+              ui_str("ri_tv_sens", .loc())
             )
           ))
         }
@@ -850,22 +870,22 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
       else "#8e44ad"
 
       tagList(
-        h4(tags$b("剩餘收益拆解"), style = "margin: 8px 0 4px 0;"),
+        h4(tags$b(ui_str("ri_breakdown_title", .loc())), style = "margin: 8px 0 4px 0;"),
         div(
           style = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:stretch;",
-          card("帳面淨值 B0", paste0(money_prefix(quote_currency()), sprintf("%.2f", res$b0))),
-          card("預測期 RI（現值）", paste0(money_prefix(quote_currency()), sprintf("%.2f", res$pv_ri)),
+          card(ui_str("ri_card_b0", .loc()), paste0(money_prefix(quote_currency()), sprintf("%.2f", res$b0))),
+          card(ui_str("ri_card_pv_ri", .loc()), paste0(money_prefix(quote_currency()), sprintf("%.2f", res$pv_ri)),
                accent = if (res$pv_ri >= 0) "#27ae60" else "#c0392b"),
-          card("終值（現值）", paste0(money_prefix(quote_currency()), sprintf("%.2f", res$pv_terminal)),
+          card(ui_str("ri_card_pv_tv", .loc()), paste0(money_prefix(quote_currency()), sprintf("%.2f", res$pv_terminal)),
                accent = "#8e44ad"),
-          card("內在價值", paste0(money_prefix(quote_currency()), sprintf("%.2f", res$intrinsic)),
+          card(ui_str("ri_card_iv", .loc()), paste0(money_prefix(quote_currency()), sprintf("%.2f", res$intrinsic)),
                accent = "#1abc9c", bg = "#e8f8f5"),
-          card("終值佔比", tv_pct, accent = tv_col,
+          card(ui_str("ri_card_tv_share", .loc()), tv_pct, accent = tv_col,
                sub = "PV_Terminal / Intrinsic")
         ),
         p(
           style = "font-size:12px;color:#7f8c8d;margin-top:4px;",
-          "內在價值 = B0 + PV(預測期 RI) + PV(終值 RI)"
+          ui_str("ri_iv_identity", .loc())
         )
       )
     })
@@ -873,10 +893,10 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
     # ----- Waterfall -----
     output$plt_ri_waterfall <- renderPlotly({
       res <- ri_calc()
-      validate(need(identical(res$status, "success"), "調整參數後顯示瀑布圖"))
+      validate(need(identical(res$status, "success"), ui_str("ri_waterfall_need", .loc())))
 
       # Plotly waterfall: measure relative/total
-      x <- c("帳面淨值 B0", "預測期 RI", "終值 RI", "內在價值")
+      x <- c(ui_str("ri_wf_b0", .loc()), ui_str("ri_wf_ri", .loc()), ui_str("ri_wf_tv", .loc()), ui_str("ri_wf_iv", .loc()))
       measure <- c("absolute", "relative", "relative", "total")
       y <- c(res$b0, res$pv_ri, res$pv_terminal, res$intrinsic)
       text <- sprintf("$%.2f", y)
@@ -894,8 +914,8 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
         totals = list(marker = list(color = "#1abc9c"))
       ) %>%
         layout(
-          title = list(text = "RI 估值瀑布圖", font = list(size = 14)),
-          yaxis = list(title = paste0(money_label(), "／股"), zeroline = TRUE),
+          title = list(text = ui_str("ri_wf_title", .loc()), font = list(size = 14)),
+          yaxis = list(title = gsub("{ccy}", money_label(), ui_str("ri_wf_y", .loc()), fixed = TRUE), zeroline = TRUE),
           xaxis = list(title = ""),
           margin = list(t = 50, b = 80)
         )
@@ -910,24 +930,27 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
       df$Intrinsic_Path <- res$b0 + df$Cum_PV_RI
 
       ggplot(df, aes(x = as.factor(Year))) +
-        geom_bar(aes(y = Intrinsic_Path, fill = "B0 + 累計 PV(Forecast RI)"),
+        geom_bar(aes(y = Intrinsic_Path, fill = ui_str("ri_traj_fill", .loc())),
                  stat = "identity", alpha = 0.7) +
         geom_hline(yintercept = res$b0, linetype = "dashed", color = "#34495e", linewidth = 1.1) +
         geom_hline(yintercept = res$intrinsic, linetype = "dotted", color = "#1abc9c", linewidth = 1) +
         geom_point(aes(y = Intrinsic_Path), size = 3, color = "#2980b9") +
         geom_line(aes(y = Intrinsic_Path, group = 1), color = "#2980b9", linewidth = 1) +
-        scale_fill_manual(name = "", values = c("B0 + 累計 PV(Forecast RI)" = "#aed6f1")) +
+        scale_fill_manual(name = "", values = stats::setNames("#aed6f1", ui_str("ri_traj_fill", .loc()))) +
         scale_y_continuous(labels = label_chart_number(prefix = money_prefix(quote_currency()))) +
         theme_minimal(base_size = 13) +
-        labs(x = "預測年份", y = paste0("每股價值 (", money_label(), ")"),
-             caption = sprintf("虛線＝B0；點線＝完整內在價值（含 Terminal）%s%.2f", money_prefix(quote_currency()), res$intrinsic)) +
+        labs(
+          x = ui_str("ri_traj_x", .loc()),
+          y = gsub("{ccy}", money_label(), ui_str("ri_traj_y", .loc()), fixed = TRUE),
+          caption = gsub("{px}", paste0(money_prefix(quote_currency()), sprintf("%.2f", res$intrinsic)), ui_str("ri_traj_caption", .loc()), fixed = TRUE)
+        ) +
         theme(legend.position = "bottom")
     })
 
     # ----- Forecast detail DT -----
     output$tbl_ri_details <- DT::renderDataTable({
       res <- ri_calc()
-      validate(need(identical(res$status, "success"), "尚無有效預測表"))
+      validate(need(identical(res$status, "success"), ui_str("ri_need_table", .loc())))
       df <- res$df
       out <- data.frame(
         Year = df$Year,
@@ -956,7 +979,7 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
     # ----- Sensitivity matrix -----
     .ri_sens_grid <- reactive({
       res0 <- ri_calc()
-      validate(need(identical(res0$status, "success") || !is.null(input$b0), "需先有 B0／參數"))
+      validate(need(identical(res0$status, "success") || !is.null(input$b0), ui_str("ri_need_b0", .loc())))
 
       g_grid <- c(0.02, 0.03, 0.04, 0.05, 0.06)
       ke_grid <- c(0.08, 0.09, 0.10, 0.11, 0.12)
@@ -1127,9 +1150,11 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
         )
       }
       v0 <- .v()
+      loc <- .loc()
+      ps <- function(key) ui_str(key, loc)
       validate(need(
         is.finite(v0),
-        "基準公式尚未就緒：請確認 Ke、g（且 Ke > g）與 ROE 路徑。"
+        ps("ri_sens_need")
       ))
       .rel <- function(x, sign = -1) .param_rel_shock(x, sign = sign, shock = shock_pct)
       b0_show <- if (is.finite(b0)) b0 else 1
@@ -1139,63 +1164,71 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
 
       rows <- list(
         .param_sensitivity_infl_row(
-          "期初帳面 B0", b0_show, b0_unit, v0,
+          ps("ri_sens_b0"), b0_show, b0_unit, v0,
           .v(b0u = 1 - shock_pct), .v(b0u = 1 + shock_pct),
-          "V ∝ B0 ⇒ |ε|=1（公式；與帳面金額／股價無關）"
+          ps("ri_sens_note_b0"),
+          locale = loc
         )
       )
       if (.param_sensitivity_rel_ok(ke0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "股權成本 Ke", ke0, "%", v0,
+          ps("ri_sens_ke"), ke0, "%", v0,
           .v(ke_pct = .rel(ke0, -1)), .v(ke_pct = .rel(ke0, +1)),
-          "公式：折現率（取決於 Ke、g、n、ROE、配息）"
+          ps("ri_sens_note_ke"),
+          locale = loc
         )
       }
       if (.param_sensitivity_rel_ok(g0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "終值成長率 g", g0, "%", v0,
+          ps("ri_sens_g"), g0, "%", v0,
           .v(g_pct = .rel(g0, -1)), .v(g_pct = .rel(g0, +1)),
-          "Gordon 終值：ε 取決於 Ke 與 g（與 B0 金額無關）"
+          ps("ri_sens_note_g"),
+          locale = loc
         )
       }
       if (!identical(method, "custom") && .param_sensitivity_rel_ok(roe0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "起始 ROE", roe0, "%", v0,
+          ps("ri_sens_roe"), roe0, "%", v0,
           .v(path = .path(roe_pct = .rel(roe0, -1))),
           .v(path = .path(roe_pct = .rel(roe0, +1))),
-          "公式：剩餘收益驅動"
+          ps("ri_sens_note_roe"),
+          locale = loc
         )
       }
       if (identical(method, "linear") && .param_sensitivity_rel_ok(term0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "終端 ROE", term0, "%", v0,
+          ps("ri_sens_roe_term"), term0, "%", v0,
           .v(path = .path(term_pct = .rel(term0, -1))),
           .v(path = .path(term_pct = .rel(term0, +1))),
-          "公式：線性 ROE 路徑終點"
+          ps("ri_sens_note_roe_term"),
+          locale = loc
         )
       }
       if (identical(method, "industry") && .param_sensitivity_rel_ok(ind0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "產業 ROE", ind0, "%", v0,
+          ps("ri_sens_roe_ind"), ind0, "%", v0,
           .v(path = .path(ind_pct = .rel(ind0, -1))),
           .v(path = .path(ind_pct = .rel(ind0, +1))),
-          "公式：產業收斂 ROE 路徑終點"
+          ps("ri_sens_note_roe_ind"),
+          locale = loc
         )
       }
       if (.param_sensitivity_rel_ok(pay0)) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "配息率 Payout", pay0, "%", v0,
+          ps("ri_sens_payout"), pay0, "%", v0,
           .v(payout_pct = .rel(pay0, -1)), .v(payout_pct = .rel(pay0, +1)),
-          "公式：影響 BV 複利"
+          ps("ri_sens_note_payout"),
+          locale = loc
         )
       }
       if (identical(method, "custom") && length(custom_vec) >= 1L &&
           any(vapply(custom_vec, .param_sensitivity_rel_ok, logical(1)))) {
         rows[[length(rows) + 1]] <- .param_sensitivity_infl_row(
-          "自訂 ROE 路徑", "整體", "", v0,
+          ps("ri_sens_roe_custom"), ps("ri_sens_custom_all"), "", v0,
           .v(path = custom_vec * (1 - shock_pct)),
           .v(path = custom_vec * (1 + shock_pct)),
-          "公式：整條自訂 ROE 路徑相對 ±1%"
+          ps("ri_sens_note_custom"),
+          locale = loc
         )
       }
       if (isTRUE(use_estimated_re())) {
@@ -1204,15 +1237,16 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
         rm0 <- suppressWarnings(as.numeric(capm_rm())[1])
         capm_rows <- .param_sensitivity_capm_ke_rows(
           v0, function(ke_pct) .v(ke_pct = ke_pct),
-          rf0, beta0, rm0, shock = shock_pct
+          rf0, beta0, rm0, shock = shock_pct, locale = loc
         )
         if (length(capm_rows)) rows <- c(rows, capm_rows)
       }
       rows[[length(rows) + 1]] <- .param_sensitivity_infl_row_xy(
-        "預測年數 n", n0_i, "n", v0,
+        ps("ri_sens_n"), n0_i, "n", v0,
         .v(n = n_dn), .v(n = n_up),
         n0_i, n_dn, n_up,
-        "公式：明確預測期長度（±1 年換算成 1% 等價）"
+        ps("ri_sens_note_n"),
+        locale = loc
       )
       .param_sensitivity_sort_by_abs_eps(do.call(rbind, rows))
     }, striped = TRUE, hover = TRUE, bordered = TRUE, spacing = "s", width = "100%")

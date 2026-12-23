@@ -107,7 +107,7 @@
       class = "control-label",
       id = "lab_im_methods-label",
       `for` = "lab_im_methods",
-      tags$span(id = "ynow_lab_im_methods_label", "模型")
+      tags$span(id = "ynow_lab_im_methods_label", "Models")
     ),
     tags$div(
       class = "ynow-lab-im-methods-groups",
@@ -116,7 +116,7 @@
         tags$span(
           id = "ynow_lab_im_methods_abs_label",
           class = "ynow-lab-im-methods-group-label",
-          "絕對"
+          "Absolute"
         ),
         tags$div(class = "shiny-options-group", mk_group(abs_keys))
       ),
@@ -125,7 +125,7 @@
         tags$span(
           id = "ynow_lab_im_methods_rel_label",
           class = "ynow-lab-im-methods-group-label",
-          "相對"
+          "Relative"
         ),
         tags$div(class = "shiny-options-group", mk_group(rel_keys))
       )
@@ -326,7 +326,7 @@ source("ynow_cookie_notice_ui.R", local = TRUE, encoding = "UTF-8")
       class = "ynow-focus-metric-swatch ynow-focus-metric-swatch--legend",
       `aria-hidden` = "true"
     ),
-    tags$span(id = "ynow_kpi_legend_focus", "藤蔓 · 本財報屬性關鍵指標")
+    tags$span(id = "ynow_kpi_legend_focus", "Vine · Financial-report attribute key metric")
   )
 }
 
@@ -339,23 +339,23 @@ source("ynow_cookie_notice_ui.R", local = TRUE, encoding = "UTF-8")
       tags$div(
         class = "ynow-ann-chip ynow-kpi-legend-chip",
         tags$span(class = "ynow-ann-swatch", style = "background:#3c8dbc;"),
-        tags$span(id = "ynow_kpi_legend_blue", "藍 · 優於同業 (Better)")
+        tags$span(id = "ynow_kpi_legend_blue", "Blue · Better")
       ),
       tags$div(
         class = "ynow-ann-chip ynow-kpi-legend-chip",
         tags$span(class = "ynow-ann-swatch", style = "background:#dd4b39;"),
-        tags$span(id = "ynow_kpi_legend_red", "紅 · 劣於同業 (Worse)")
+        tags$span(id = "ynow_kpi_legend_red", "Red · Worse")
       ),
       tags$div(
         class = "ynow-ann-chip ynow-kpi-legend-chip",
         tags$span(class = "ynow-ann-swatch", style = "background:#222;"),
-        tags$span(id = "ynow_kpi_legend_black", "黑 · 與同業一致 (In band)")
+        tags$span(id = "ynow_kpi_legend_black", "Black · In band")
       ),
       tags$div(
         class = "ynow-ann-chip ynow-kpi-legend-chip",
         tags$span(class = "ynow-ann-swatch",
                   style = "background:#fff; border:1px solid #999;"),
-        tags$span(id = "ynow_kpi_legend_white", "白 · 無法比較／N/A")
+        tags$span(id = "ynow_kpi_legend_white", "White · N/A")
       )
     )
   )
@@ -432,33 +432,33 @@ ddm_ke_bridge_settings_ui <- function(width = 6) {
 rd_estimate_settings_ui <- function(width = 6) {
   box(
     width = width,
-    h4("估算 rᵈ", id = "ynow_rd_box_title"),
+    h4("Estimate rᵈ", id = "ynow_rd_box_title"),
     numericInput(
-      "rd_interest_expense", "利息費用",
+      "rd_interest_expense", "Interest Expense",
       value = NA_real_, min = 0, step = 1
     ),
     uiOutput("rd_interest_source_note"),
     numericInput(
-      "rd_interest_bearing_debt", "有息負債",
+      "rd_interest_bearing_debt", "Interest-bearing Debt",
       value = NA_real_, min = 0, step = 1
     ),
     uiOutput("rd_debt_source_note"),
     fluidRow(
       column(6, numericInput(
-        "wacc_rd_min", "估算 rᵈ 下限 (%)",
+        "wacc_rd_min", "Estimated rᵈ floor (%)",
         value = APP_DEFAULTS$wacc_rd_min, min = 0, step = 0.1
       )),
       column(6, numericInput(
-        "wacc_rd_max", "估算 rᵈ 上限 (%)",
+        "wacc_rd_max", "Estimated rᵈ ceiling (%)",
         value = APP_DEFAULTS$wacc_rd_max, min = 0, step = 0.1
       ))
     ),
     checkboxInput(
       "use_estimated_rd",
-      tags$span(id = "ynow_use_estimated_rd_label", "採用估算 rᵈ（利息／有息負債）"),
+      tags$span(id = "ynow_use_estimated_rd_label", "Use estimated rᵈ (Interest / Interest-bearing Debt)"),
       value = isTRUE(APP_DEFAULTS$use_est_rd)
     ),
-    actionButton("calc_rd", "估算 rᵈ", class = "btn-primary"),
+    actionButton("calc_rd", "Estimate rᵈ", class = "btn-primary"),
     tags$br(), htmlOutput("rd_result")
   )
 }
@@ -1202,7 +1202,7 @@ beta_rolling_section_ui <- function() {
       tags$span(
         class = "ynow-ms-dims__title",
         id = "ynow_ms_dims_title",
-        "考慮維度"
+        "Consideration dimensions"
       )
     ),
     tags$div(
@@ -1473,25 +1473,25 @@ beta_rolling_section_ui <- function() {
   box(
     title = tagList(
       icon("link"),
-      tags$span(id = "ynow_shared_bridge_title", "模型共用參數")
+      tags$span(id = "ynow_shared_bridge_title", "Shared model parameters")
     ),
     width = 12, status = "primary", solidHeader = TRUE,
     tags$p(
       id = "ynow_shared_bridge_help",
       class = "help-block",
       paste0(
-        "Cash、Total Debt、股數、總營收與其他權益請求權請只在這裡填一次。",
-        "需要這些數字的模型——DCF、WACC 權重、Enterprise Multiples、P/S、SOTP——都會讀這裡。",
-        "終值 g 與 Ke 仍在 SGR 與 CAPM 調整。",
-        "SOTP 部門營收、股利 g、近端營收成長各自設定。",
-        "USD/TWD 匯率由系統自動擷取。"
+        "Enter Cash, Total Debt, Shares, total Revenue, and Other equity claims here once. ",
+        "Models that need them — DCF, WACC weights, Enterprise Multiples, P/S, and SOTP — all read from this box. ",
+        "Terminal g and Ke still come from SGR and CAPM. ",
+        "SOTP segment revenue, dividend g, and near-term revenue growth keep their own controls. ",
+        "USD/TWD FX is fetched automatically."
       )
     ),
     fluidRow(
       column(3, numericInput("bridge_cash", "Cash", value = NA, step = 1)),
       column(3, numericInput("bridge_debt", "Total Debt", value = NA, step = 1)),
-      column(3, numericInput("bridge_shares", "股數", value = NA, step = 1)),
-      column(3, numericInput("bridge_revenue", "總營收", value = NA, step = 1)),
+      column(3, numericInput("bridge_shares", "Shares", value = NA, step = 1)),
+      column(3, numericInput("bridge_revenue", "Total Revenue", value = NA, step = 1)),
       column(12, numericInput("bridge_other_claims", ui_i18n("param_other_claims_label"), value = NA, step = 1))
     ),
     tags$button(
@@ -1499,7 +1499,7 @@ beta_rolling_section_ui <- function() {
       type = "button",
       class = "btn btn-default action-button btn-sm",
       icon("sync"),
-      tags$span(id = "ynow_shared_bridge_reset", "從財報帶入")
+      tags$span(id = "ynow_shared_bridge_reset", "Fill from statements")
     )
   )
   )
@@ -1535,26 +1535,26 @@ beta_rolling_section_ui <- function() {
         fluidRow(
           column(
             width = 6,
-            tags$h5(tags$b(id = "ynow_sgr_method_title", "終值永續成長率 (SGR) 評價方法")),
+            tags$h5(tags$b(id = "ynow_sgr_method_title", "Terminal growth (SGR) method")),
             selectInput(
               "perpetual_g_method",
               NULL,
               choices = c(
-                "總體經濟錨定（Macro）" = "macro",
-                "基本面公式（Fundamental／SGR）" = "fundamental",
-                "產業生命週期（Lifecycle）" = "lifecycle"
+                "Macroeconomic Anchoring (Macro)" = "macro",
+                "Fundamental formula (SGR)" = "fundamental",
+                "Industry Lifecycle" = "lifecycle"
               ),
               selected = APP_DEFAULTS$perpetual_g_method
             )
           ),
           column(
             width = 6,
-            tags$h5(tags$b(id = "ynow_lifecycle_stage_title", "生命週期檔位")),
+            tags$h5(tags$b(id = "ynow_lifecycle_stage_title", "Lifecycle stage")),
             selectInput(
               "lifecycle_stage",
               NULL,
               choices = c(
-                "自動偵測" = "auto",
+                "Auto-detect" = "auto",
                 "High Growth" = "HIGH_GROWTH",
                 "Growth-to-Mature" = "GROWTH_TO_MATURE",
                 "Mature Growth" = "MATURE_GROWTH",
@@ -1567,25 +1567,25 @@ beta_rolling_section_ui <- function() {
             ),
             helpText(
               id = "ynow_lifecycle_stage_help",
-              "Auto-detect 依多因子評分；手動選擇不會被覆寫。選項不含固定終值 g。"
+              "Auto-detect uses multi-factor scoring. Manual selection is kept. Labels do not embed a fixed Terminal Growth Rate."
             )
           )
         ),
         helpText(
           id = "ynow_sgr_method_help",
-          "Macro：採用即時擷取的市場 10 年期公債 Rf（美股 Yahoo ^TNX；台股櫃買 TPEx 公債殖利率曲線 10 年期；失敗則最近成功值，再失敗才工程 fallback 並標明）。",
-          "Fundamental：Retention×ROE（僅適合成熟穩健企業）。",
-          "Lifecycle：以經濟錨定估計終值 g，生命週期檔位不寫入固定百分比。"
+          "Macro: uses the live scraped market 10Y Treasury Rf (US: Yahoo ^TNX; TW: TPEx government-bond curve 10Y; on failure, last successful value; engineering fallback only as last resort, clearly labeled). ",
+          "Fundamental: Retention×ROE (mature, stable firms only). ",
+          "Lifecycle: economic-anchor terminal g; the stage does not write a fixed percentage."
         ),
         uiOutput("txt_perpetual_g_method_suggest"),
         uiOutput("txt_lifecycle_classification"),
-        tags$h5(tags$b("估計依據")),
+        tags$h5(tags$b(id = "ynow_sgr_reason_title", "Estimate basis")),
         uiOutput("txt_perpetual_g_reason"),
         uiOutput("txt_sgr_identity"),
         tags$hr(style = "margin: 12px 0;"),
         numericInput(
           "sgr",
-          "自訂 SGR (%)",
+          "Custom SGR (%)",
           value = APP_DEFAULTS$sgr
         )
       )
@@ -1708,7 +1708,7 @@ beta_rolling_section_ui <- function() {
       tags$div(
         class = "help-block ynow-loc-zh",
         style = "margin:12px 0 0 0; font-size:12px; line-height:1.55; color:#737373;",
-        tags$p(style = "margin:0 0 4px 0; font-weight:600; color:#555;", "複核方式"),
+        tags$p(style = "margin:0 0 4px 0; font-weight:600; color:#555;", "How to verify"),
         tags$ul(
           style = "margin:0; padding-left:1.25em;",
           tags$li("「｜ε｜」由估值公式在目前模型參數（WACC／Ke、終值 g、n、We／Wd、配息、FCF 佔比等）上評估，與個股價格、股數、現金／負債規模無關；兩檔股票只要公式參數相同，｜ε｜與排序即相同。"),
@@ -1783,9 +1783,9 @@ beta_rolling_section_ui <- function() {
         as.character(locale)[1]
       }
     } else {
-      "zh-TW"
+      "en"
     }
-  }, error = function(e) "zh-TW")
+  }, error = function(e) "en")
 
   tagList(
   # Industry mcap-weighted upside board (auto; above Candidate truncate)
@@ -1802,34 +1802,26 @@ beta_rolling_section_ui <- function() {
                     tags$h4(
                       id = "ynow_lab_im_ind_mcap_title",
                       style = "margin:0; font-size:15px; font-weight:600;",
-                      "產業市值加權漲幅"
+                      "Industry mcap-weighted upside"
                     ),
                     tags$span(
                       id = "ynow_lab_im_ind_mcap_badge",
                       style = "font-size:11px; color:#888;",
-                      "預設排名"
+                      "Default ranking"
                     )
                   ),
                   actionButton(
                     "lab_im_refresh_ind_mcap",
-                    tags$span(id = "ynow_lab_im_refresh_ind_mcap_label", "更新排名"),
+                    tags$span(id = "ynow_lab_im_refresh_ind_mcap_label", "Refresh ranking"),
                     icon = icon("sync"),
                     class = "btn-default btn-sm ynow-lab-im-refresh-ind-mcap",
-                    title = paste0(
-                      "重新評估並計算全部產業鏈的市值加權年化估值漲幅排名；",
-                      "完成後寫入預設快照，供之後開啟時直接顯示。"
-                    )
+                    title = "Re-evaluate and recompute mcap-weighted annualized upside for every industry chain; saves the result as the default snapshot for later sessions."
                   )
                 ),
                 tags$div(
                   id = "ynow_lab_im_ind_mcap_help",
                   style = "color:#888; font-size:12px; line-height:1.45; margin:0 0 8px 0;",
-                  paste0(
-                    "顯示全部產業鏈（半導體／科技／金融…），排序用獨立抽樣評估樣本的 ",
-                    "Σ(市值×年化估值漲幅)/Σ(市值)；總市值／檔數＝該產業鏈全宇宙個股（非搜尋 Top-N）。",
-                    "排除未對應。與候選截斷、概念股、宇宙檔數 N、產業／模型篩選、品質門檻無關。",
-                    "開啟時先顯示預設快照；閒置後才背景重算。按「更新排名」可立即手動重算並寫入預設快照。"
-                  )
+                  "Lists every industry chain (Semiconductors / Technology / Financials …) sorted by Σ(market cap × annualized upside) / Σ(market cap) among independently sampled names. Total market cap / Names = all tickers in that chain (full universe, not Search Top-N). Unmapped is excluded. Independent of Candidate truncate, concepts, universe N, industry filters, models, and quality gates. Opening Stock Prospecting shows the default snapshot first; a background all-chains refresh runs after Ranking paint. Refresh ranking rebuilds and saves the default snapshot now."
                 ),
                 uiOutput("lab_im_ind_mcap_status"),
                 tags$div(
@@ -1839,10 +1831,7 @@ beta_rolling_section_ui <- function() {
                     id = "ynow_lab_im_ind_mcap_treemap_legend",
                     class = "ynow-lab-im-ind-mcap-treemap-legend",
                     style = "color:#888; font-size:11.5px; line-height:1.4; margin:0 0 6px 0;",
-                    paste0(
-                      "面積＝產業鏈總市值；顏色＝市值加權年化估值漲幅（美股漲綠／台股漲紅）。",
-                      "字級依｜漲幅｜絕對值放大（與區塊面積無關，文字可溢出顯示）。納入全部產業鏈。"
-                    )
+                    "Area = industry-chain total market cap; color = mcap-weighted annualized valuation upside (US: green up / red down; TW: red up / green down). Label size scales with |upside| (independent of block area; text may overflow). Includes every industry chain."
                   ),
                   plotlyOutput("lab_im_ind_mcap_treemap", height = "320px")
                 ),
@@ -1865,8 +1854,8 @@ beta_rolling_section_ui <- function() {
                   width = 4,
                   selectInput(
                     "lab_im_pool_rank",
-                    tags$span(id = "ynow_lab_im_pool_rank_label", "候選截斷邏輯"),
-                    choices = lab_im_pool_rank_choices(),
+                    tags$span(id = "ynow_lab_im_pool_rank_label", "Candidate truncate rule"),
+                    choices = lab_im_pool_rank_choices(.bc_loc),
                     selected = APP_DEFAULTS$lab_im_pool_rank,
                     width = "100%"
                   )
@@ -1876,14 +1865,14 @@ beta_rolling_section_ui <- function() {
                   class = "col-sm-4",
                   selectizeInput(
                     "lab_im_concepts",
-                    tags$span(id = "ynow_lab_im_concepts_label", "概念股群"),
+                    tags$span(id = "ynow_lab_im_concepts_label", "Concept groups"),
                     choices = lab_concept_group_choices(.bc_mm, .bc_loc),
                     selected = APP_DEFAULTS$lab_im_concepts,
                     multiple = TRUE,
                     options = list(
                       placeholder = tryCatch(
                         ui_str("lab_im_concepts_placeholder", .bc_loc),
-                        error = function(e) "依目前市場（美股／台股）選擇一或多個概念股群…"
+                        error = function(e) "Select US or TW concept groups for the active market…"
                       ),
                       plugins = list("remove_button")
                     ),
@@ -1894,8 +1883,8 @@ beta_rolling_section_ui <- function() {
                   width = 4,
                   selectInput(
                     "lab_im_max_n",
-                    tags$span(id = "ynow_lab_im_max_n_label", "宇宙檔數（N）"),
-                    choices = lab_im_max_n_select_choices(),
+                    tags$span(id = "ynow_lab_im_max_n_label", "Universe size (N)"),
+                    choices = lab_im_max_n_select_choices(.bc_loc),
                     selected = APP_DEFAULTS$lab_im_max_n,
                     width = "100%"
                   ),
@@ -1903,7 +1892,7 @@ beta_rolling_section_ui <- function() {
                     condition = "input.lab_im_max_n == 'custom'",
                     numericInput(
                       "lab_im_max_n_custom",
-                      tags$span(id = "ynow_lab_im_max_n_custom_label", "自訂檔數"),
+                      tags$span(id = "ynow_lab_im_max_n_custom_label", "Custom count"),
                       value = 25,
                       min = 1,
                       max = 500,
@@ -1921,7 +1910,7 @@ beta_rolling_section_ui <- function() {
             width = "auto",
 
             tabPanel(
-              title = "排行",
+              title = "Rankings",
               value = "im_filters",
               icon = icon("trophy"),
               uiOutput("lab_im_bluechip_blurb"),
@@ -1934,11 +1923,11 @@ beta_rolling_section_ui <- function() {
                     style = "margin:0 0 10px 0;",
                     radioButtons(
                       "lab_im_lb_mode",
-                      tags$span(id = "ynow_lab_im_lb_mode_label", "排行視角"),
+                      tags$span(id = "ynow_lab_im_lb_mode_label", "Ranking view"),
                       choiceNames = list(
-                        tags$span(id = "ynow_lab_im_lb_mode_overall", "整體前十名"),
-                        tags$span(id = "ynow_lab_im_lb_mode_by_ind", "選定產業前十名"),
-                        tags$span(id = "ynow_lab_im_lb_mode_undervalued", "價值低估前十名")
+                        tags$span(id = "ynow_lab_im_lb_mode_overall", "Overall Top 10"),
+                        tags$span(id = "ynow_lab_im_lb_mode_by_ind", "Top 10 in selected industries"),
+                        tags$span(id = "ynow_lab_im_lb_mode_undervalued", "Most undervalued Top 10")
                       ),
                       choiceValues = list("overall", "by_industry", "undervalued"),
                       selected = {
@@ -1950,13 +1939,7 @@ beta_rolling_section_ui <- function() {
                     tags$div(
                       id = "ynow_lab_im_lb_scope_help",
                       style = "color:#888; font-size:12px; line-height:1.45; margin:-4px 0 8px 0;",
-                      paste0(
-                        "整體前十名：跨本次已評估產業依年化估值漲幅取 Top 10，並顯示產業欄。",
-                        "選定產業前十名：所選產業內單一 Top 10；產業內排名自該產業第 1 名起算（非跨產業流水號）。",
-                        "價值低估前十名：跨產業依推薦主模型合理價相對市價的總潛在漲幅（非年化）由大到小；只列仍被低估者。",
-                        "產業市值加權漲幅（全部產業鏈）在上方獨立區塊（預設快照優先；閒置後背景重算，或按「更新排名」）。",
-                        "前十名只從合格者取最多 10 檔；合格不足 10 時不會湊滿。"
-                      )
+                      "Overall Top 10: across industries from this evaluation run, by annualized valuation appreciation (Industry column shown). Top 10 in selected industries: one Top 10 within chosen industries; Industry rank starts at 1 within each industry (not a cross-industry serial). Most undervalued Top 10: across industries, by total valuation gap (primary-model FV vs price, not annualized); only names still undervalued (gap > 0). Industry mcap-weighted upside (all industry chains) lives in the dedicated board above Candidate truncate (default snapshot first; background refresh after Ranking paint; press Refresh ranking for a manual rebuild). Top 10 takes at most 10 qualified names; shortfalls are not padded."
                     )
                   ),
                   uiOutput("lab_im_leader_note"),
@@ -1969,22 +1952,19 @@ beta_rolling_section_ui <- function() {
                   width = 12, status = "primary", solidHeader = TRUE,
                   title = tags$div(
                     class = "ynow-lab-im-query-title-row",
-                    tags$span(id = "ynow_lab_im_query_title", "查詢條件"),
+                    tags$span(id = "ynow_lab_im_query_title", "Query filters"),
                     tags$div(
                       class = "ynow-lab-im-query-title-right",
                       tags$div(
                         class = "ynow-lab-im-boards ynow-tw-only",
-                        title = paste0(
-                          "複選上市／上櫃／興櫃；預設上市＋上櫃。",
-                          "興櫃資料覆蓋較不穩，勾選後才納入績優評估池。"
-                        ),
+                        title = "Multi-select TWSE / TPEx / ESB. Default: TWSE + TPEx. ESB coverage is less stable—include it only when checked.",
                         checkboxGroupInput(
                           "lab_im_boards",
-                          tags$span(id = "ynow_lab_im_boards_label", "板別"),
+                          tags$span(id = "ynow_lab_im_boards_label", "Listing board"),
                           choiceNames = list(
-                            tags$span(id = "ynow_lab_im_board_twse", "上市"),
-                            tags$span(id = "ynow_lab_im_board_tpex", "上櫃"),
-                            tags$span(id = "ynow_lab_im_board_esb", "興櫃")
+                            tags$span(id = "ynow_lab_im_board_twse", "TWSE (listed)"),
+                            tags$span(id = "ynow_lab_im_board_tpex", "TPEx (OTC)"),
+                            tags$span(id = "ynow_lab_im_board_esb", "ESB (emerging)")
                           ),
                           choiceValues = list("TWSE", "TPEX", "ESB"),
                           selected = APP_DEFAULTS$lab_im_boards,
@@ -1993,12 +1973,12 @@ beta_rolling_section_ui <- function() {
                         tags$span(
                           id = "ynow_lab_im_boards_hint",
                           class = "ynow-lab-im-quality-hint ynow-lab-im-header-hint",
-                          "複選上市／上櫃／興櫃；預設上市＋上櫃。興櫃資料覆蓋較不穩，勾選後才納入績優評估池。"
+                          "Multi-select TWSE / TPEx / ESB. Default: TWSE + TPEx. ESB coverage is less stable—include it only when checked."
                         )
                       ),
                       tags$div(
                         class = "ynow-lab-im-us-listed ynow-us-only",
-                        title = "美股績優池僅含主要上市（Nasdaq／NYSE／NYSE American）。",
+                        title = "Blue Chip US pool is primary listings only (Nasdaq / NYSE / NYSE American).",
                         tags$div(
                           class = "checkbox",
                           tags$label(
@@ -2008,25 +1988,21 @@ beta_rolling_section_ui <- function() {
                               checked = "checked",
                               disabled = "disabled"
                             ),
-                            tags$span(id = "ynow_lab_im_us_listed_label", "上市")
+                            tags$span(id = "ynow_lab_im_us_listed_label", "Listed")
                           )
                         ),
                         tags$span(
                           id = "ynow_lab_im_us_listed_hint",
                           class = "ynow-lab-im-quality-hint ynow-lab-im-header-hint",
-                          "美股績優池僅含主要上市（Nasdaq／NYSE／NYSE American）。"
+                          "Blue Chip US pool is primary listings only (Nasdaq / NYSE / NYSE American)."
                         )
                       ),
                       actionButton(
                         "lab_im_refresh_universe",
-                        tags$span(id = "ynow_lab_im_refresh_label", "更新名單"),
+                        tags$span(id = "ynow_lab_im_refresh_label", "Refresh list"),
                         icon = icon("sync"),
                         class = "btn-default btn-sm ynow-lab-im-refresh-in-title",
-                        title = paste0(
-                          "重新擷取目前市場的成分／上市／上櫃／興櫃名單，",
-                          "並為目前篩選池寫入盈餘品質、Piotroski F-Score 與財報警訊數。",
-                          "24 小時內已更新的代號沿用既有快照。"
-                        )
+                        title = "Re-fetch the current market listing universe, then write earnings quality, Piotroski F-Score, and FS alert counts for the current filter pool. Names updated within 24 hours are kept."
                       )
                     )
                   ),
@@ -2055,16 +2031,16 @@ beta_rolling_section_ui <- function() {
                     `aria-hidden` = "true",
                     shinyWidgets::pickerInput(
                       "lab_im_chains",
-                      tags$span(id = "ynow_lab_im_chains_label", "產業鏈"),
-                      choices = lab_industry_chain_picker_choices(),
-                      selected = unname(lab_industry_chain_picker_choices()),
+                      tags$span(id = "ynow_lab_im_chains_label", "Industry chain"),
+                      choices = lab_industry_chain_picker_choices(.bc_loc),
+                      selected = unname(lab_industry_chain_picker_choices(.bc_loc)),
                       multiple = TRUE,
                       width = "100%",
                       options = shinyWidgets::pickerOptions(
                         actionsBox = TRUE,
                         liveSearch = TRUE,
                         selectedTextFormat = "count > 2",
-                        noneSelectedText = "全部產業鏈",
+                        noneSelectedText = "All industry chains",
                         size = 10,
                         container = "body",
                         dropupAuto = TRUE
@@ -2073,16 +2049,16 @@ beta_rolling_section_ui <- function() {
                     tags$span(id = "ynow_lab_im_chains_hint", class = "ynow-lab-im-quality-hint", " "),
                     shinyWidgets::pickerInput(
                       "lab_im_industries",
-                      tags$span(id = "ynow_lab_im_industries_label", "子產業"),
-                      choices = lab_industry_sub_picker_choices(),
-                      selected = unname(lab_industry_sub_picker_choices()),
+                      tags$span(id = "ynow_lab_im_industries_label", "Sub-industry"),
+                      choices = lab_industry_sub_picker_choices(locale = .bc_loc),
+                      selected = unname(lab_industry_sub_picker_choices(locale = .bc_loc)),
                       multiple = TRUE,
                       width = "100%",
                       options = shinyWidgets::pickerOptions(
                         actionsBox = TRUE,
                         liveSearch = TRUE,
                         selectedTextFormat = "count > 2",
-                        noneSelectedText = "全部子產業",
+                        noneSelectedText = "All sub-industries",
                         size = 10,
                         container = "body",
                         dropupAuto = TRUE
@@ -2096,22 +2072,22 @@ beta_rolling_section_ui <- function() {
                     ),
                     checkboxInput(
                       "lab_im_eq_only",
-                      tags$span("盈餘品質"),
+                      tags$span("Earnings quality"),
                       value = isTRUE(APP_DEFAULTS$lab_im_eq_only)
                     ),
                     checkboxInput(
                       "lab_im_gate_only",
-                      tags$span("Piotroski 高門檻"),
+                      tags$span("Piotroski high gate"),
                       value = isTRUE(APP_DEFAULTS$lab_im_gate_only)
                     ),
                     checkboxInput(
                       "lab_im_no_alert",
-                      tags$span("無財報警訊"),
+                      tags$span("No FS alerts"),
                       value = isTRUE(APP_DEFAULTS$lab_im_no_alert)
                     ),
                     checkboxInput(
                       "lab_im_include_adr",
-                      tags$span("含 ADR"),
+                      tags$span("Include ADRs"),
                       value = isTRUE(APP_DEFAULTS$lab_im_include_adr)
                     )
                   ),
@@ -2124,22 +2100,22 @@ beta_rolling_section_ui <- function() {
                   tags$div(
                     class = "ynow-lab-im-actions",
                     actionButton(
-                      "lab_im_run_fscore", "搜尋績優股",
+                      "lab_im_run_fscore", "Search Blue Chips",
                       icon = icon("chart-line"),
                       class = "btn-success",
-                      title = "Piotroski 高門檻（F-Score≥7）＋年化估值漲幅排序"
+                      title = "Piotroski high gate (F-Score≥7) + rank by annualized valuation appreciation"
                     ),
                     downloadButton(
-                      "lab_im_download_report", "下載本頁報告",
+                      "lab_im_download_report", "Download page report",
                       icon = icon("download"),
                       class = "btn btn-default",
-                      title = "下載目前篩選、摘要與明細（不必重新評估）"
+                      title = "Download current filters, summary, and detail (no re-evaluation)"
                     )
                   ),
                   tags$p(
                     id = "ynow_lab_im_eval_hint",
                     style = "margin-top:10px; color:#888; font-size:12px;",
-                    "提示：評估需逐檔抓 Yahoo 財報與估值，檔數愈多愈久。"
+                    "Tip: evaluation fetches Yahoo statements and valuation per name — larger N takes longer."
                   )
                 )
               ),
@@ -2147,27 +2123,23 @@ beta_rolling_section_ui <- function() {
               tags$div(
                 id = "ynow_lab_im_eq_explain",
                 class = "ynow-lab-im-eq-explain ynow-lite-only",
-                tags$b(id = "ynow_lab_im_eq_explain_title", "盈餘品質："),
+                tags$b(id = "ynow_lab_im_eq_explain_title", "Earnings quality:"),
                 tags$span(
                   id = "ynow_lab_im_eq_explain_body",
-                  paste0(
-                    "勾選後，排行榜只列通過盈餘品質檢核者（OCF 與營運獲利交叉比對，",
-                    "協助排除現金流與帳面獲利落差過大的標的）；預設不勾選則不過濾。",
-                    "合格不足 N 時不湊滿。"
-                  )
+                  "When checked, the leaderboard keeps only names that pass earnings-quality checks (OCF vs operating earnings — helps flag cash-flow vs reported-profit gaps). Leave unchecked (default) to skip that filter. Shortfalls are not padded to N."
                 )
               ),
               # Detail table at bottom of Rankings (Detail sub-tab removed)
               tags$hr(style = "margin: 18px 0 12px 0; border-color: #e5e8eb;"),
               p(
                 id = "ynow_lab_im_detail_intro",
-                "本次已評估檔的明細（按年化估值漲幅排序）。宇宙檔數（N）＝分析後最終顯示上限：候選截斷與評分後，最多顯示 N 檔合格列；條件不足時不湊滿。"
+                "Detail of names evaluated this run (sorted by annualized valuation appreciation). Universe size (N) is the post-analysis display cap: after Candidate truncate and Yahoo scoring, at most N qualified names are shown; shortfalls are not padded."
               ),
               tags$p(
                 id = "ynow_lab_im_detail_virt_hint",
                 class = "ynow-lab-im-detail-virt-hint",
                 style = "margin:0 0 10px 0; color:#888; font-size:12px;",
-                "明細列數較多時（例如 N＝500／全部）每次只顯示 25 筆，畫面外的列不會留在行動裝置 DOM 中。"
+                "Large Detail lists (e.g. N = 500 / All) page 25 rows at a time so off-screen rows are not kept in the mobile DOM."
               ),
               fluidRow(
                 box(
@@ -2176,7 +2148,7 @@ beta_rolling_section_ui <- function() {
                   collapsed = TRUE,
                   title = tags$span(
                     id = "ynow_lab_im_detail_box_title",
-                    "明細（按年化估值漲幅排序）"
+                    "Detail (sorted by annualized valuation appreciation)"
                   ),
                   DT::dataTableOutput("lab_im_table") %>% shinycssloaders::withSpinner()
                 )
@@ -2185,7 +2157,7 @@ beta_rolling_section_ui <- function() {
 
             # Clustering + Custom Screen: nested lazy hosts (mount on subtab select).
             tabPanel(
-              title = "分群",
+              title = "Clustering",
               value = "im_cluster",
               icon = icon("project-diagram"),
               tags$div(
@@ -2201,7 +2173,7 @@ beta_rolling_section_ui <- function() {
             ),
 
             tabPanel(
-              title = "自訂選股",
+              title = "Custom Screen",
               value = "im_screener",
               icon = icon("filter"),
               tags$div(
@@ -2227,16 +2199,13 @@ beta_rolling_section_ui <- function() {
       class = "ynow-lab-cluster-intro",
       tags$p(
         id = "ynow_lab_cluster_blurb",
-        paste0(
-          "研究用分群 Lab：僅以比率／成長率做 K-Means（不把金額放入模型），",
-          "降低公司規模對距離的干擾。語意標籤為描述性啟發式，非買進／賣出訊號。"
-        )
+        "Research Clustering Lab: choose K-Means on ratio/growth features only (no dollar amounts), so firm size does not dominate distance, or group by levered equity Beta (β_L). K-Means: Winsorize (1%/99%) → standardize → cluster. Beta mode (level): K=3 equal-count quantiles on β_L (rolling 24-mo OLS when monthly returns are available; else Yahoo Summary \"Beta (5Y Monthly)\"). Fixed = as-of members looking back; dynamic = re-rank each month. Not unlevered βᵤ; not a tradable backtest. Labels are descriptive heuristics, not buy/sell signals."
       ),
       tags$div(
         class = "ynow-lab-cluster-intro-footer",
         tags$p(
           id = "ynow_lab_cluster_disclaimer",
-          "僅供研究／教育，非投資建議，亦非買進訊號。"
+          "Research / education only — not investment advice or a buy signal."
         ),
         tags$div(
           class = "ynow-lab-cluster-focus-run",
@@ -2255,7 +2224,7 @@ beta_rolling_section_ui <- function() {
             class = "ynow-lab-cluster-run-wrap",
             actionButton(
               "lab_cluster_run",
-              tags$span(id = "ynow_lab_cluster_run_label", "執行分群"),
+              tags$span(id = "ynow_lab_cluster_run_label", "Run clustering"),
               icon = icon("object-ungroup"),
               class = "btn-success"
             )
@@ -2270,13 +2239,13 @@ beta_rolling_section_ui <- function() {
         width = 3,
         selectInput(
           "lab_cluster_mode",
-          tags$span(id = "ynow_lab_cluster_mode_label", "分群模式"),
+          tags$span(id = "ynow_lab_cluster_mode_label", "Grouping mode"),
           choices = if (exists("lab_cluster_mode_choices", mode = "function")) {
-            lab_cluster_mode_choices("zh-TW")
+            lab_cluster_mode_choices("en")
           } else {
             c(
-              "K-Means（比率／成長率）" = "kmeans",
-              "依 Beta（槓桿股權 β_L）" = "beta"
+              "K-Means (ratios / growth)" = "kmeans",
+              "By Beta (levered equity β_L)" = "beta"
             )
           },
           selected = {
@@ -2292,7 +2261,7 @@ beta_rolling_section_ui <- function() {
           condition = "input.lab_cluster_mode != 'beta'",
           numericInput(
             "lab_cluster_k",
-            tags$span(id = "ynow_lab_cluster_k_label", "群數（k）"),
+            tags$span(id = "ynow_lab_cluster_k_label", "Clusters (k)"),
             value = APP_DEFAULTS$lab_cluster_k, min = 2, max = 8, step = 1, width = "100%"
           )
         )
@@ -2303,9 +2272,9 @@ beta_rolling_section_ui <- function() {
           condition = "input.lab_cluster_mode != 'beta'",
           selectInput(
             "lab_cluster_x",
-            tags$span(id = "ynow_lab_cluster_x_label", "散點 X"),
+            tags$span(id = "ynow_lab_cluster_x_label", "Scatter X"),
             choices = if (exists("lab_cluster_axis_choices", mode = "function")) {
-              lab_cluster_axis_choices("zh-TW")
+              lab_cluster_axis_choices("en")
             } else {
               c(
                 "ROE" = "ROE",
@@ -2315,7 +2284,7 @@ beta_rolling_section_ui <- function() {
                 "Debt Ratio" = "Debt_Ratio",
                 "Trailing P/E" = "PE_Ratio",
                 "P/B" = "PB_Ratio",
-                "Beta（槓桿 β_L）" = "Beta"
+                "Beta (levered β_L)" = "Beta"
               )
             },
             selected = APP_DEFAULTS$lab_cluster_x,
@@ -2326,13 +2295,13 @@ beta_rolling_section_ui <- function() {
           condition = "input.lab_cluster_mode == 'beta'",
           selectInput(
             "lab_cluster_beta_membership",
-            tags$span(id = "ynow_lab_cluster_beta_membership_label", "群組成員"),
+            tags$span(id = "ynow_lab_cluster_beta_membership_label", "Group membership"),
             choices = if (exists("lab_cluster_beta_membership_choices", mode = "function")) {
-              lab_cluster_beta_membership_choices("zh-TW")
+              lab_cluster_beta_membership_choices("en")
             } else {
               c(
-                "固定群組（截止月）" = "fixed",
-                "逐期重分（當期分位）" = "dynamic"
+                "Fixed groups (as-of month)" = "fixed",
+                "Rebucket each period" = "dynamic"
               )
             },
             selected = {
@@ -2349,9 +2318,9 @@ beta_rolling_section_ui <- function() {
           condition = "input.lab_cluster_mode != 'beta'",
           selectInput(
             "lab_cluster_y",
-            tags$span(id = "ynow_lab_cluster_y_label", "散點 Y"),
+            tags$span(id = "ynow_lab_cluster_y_label", "Scatter Y"),
             choices = if (exists("lab_cluster_axis_choices", mode = "function")) {
-              lab_cluster_axis_choices("zh-TW")
+              lab_cluster_axis_choices("en")
             } else {
               c(
                 "ROE" = "ROE",
@@ -2361,7 +2330,7 @@ beta_rolling_section_ui <- function() {
                 "Debt Ratio" = "Debt_Ratio",
                 "Trailing P/E" = "PE_Ratio",
                 "P/B" = "PB_Ratio",
-                "Beta（槓桿 β_L）" = "Beta"
+                "Beta (levered β_L)" = "Beta"
               )
             },
             selected = APP_DEFAULTS$lab_cluster_y,
@@ -2372,7 +2341,7 @@ beta_rolling_section_ui <- function() {
           condition = "input.lab_cluster_mode == 'beta'",
           checkboxInput(
             "lab_cluster_beta_show_iqr",
-            tags$span(id = "ynow_lab_cluster_beta_show_iqr_label", "顯示 Q25–Q75 帶狀"),
+            tags$span(id = "ynow_lab_cluster_beta_show_iqr_label", "Show Q25–Q75 band"),
             value = isTRUE(APP_DEFAULTS$lab_cluster_beta_show_iqr)
           )
         )
@@ -2386,13 +2355,7 @@ beta_rolling_section_ui <- function() {
           tags$p(
             id = "ynow_lab_cluster_beta_bins_help",
             style = "color:#666; font-size:12px; margin-top:-4px;",
-            paste0(
-              "Beta 模式（level）：K=3 等人數分位（低／中／高），非絕對切點。",
-              "分群星團圖把通過「候選截斷邏輯」與「宇宙檔數（N）」的標的畫成點，並以低／中／高 β_L 著色。",
-              "此模式隱藏同群雷達圖，星團圖改為整列寬度。",
-              "優先以 24 個月月報酬 OLS 估計槓桿 β_L；若月報酬不足則退回 Yahoo Summary「Beta（五年月資料）」。",
-              "固定群組＝截止月成員；逐期重分＝每月重排後再取截止標籤。非去槓桿 βᵤ，亦非可交易回測。"
-            )
+            "Beta mode (level): K=3 equal-count quantiles (low / mid / high) — not absolute cutpoints. Cluster map plots each name that passed the Candidate truncate rule and Universe size (N) as a point colored by those three β_L classes. Same-cluster radar is hidden and the map uses the full row. Prefers 24-month monthly OLS levered β_L; falls back to Yahoo Summary \"Beta (5Y Monthly)\" when monthly returns are thin. Fixed membership labels the as-of cohort; dynamic re-ranks each month before that as-of label. Not unlevered βᵤ; not a tradable backtest."
           )
         )
       )
@@ -2400,33 +2363,27 @@ beta_rolling_section_ui <- function() {
     tags$p(
       id = "ynow_lab_cluster_hint",
       style = "color:#888; font-size:12px;",
-      paste0(
-        "沿用「排行」頁目前的產業／模型篩選（若有）。",
-        "流程：宇宙池先依「候選截斷邏輯」全市排序／篩選（市值／概念股／近一年漲幅／隨機），",
-        "再依所選「宇宙檔數（N）」作分群分析（非固定預設檔數）。",
-        "Search 代號與雷達焦點代號（若有填寫）一律強制納入宇宙（N）；雷達焦點無預設代號。",
-        "擷取 Yahoo 比率特徵；若 Yahoo 受限則改用內建離線快照。"
-      )
+      "Uses the same industry/model filters as Rankings when set. Shared controls above BLUE CHIP: first apply Candidate truncate rule to the full filtered universe (market cap sort / concept filter / 1Y return / random), then analyze the selected Universe size (N) names — not a fixed default count. The Search ticker and the Radar focus ticker (when entered) are always force-included in Universe (N); radar focus has no default symbol. Fetches Yahoo ratios (and Summary β_L for Beta mode) with a bundled offline snapshot fallback when Yahoo is blocked (snapshot covers S&P 500 + TW listings; other US primary names use live Yahoo when available)."
     ),
     tags$div(
       id = "ynow_lab_cluster_charts",
       class = "row ynow-lab-cluster-charts",
       box(
         width = 7, status = "primary", solidHeader = TRUE,
-        title = tags$span(id = "ynow_lab_cluster_map_title", "分群星團圖"),
+        title = tags$span(id = "ynow_lab_cluster_map_title", "Cluster map"),
         # renderUI destroys plotlyOutput when idle (empty plotly leaves stale widgets)
         uiOutput("lab_cluster_scatter_ui")
       ),
       box(
         width = 5, status = "info", solidHeader = TRUE,
-        title = tags$span(id = "ynow_lab_cluster_radar_title", "同群雷達圖"),
+        title = tags$span(id = "ynow_lab_cluster_radar_title", "Peer radar"),
         uiOutput("lab_cluster_radar_ui")
       )
     ),
     fluidRow(
       box(
         width = 12, status = "primary", solidHeader = TRUE,
-        title = tags$span(id = "ynow_lab_cluster_table_title", "分群結果"),
+        title = tags$span(id = "ynow_lab_cluster_table_title", "Cluster assignments"),
         uiOutput("lab_cluster_table_ui")
       )
     )
@@ -2647,7 +2604,7 @@ beta_rolling_section_ui <- function() {
                         NULL,
                         start = Sys.Date() - 365 * 3,
                         end = Sys.Date(),
-                        language = "zh-TW"
+                        language = "en"
                       )
                     )
                   ),
@@ -2947,7 +2904,7 @@ beta_rolling_section_ui <- function() {
                         NULL,
                         start = Sys.Date() - 365,
                         end = Sys.Date(),
-                        language = "zh-TW"
+                        language = "en"
                       )
                     )
                   )
@@ -3795,8 +3752,7 @@ beta_rolling_section_ui <- function() {
                            tags$p(
                              id = "ynow_ann_fscore_crossref",
                              style = "margin-top:10px; font-size:12px; color:#888;",
-                             "提示：資產週轉率、OCF／淨利無同業區間時固定為白；",
-                             "現金品質另可對照 YNOW／F-Score 品質檢核中的盈餘品質項。"
+                             "Tip: asset turnover and OCF / net income stay uncolored without a peer band; cash quality can also be read against the YNOW F-Score quality screen (earnings-quality item)."
                            )
                          )
                        )
@@ -4296,38 +4252,38 @@ tabPanel(
                         width = 6,
                         radioButtons(
                           "mod_ddm-ddm_mode",
-                          "選擇 DDM 估值模型：",
+                          "Select DDM model:",
                           choices = list(
-                            "Gordon 永續成長 (GGM)" = "gordon",
-                            "SPM 永續和 (Sum of Perpetuities)" = "spm",
-                            "二階段成長法 (Two-Stage Model)" = "two_stage"
+                            "Gordon Growth (GGM)" = "gordon",
+                            "SPM (Sum of Perpetuities)" = "spm",
+                            "Two-Stage Growth" = "two_stage"
                           ),
                           selected = APP_DEFAULTS$ddm_mode
                         ),
                         tags$p(
                           id = "ynow_ddm_mode_help",
                           class = "help-block",
-                          "Gordon (GGM)：V0 = D1/(r−g)。SPM：定額股利永續 + 保留盈餘成長（V0 = E·g/r² + D/r）。二階段：g1 後接 Gordon 終值 Pn。折現率 r = Ke（CAPM）。"
+                          "Gordon (GGM): V0 = D1/(r−g). SPM: sticky dividend + retention growth (V0 = E·g/r² + D/r). Two-stage: g1 then Gordon terminal Pn. Discount rate r = Ke (CAPM)."
                         )
                       ),
                       column(
                         width = 6,
                         numericInput(
                           "mod_ddm-d0",
-                          "剛配股利 D0",
+                          "Last paid DPS D0",
                           value = APP_DEFAULTS$ddm_d0
                         ),
                         tags$p(
                           id = "ynow_ddm_d0_help",
                           class = "help-block",
-                          "由財報自動帶入：現金股利（現金流量表）÷ 股數；若無則顯示 0。可手動覆寫，或至 D0 以配息率／歷史平均覆寫。SPM 模式下此值為定額永續股利 D。"
+                          "Auto-fill uses an explicitly reported trailing annual DPS. Forward dividends, dividend yield, and total-company dividends are not D0. Missing data stays unavailable. Manual payout and historical-average tools are estimation assumptions. SPM uses the entered perpetual dividend D."
                         ),
                         conditionalPanel(
                           condition = "input['mod_ddm-ddm_mode'] == 'spm'",
                           tags$div(
                             id = "ynow_ddm_spm_tip",
                             style = "margin-top: 8px; padding: 8px 10px; background: #FFF8E7; border-left: 3px solid #E0A800; border-radius: 4px; font-size: 13px;",
-                            tags$b("SPM："), " 請至下方 D0 分頁確認「預估／最新 EPS」；公式使用 E（EPS）與 D（上方股利）。"
+                            tags$b("SPM:"), " SPM needs EPS on the D0 tab (E) and dividend D above."
                           )
                         )
                       )
@@ -4360,7 +4316,7 @@ tabPanel(
                  uiOutput("mod_ddm-ui_ddm_result"),
                  h6(helpText(id = "ynow_ddm_overview_hint", ui_str("ddm_overview_hint", "en"))),
                  ynow_calc_reset_row(
-                   ynow_calc_btn("mod_ddm-btn_calc_ddm", "試算 DDM"),
+                   ynow_calc_btn("mod_ddm-btn_calc_ddm", "Run DDM"),
                    ynow_reset_defaults_btn("mod_ddm-reset_ddm")
                  ),
                  tags$div(style = "margin-top: 10px;", htmlOutput("mod_ddm-vtxt_ddm_setting_details"))
@@ -4385,7 +4341,7 @@ tabPanel(
                  tags$p(
                    id = "ynow_ddm_g_sync_help",
                    class = "help-block",
-                   "勾選時跟隨中央 SGR；取消勾選後可單獨覆寫股利成長率（不必等於 FCFF 終值 g）。二階段時此值即 g₂；SPM 時為公式中的盈餘成長 g。"
+                   "When checked, follows central SGR; uncheck to override dividend growth g (need not equal FCFF terminal g). Two-stage: this is g₂; SPM: earnings growth g in the formula."
                  ),
                  tags$div(style = "margin-top: 12px;", .ddm_two_stage_params_box()),
                  conditionalPanel(
@@ -4395,7 +4351,7 @@ tabPanel(
                      tags$p(
                        id = "ynow_ddm_spm_g_note",
                        class = "help-block",
-                       "SPM 另需 EPS（E）：請至 D0 分頁確認「預估／最新 EPS」。成長 g 常用 ROE×保留率或 ROA×保留率。"
+                       "SPM also needs EPS (E): confirm Estimated/Latest EPS on the D0 tab. Growth g often uses ROE×retention or ROA×retention."
                      )
                    )
                  )
@@ -4410,7 +4366,7 @@ tabPanel(
                  width = 12,
                  div(
                    id = "ynow_ddm_d0_banner",
-                   "D0 = 現金股利（現金流量表）÷ 股數（或 EPS × 配息率）　｜　D1 = D0 × (1 + g)",
+                   "D0 = trailing paid annual DPS in quote units  |  D1 = D0 × (1 + g)",
                    style = "font-size: 18px; font-weight: bold; color: #2C3E50; text-align: center; margin-bottom: 15px; padding: 10px; background-color: #F2F4F4; border-radius: 8px;"
                  )
                ),
@@ -4474,7 +4430,7 @@ tabPanel(
              fluidRow(
                box(
                  width = 12,
-                 h4("Ke 估算", id = "ynow_ddm_ke_box_title"),
+                 h4("Ke Estimate", id = "ynow_ddm_ke_box_title"),
                  fluidRow(
                    column(
                      4,
@@ -4514,7 +4470,7 @@ tabPanel(
                      "when checked, Ke follows CAPM; uncheck to override manually."
                    )
                  ),
-                 actionButton("calc_ddm_ke", "計算 Ke（CAPM）", class = "btn-primary"),
+                 actionButton("calc_ddm_ke", "Calculate Ke (CAPM)", class = "btn-primary"),
                  tags$br(), htmlOutput("ddm_beta_ke_status")
                )
              ),
@@ -4616,7 +4572,7 @@ tabPanel(
                                 plotOutput("plt_dcf_trajectory", height = "420px"),
                                 h6(uiOutput("dcf_chart_help")),
                                 ynow_calc_reset_row(
-                                  ynow_calc_btn("calc", "試算 DCF"),
+                                  ynow_calc_btn("calc", "Run DCF"),
                                   ynow_reset_defaults_btn("reset_dcf")
                                 ),
                                 tags$div(style = "margin-top: 10px;", htmlOutput("vtxt_dcf_setting_details")),
@@ -4678,7 +4634,7 @@ tabPanel(
                          fluidRow(
                            box(
                              width = 12,
-                             h4("WACC 估算", id = "ynow_wacc_box_title"),
+                             h4("WACC Estimate", id = "ynow_wacc_box_title"),
                              fluidRow(
                                column(4, numericInput(
                                  "wacc_re", ui_i18n("wacc_re_label"),
@@ -4702,9 +4658,9 @@ tabPanel(
                              tags$p(
                                id = "ynow_wacc_help",
                                style = "margin:0 0 8px 0;color:#666;font-size:12px;",
-                               "WACC = We×rₑ + Wd×rᵈ×(1−T)。rᵈ 可由下方「估算 rᵈ」以利息費用／有息負債推估（稅前），再於此套用稅盾。"
+                               "WACC = We×rₑ + Wd×rᵈ×(1−T). Pre-tax rᵈ can be estimated below from Interest Expense ÷ Interest-bearing Debt; the tax shield rᵈ×(1−T) is applied in WACC."
                              ),
-                             actionButton("calc_wacc", "計算 WACC", class = "btn-primary"),
+                             actionButton("calc_wacc", "Calculate WACC", class = "btn-primary"),
                              tags$br(), htmlOutput("wacc_result")
                            )
                          ),
@@ -4861,7 +4817,7 @@ ui <- dashboardPage(
           class = "ynow-lang-btn",
           id = "ynow_lang_btn_zh",
           `data-value` = "zh-TW",
-          "繁中"
+          "ZH"
         ),
         tags$button(
           type = "button",
@@ -7032,11 +6988,9 @@ ui <- dashboardPage(
             "border:1px solid #c5d8ea; border-left:4px solid #0C5484; ",
             "border-radius:4px; background:#f3f8fc; font-size:12.5px; line-height:1.5; color:#333;"
           ),
-          tags$b(id = "ynow_explain_core_callout_title", style = "color:#0C5484;", "可解釋性（核心）"),
+          tags$b(id = "ynow_explain_core_callout_title", style = "color:#0C5484;", "Explainability (core)"),
           tags$span(id = "ynow_explain_core_callout_body", paste0(
-            "：每個估值結果旁應能回答「為何是這個合理價」。",
-            "DCF Overview 的 KPI 下方已顯示公式路徑／現值橋接／終值驅動；",
-            "各模型「公式參數貢獻與敏感度」預設收合。完整 Decision Matrix 見基本面評價模型圖表下方（預設收合）。"
+            ": every key Fair Value and Decision Checklist gate should show formula path, inputs, data source, and gate rationale. Smart Analysis, Model Dashboard, and each Fair Value engine (DCF / DDM / RI / P/B / NAV) surface a Why panel under the KPI; Multiples (Reference) and SOTP Meta-Framework also have Why. Decision SOP gate status is elevated into Smart Analysis — not an appendix. Each model's formula-input contribution / sensitivity box is collapsed by default. Full Decision Matrix sits under the Fundamental Valuation Models chart (collapsed by default)."
           ))
         ),
         # Full-mode primary workflow: same Why + gate surface as Smart Analysis
@@ -7045,7 +6999,7 @@ ui <- dashboardPage(
           box(
             title = tagList(
               icon("route"),
-              tags$span(id = "ynow_gs_model_selector_title", "基本面評價模型")
+              tags$span(id = "ynow_gs_model_selector_title", "Fundamental Valuation Models")
             ),
             width = 12, status = "primary", solidHeader = TRUE,
             uiOutput("get_started_model_selector"),
@@ -7090,7 +7044,7 @@ ui <- dashboardPage(
                 tags$div(
                   class = "ynow-ind-overview-title",
                   id = "ynow_ind_overview_title",
-                  "目前產業標準快覽"
+                  "Current industry standard snapshot"
                 ),
                 tags$div(
                   class = "ynow-ind-overview-row",
@@ -7099,7 +7053,7 @@ ui <- dashboardPage(
                     pickerInput(
                       inputId = "industry_choice",
                       label = NULL,
-                      choices = industry_picker_choices(),
+                      choices = industry_picker_choices("en"),
                       selected = APP_DEFAULTS$industry_choice,
                       # container=body: dropdown is portaled out of the picker cell so
                       # data-size menu height cannot create a huge in-flow white gap on mobile.

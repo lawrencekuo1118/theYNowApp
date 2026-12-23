@@ -22,6 +22,7 @@ check <- function(label, cond) {
 
 check("TW mode enables zh-TW FS", isTRUE(should_localize_fs_zh_tw(mode = "TW")))
 check("US mode keeps English FS", isFALSE(should_localize_fs_zh_tw(mode = "US", locale = "en")))
+check("TW + en keeps English FS", isFALSE(should_localize_fs_zh_tw(mode = "TW", locale = "en")))
 check("locale zh-TW enables FS", isTRUE(should_localize_fs_zh_tw(locale = "zh-TW")))
 
 check(
@@ -66,9 +67,12 @@ check("values untouched", isTRUE(all.equal(zh$`近十二個月（TTM）`, c(100,
 en <- localize_financial_df_zh_tw(df, enabled = FALSE)
 check("disabled keeps English", identical(en$Breakdown[1], "Total Revenue"))
 
-ch_tw <- is_metric_choices_for_locale("TW")
+ch_tw <- is_metric_choices_for_locale("zh-TW", "TW")
 check("IS choices values English", identical(unname(ch_tw), c("Total Revenue", "Gross Profit", "EBITDA")))
 check("IS choices labels zh", identical(names(ch_tw)[1], "營業收入總額"))
+ch_tw_en <- is_metric_choices_for_locale("en", "TW")
+check("TW + en IS choices stay English", identical(names(ch_tw_en)[1], "Total Revenue") &&
+        !any(grepl("[\u4e00-\u9fff]", names(ch_tw_en), perl = TRUE)))
 
 check(
   "summary section Price",
@@ -109,6 +113,11 @@ check("thousands unit caption", {
   cap <- fs_thousands_unit_caption("TWD", TRUE)
   is.character(cap) && grepl("仟元", cap) && grepl("新台幣", cap) &&
     is.null(fs_thousands_unit_caption("USD", FALSE))
+})
+check("TW + en thousands caption has no Han", {
+  cap <- fs_thousands_unit_caption("TWD", TRUE, locale = "en")
+  is.character(cap) && grepl("TWD thousands", cap, fixed = TRUE) &&
+    !grepl("[\u4e00-\u9fff]", cap, perl = TRUE)
 })
 
 if (fail > 0L) {

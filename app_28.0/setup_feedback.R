@@ -49,7 +49,8 @@
 
 #' Create a GitHub Issue from the in-app feedback form.
 #' @return list(ok=, html_url=, number=, message=)
-.ynow_create_feedback_issue <- function(title, body, labels = character(0)) {
+.ynow_create_feedback_issue <- function(title, body, labels = character(0), locale = "en") {
+  en <- !identical(as.character(locale)[1], "zh-TW")
   token <- .ynow_feedback_github_token()
   repo <- .ynow_feedback_github_repo()
   if (!nzchar(token)) {
@@ -57,23 +58,34 @@
       ok = FALSE,
       html_url = NA_character_,
       number = NA_integer_,
-      message = paste0(
-        "尚未設定環境變數 YNOW_FEEDBACK_GITHUB_TOKEN（issues:write）。",
-        "無法透過 API 建立 Issue。"
-      )
+      message = if (en) {
+        paste0(
+          "Environment variable YNOW_FEEDBACK_GITHUB_TOKEN (issues:write) is not set. ",
+          "Cannot create an Issue through the API."
+        )
+      } else {
+        paste0(
+          "尚未設定環境變數 YNOW_FEEDBACK_GITHUB_TOKEN（issues:write）。",
+          "無法透過 API 建立 Issue。"
+        )
+      }
     ))
   }
   if (!requireNamespace("httr", quietly = TRUE)) {
     return(list(
       ok = FALSE, html_url = NA_character_, number = NA_integer_,
-      message = "伺服器缺少 httr 套件，無法呼叫 GitHub API。"
+      message = if (en) {
+        "The server is missing the httr package and cannot call the GitHub API."
+      } else {
+        "伺服器缺少 httr 套件，無法呼叫 GitHub API。"
+      }
     ))
   }
   title <- trimws(as.character(title %||% "")[1])
   body <- as.character(body %||% "")[1]
   if (!nzchar(title)) {
     return(list(ok = FALSE, html_url = NA_character_, number = NA_integer_,
-                message = "標題不可空白。"))
+                message = if (en) "Title cannot be blank." else "標題不可空白。"))
   }
   labels <- unique(c("feedback", as.character(labels)))
   labels <- labels[nzchar(labels)]
@@ -98,7 +110,7 @@
   )
   if (inherits(res, "error")) {
     return(list(ok = FALSE, html_url = NA_character_, number = NA_integer_,
-                message = paste0("連線失敗：", conditionMessage(res))))
+                message = paste0(if (en) "Connection failed: " else "連線失敗：", conditionMessage(res))))
   }
   code <- httr::status_code(res)
   parsed <- tryCatch(httr::content(res, as = "parsed", type = "application/json"),

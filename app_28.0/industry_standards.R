@@ -930,7 +930,32 @@ annotation_format_band <- function(industry_key, metric_name, unit = NULL) {
 }
 
 #' 該產業在 industry_standards 中實際定義的 KPI 區間表
-industry_standard_bands_df <- function(industry_key) {
+industry_metric_label <- function(metric, locale = "zh-TW") {
+  m <- as.character(metric %||% "")[1]
+  loc <- if (exists("normalize_ui_locale", mode = "function")) {
+    tryCatch(normalize_ui_locale(locale), error = function(e) "zh-TW")
+  } else {
+    as.character(locale %||% "zh-TW")[1]
+  }
+  key <- switch(
+    m,
+    rev_growth = "ind_metric_rev_growth",
+    gross_profit_margin = "ind_metric_gross_margin",
+    opex_ratio = "ind_metric_opex_ratio",
+    eqt_multiplier = "ind_metric_eqt_multiplier",
+    net_profit_margin = "ind_metric_npm",
+    ""
+  )
+  if (nzchar(key) && exists("ui_str", mode = "function")) {
+    lab <- tryCatch(ui_str(key, loc), error = function(e) "")
+    if (nzchar(lab) && !identical(lab, key)) return(lab)
+  }
+  meta <- INDUSTRY_METRIC_META[[m]]
+  if (!is.null(meta) && !is.null(meta$label)) return(as.character(meta$label)[1])
+  m
+}
+
+industry_standard_bands_df <- function(industry_key, locale = "zh-TW") {
   key <- as.character(industry_key %||% "")[1]
   if (!nzchar(key) || !(key %in% names(industry_standards))) {
     return(data.frame(
@@ -949,7 +974,7 @@ industry_standard_bands_df <- function(industry_key) {
     meta <- INDUSTRY_METRIC_META[[m]]
     data.frame(
       metric = m,
-      label = meta$label,
+      label = industry_metric_label(m, locale = locale),
       band = annotation_format_band(key, m, unit = meta$unit),
       unit = meta$unit,
       stringsAsFactors = FALSE
@@ -1051,12 +1076,12 @@ annotation_stability_df <- function() {
 }
 
 #' 產業標準六格 KPI chips（Dashboard 選單列正下方）
-industry_standard_metric_chips_ui <- function(industry_key) {
+industry_standard_metric_chips_ui <- function(industry_key, locale = "zh-TW") {
   key <- as.character(industry_key %||% "")[1]
   if (!nzchar(key) || !(key %in% names(industry_standards))) {
     return(NULL)
   }
-  bands <- industry_standard_bands_df(key)
+  bands <- industry_standard_bands_df(key, locale = locale)
   if (is.null(bands) || !nrow(bands)) return(NULL)
   chips <- lapply(seq_len(nrow(bands)), function(i) {
     tags$div(
@@ -1091,7 +1116,8 @@ industry_standard_snapshot_ui <- function(industry_key,
                                           profile_id = NULL,
                                           profile_label = NULL,
                                           profile_title = NULL,
-                                          embedded = FALSE) {
+                                          embedded = FALSE,
+                                          locale = "zh-TW") {
   key <- as.character(industry_key %||% "")[1]
   if (!nzchar(key) || !(key %in% names(industry_standards))) {
     empty_el <- tags$div(
@@ -1104,7 +1130,7 @@ industry_standard_snapshot_ui <- function(industry_key,
     )
     return(empty_el)
   }
-  lab <- industry_label(key)
+  lab <- industry_label(key, locale = locale)
   if (!nzchar(as.character(lab %||% "")[1])) lab <- key
   inds <- industry_standards[[key]]
 
@@ -1134,7 +1160,7 @@ industry_standard_snapshot_ui <- function(industry_key,
 
   chips <- NULL
   if (isTRUE(show_chips)) {
-    bands <- industry_standard_bands_df(key)
+    bands <- industry_standard_bands_df(key, locale = locale)
     if (nrow(bands) > 0) {
       chips <- lapply(seq_len(nrow(bands)), function(i) {
         tags$div(

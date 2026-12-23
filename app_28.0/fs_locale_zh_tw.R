@@ -338,10 +338,19 @@ scale_financial_df_thousands_display <- function(df, enabled = TRUE, divisor = 1
   out
 }
 
-#' 台股財報表單位說明（顯示用）
-fs_thousands_unit_caption <- function(session_ccy = NULL, enabled = TRUE) {
+#' 台股財報表單位說明（顯示用）。locale = en 時用英文，避免英文模式出現中文。
+fs_thousands_unit_caption <- function(session_ccy = NULL, enabled = TRUE, locale = "zh-TW") {
   if (!isTRUE(enabled)) return(NULL)
+  loc <- if (exists("normalize_ui_locale", mode = "function")) {
+    tryCatch(normalize_ui_locale(locale), error = function(e) as.character(locale)[1])
+  } else {
+    as.character(locale %||% "zh-TW")[1]
+  }
   ccy <- tryCatch(normalize_ccy(session_ccy), error = function(e) NA_character_)
+  if (identical(loc, "en")) {
+    unit <- if (identical(ccy, "USD")) "USD thousands" else "TWD thousands"
+    return(paste0("Amounts in ", unit, " (except EPS, share counts, tax rates, and similar)."))
+  }
   unit <- if (identical(ccy, "USD")) {
     "美元仟元"
   } else {
@@ -376,7 +385,16 @@ localize_fs_labels_zh_tw <- function(labels) {
 
 #' 是否應對財報顯示套用 zh-TW 科目
 should_localize_fs_zh_tw <- function(mode = NULL, locale = NULL) {
-  if (!is.null(locale) && identical(normalize_ui_locale(locale), "zh-TW")) return(TRUE)
+  if (!is.null(locale)) {
+    loc <- if (exists("normalize_ui_locale", mode = "function")) {
+      normalize_ui_locale(locale)
+    } else {
+      as.character(locale)[1]
+    }
+    # English chrome never localizes statement labels to Chinese, even in TW market.
+    if (identical(loc, "en")) return(FALSE)
+    if (identical(loc, "zh-TW")) return(TRUE)
+  }
   if (!is.null(mode) && identical(normalize_market_mode(mode), "TW")) return(TRUE)
   if (exists("get_market_mode", mode = "function") &&
       identical(normalize_market_mode(get_market_mode()), "TW")) {
@@ -424,13 +442,18 @@ localize_summary_section_zh_tw <- function(section, enabled = TRUE) {
   sec
 }
 
-#' Income Statement 圖表選單：值維持英文（計算用），標籤可 zh-TW
-is_metric_choices_for_locale <- function(locale_or_mode = "en") {
+#' Income Statement 圖表選單：值維持英文（計算用），標籤跟 UI locale
+#' `locale` 為 en 時即使市場是 TW 也維持英文標籤。
+is_metric_choices_for_locale <- function(locale = "en", mode = NULL) {
   en_vals <- c("Total Revenue", "Gross Profit", "EBITDA")
-  use_zh <- should_localize_fs_zh_tw(
-    mode = locale_or_mode,
-    locale = locale_or_mode
-  )
+  # Backward compatible: older callers passed market mode as the only argument.
+  loc <- locale
+  md <- mode
+  if (is.null(md) && toupper(as.character(locale %||% "")[1]) %in% c("TW", "US", "TAIWAN", "USA")) {
+    md <- locale
+    loc <- if (identical(normalize_market_mode(md), "TW")) "zh-TW" else "en"
+  }
+  use_zh <- should_localize_fs_zh_tw(mode = md, locale = loc)
   if (!use_zh) {
     return(stats::setNames(en_vals, en_vals))
   }
