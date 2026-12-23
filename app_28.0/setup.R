@@ -1308,6 +1308,43 @@ extract_nav_components <- function(df_bs, holdco_discount = 0) {
   if (.pb_has_mtm(delta_asset, delta_liability)) "navps" else "adjusted_bvps"
 }
 
+#' Overview KPI spec for the selected Asset-Based sub-model.
+#' One fair-price card, the per-share metric that formula uses, and market / metric.
+.pb_overview_kpis <- function(basis = "bvps", nav_kind = "adjusted_bvps") {
+  b <- as.character(basis %||% "bvps")[1]
+  if (!b %in% c("bvps", "tbvps", "navps")) b <- "bvps"
+  kind <- as.character(nav_kind %||% "adjusted_bvps")[1]
+  if (identical(b, "tbvps")) {
+    return(list(
+      basis = "tbvps",
+      metric_input = "tbvps",
+      fair_key = "pb_vbx_fair_tbvps",
+      metric_key = "pb_tbvps_label",
+      mkt_key = "pb_vbx_mkt_tbvps",
+      metric_icon = "cube"
+    ))
+  }
+  if (identical(b, "navps")) {
+    adj <- !identical(kind, "navps")
+    return(list(
+      basis = "navps",
+      metric_input = "navps",
+      fair_key = if (adj) "pb_vbx_fair_adj" else "pb_vbx_fair_navps",
+      metric_key = if (adj) "pb_vbx_adj_bvps" else "nav_navps_label",
+      mkt_key = if (adj) "pb_vbx_mkt_adj" else "pb_vbx_mkt_navps",
+      metric_icon = "sitemap"
+    ))
+  }
+  list(
+    basis = "bvps",
+    metric_input = "bvps",
+    fair_key = "pb_vbx_fair_bvps",
+    metric_key = "pb_bvps_label",
+    mkt_key = "pb_vbx_mkt_bvps",
+    metric_icon = "book"
+  )
+}
+
 #' BVPS from Common Equity and shares (same currency; quote-aligned after sync).
 .pb_bvps_from_parts <- function(common_equity, shares) {
   eq <- suppressWarnings(as.numeric(common_equity)[1])
