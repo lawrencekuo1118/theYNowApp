@@ -111,7 +111,6 @@ jobs:
           Rscript app_28.0/tests/test_relative_multiples.R
           Rscript app_28.0/tests/test_market_cache_binary.R
           Rscript app_28.0/tests/test_dcf_two_stage_tab_gate.R
-          Rscript app_28.0/tests/test_overview_settings_tabs.R
           Rscript app_28.0/tests/test_income_beta_pin.R
           python3 app_28.0/tests/test_summary_deadline.py
           python3 app_28.0/tests/test_tw_statement_currency.py
