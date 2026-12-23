@@ -372,24 +372,59 @@ check(
     !grepl("rel_multiples_synced", mod_src, fixed = TRUE) &&
     !grepl("observeEvent(input$btn_sync_rel", mod_src, fixed = TRUE)
 )
-if (!requireNamespace("shiny", quietly = TRUE) ||
-    !requireNamespace("shinydashboard", quietly = TRUE) ||
-    !requireNamespace("htmltools", quietly = TRUE)) {
-  stop("shiny, shinydashboard, and htmltools are required to render relative-valuation bodies")
+# Live-line CI runs this file before shiny/shinydashboard are installed, so
+# prove each sub-tab body from source instead of rendering Shiny UI.
+.rel_body_chunk <- function(src, start_token, end_token) {
+  start <- regexpr(start_token, src, fixed = TRUE)[1]
+  if (start < 1L) return("")
+  rest <- substring(src, start)
+  if (nzchar(end_token)) {
+    end <- regexpr(end_token, rest, fixed = TRUE)[1]
+    if (end > 1L) rest <- substring(rest, 1L, end - 1L)
+  }
+  rest
 }
-suppressPackageStartupMessages({
-  library(shiny)
-  library(shinydashboard)
-})
-rel_bodies <- relative_multiples_bodies_ui("mod_rel")
-for (nm in c("rel_mult_ev", "rel_multiples_calculator", "rel_mult_rev", "rel_mult_book")) {
-  html <- paste(as.character(rel_bodies[[nm]]), collapse = "\n")
+rel_body_specs <- list(
+  rel_mult_ev = list(
+    start = "rel_mult_ev = tagList(",
+    end = "rel_multiples_calculator = tagList(",
+    run = '.rel_run_row(ns, "btn_calc_rel_ev", "btn_reset_rel_ev")'
+  ),
+  rel_multiples_calculator = list(
+    start = "rel_multiples_calculator = tagList(",
+    end = "rel_mult_rev = tagList(",
+    run = '.rel_run_row(ns, "btn_calc_rel", "btn_reset_rel")'
+  ),
+  rel_mult_rev = list(
+    start = "rel_mult_rev = tagList(",
+    end = "rel_mult_book = tagList(",
+    run = '.rel_run_row(ns, "btn_calc_rel_rev", "btn_reset_rel_rev")'
+  ),
+  rel_mult_book = list(
+    start = "rel_mult_book = tagList(",
+    end = "# Server",
+    run = '.rel_run_row(ns, "btn_calc_rel_book", "btn_reset_rel_book")'
+  )
+)
+check(
+  "relative run row is calc + reset only",
+  grepl(".rel_run_row <- function(ns, calc_id, reset_id)", mod_src, fixed = TRUE) &&
+    !grepl("sync_id", mod_src, fixed = TRUE) &&
+    !grepl("sync_ui", mod_src, fixed = TRUE)
+)
+for (nm in names(rel_body_specs)) {
+  spec <- rel_body_specs[[nm]]
+  chunk <- .rel_body_chunk(mod_src, spec$start, spec$end)
   check(
     paste("Appr. Relative Valuation", nm, "omits Fill from statements"),
-    !grepl("Fill from statements", html, fixed = TRUE) &&
-      !grepl("從財報帶入", html, fixed = TRUE) &&
-      !grepl("btn_sync_rel", html, fixed = TRUE) &&
-      grepl("Run multiples", html, fixed = TRUE)
+    nzchar(chunk) &&
+      grepl(spec$run, chunk, fixed = TRUE) &&
+      grepl("btn_calc_rel", chunk, fixed = TRUE) &&
+      grepl("btn_reset_rel", chunk, fixed = TRUE) &&
+      !grepl("Fill from statements", chunk, fixed = TRUE) &&
+      !grepl("從財報帶入", chunk, fixed = TRUE) &&
+      !grepl("btn_sync_rel", chunk, fixed = TRUE) &&
+      !grepl("ynow-rel-sync-lbl", chunk, fixed = TRUE)
   )
 }
 check(
