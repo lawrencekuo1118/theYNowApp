@@ -87,9 +87,8 @@ ui <- ynow_test_ui_sources(".")$shipped
 check("one shared bridge editor", grepl("bridge_cash", ui, fixed = TRUE) && grepl(".shared_bridge", srv, fixed = TRUE))
 check("models no longer copy each other's fields", !grepl(".watch_bridge", srv, fixed = TRUE))
 
-# Model Dashboard order: SGR → BETA → shared Cash/Debt/Shares/Revenue
-# Use the last get_started tabItem (menuItem may appear earlier); match call site
-# `.shared_bridge_box()` — the section:shared_bridge lock lives inside the helper.
+# Model Dashboard order: SGR → shared Cash/Debt/Shares/Revenue.
+# The BETA block moved to Income/Cashflow chrome under Yahoo industry info.
 gs_matches <- gregexpr('tabName = "get_started"', ui, fixed = TRUE)[[1]]
 gs_start <- if (length(gs_matches) && gs_matches[1] > 0L) gs_matches[length(gs_matches)] else -1L
 gs_end <- if (gs_start > 0L) regexpr('tabName = "snapshot"', substr(ui, gs_start, nchar(ui)), fixed = TRUE)[1] else -1L
@@ -100,8 +99,13 @@ gs_chunk <- if (gs_start > 0L && gs_end > 0L) {
 }
 pos_beta <- if (nzchar(gs_chunk)) regexpr("section:beta_box", gs_chunk, fixed = TRUE)[1] else -1L
 pos_bridge <- if (nzchar(gs_chunk)) regexpr(".shared_bridge_box()", gs_chunk, fixed = TRUE)[1] else -1L
-check("get_started has BETA and shared inputs", pos_beta > 0L && pos_bridge > 0L)
-check("BETA block sits above shared inputs", pos_beta > 0L && pos_bridge > pos_beta)
+check("get_started keeps shared inputs", pos_bridge > 0L)
+check("get_started no longer hosts the BETA block", pos_beta < 1L)
+check(
+  "BETA block lives in the Income/Cashflow chrome",
+  grepl(".ynow_dashboard_beta_box_ui()", ui, fixed = TRUE) &&
+    grepl("section:beta_box", ui, fixed = TRUE)
+)
 
 # Plain-language locale (no jargon title 「共用橋接」/ "Shared bridge")
 loc <- paste(readLines("ui_locale.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")

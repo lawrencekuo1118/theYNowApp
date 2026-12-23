@@ -157,7 +157,7 @@ ynow_access_catalog <- function() {
     # ---- Sections (need matching data-ynow-lock wrappers in UI) ----
     c("section:shared_bridge", "section", "Shared model parameters", "模型共用參數"),
     c("section:sgr_box", "section", "SGR (sustainable growth rate)", "永續成長率 g（SGR）區塊"),
-    c("section:beta_box", "section", "Beta (Model Dashboard)", "Beta（模型儀表板）"),
+    c("section:beta_box", "section", "Beta (Income / Cashflow)", "Beta（Income / Cashflow）"),
     c("section:wacc_box", "section", "WACC settings", "WACC 設定"),
     c("section:dcf_two_stage", "section", "DCF two-stage assumptions", "DCF 兩階段假設"),
     c("section:ddm_two_stage", "section", "DDM two-stage assumptions", "DDM 兩階段假設"),

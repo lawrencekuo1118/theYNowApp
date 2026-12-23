@@ -17,7 +17,16 @@ if (!exists("%>%", mode = "function")) {
   }
 }
 
-root <- if (file.exists("ri_module.R")) {
+args <- commandArgs(trailingOnly = FALSE)
+file_arg <- sub("^--file=", "", args[grep("^--file=", args)])
+test_dir <- if (length(file_arg) == 1L && nzchar(file_arg)) {
+  dirname(normalizePath(file_arg))
+} else {
+  getwd()
+}
+root <- if (file.exists(file.path(test_dir, "..", "ri_module.R"))) {
+  normalizePath(file.path(test_dir, ".."))
+} else if (file.exists("ri_module.R")) {
   "."
 } else if (file.exists("../ri_module.R")) {
   ".."
@@ -40,10 +49,7 @@ if (!exists("ui_str", mode = "function")) {
 icon <- function(...) shiny::tags$i(class = "fa")
 withSpinner <- function(x, ...) x
 plotlyOutput <- function(...) shiny::tags$div(class = "plotly-stub")
-if (!requireNamespace("DT", quietly = TRUE)) {
-  DT <- new.env()
-  DT$dataTableOutput <- function(...) shiny::tags$div()
-}
+if (!requireNamespace("DT", quietly = TRUE)) stop("DT required")
 
 ynow_calc_btn <- function(input_id, label, block = TRUE) {
   shiny::actionButton(input_id, label, class = "ynow-btn-calc")
@@ -179,7 +185,8 @@ expect_shell_order <- function(label, shell_html, body_html, overview, followers
 
 ri_shell <- html_of(ri_module_shell_ui("mod_ri"))
 ri_body <- html_of(ri_module_body_ui("mod_ri"))
-expect_shell_order("RI", ri_shell, ri_body, "ri_overview", c("RI Settings", "Beta (β)"))
+expect_shell_order("RI", ri_shell, ri_body, "ri_overview", "RI Settings")
+check("RI shell has no Beta (β) sub-tab", !("Beta (β)" %in% tab_anchors(ri_shell)))
 check("RI run button is on the shell overview", grepl("mod_ri-btn_calc_ri", ri_shell, fixed = TRUE))
 check("RI run button left the body", !grepl("mod_ri-btn_calc_ri", ri_body, fixed = TRUE))
 check("RI sensitivity stays in the body", "Sensitivity Analysis" %in% tab_anchors(ri_body))
@@ -220,8 +227,9 @@ dcf_shell <- html_of(.ynow_dcf_shell_ui())
 dcf_body <- html_of(.ynow_dcf_body_ui())
 expect_shell_order(
   "DCF", dcf_shell, dcf_body, "dcf_overview",
-  c("dcf_two_stage", "fcf_projection", "WACC", "Beta (β)")
+  c("dcf_two_stage", "fcf_projection", "WACC")
 )
+check("DCF shell has no Beta (β) sub-tab", !("Beta (β)" %in% tab_anchors(dcf_shell)))
 check("DCF run button is on the shell", grepl('id="calc"', dcf_shell, fixed = TRUE))
 check("DCF run button left the body", !grepl('id="calc"', dcf_body, fixed = TRUE))
 check(
@@ -266,9 +274,10 @@ cat("DDM shell tabs: ", paste(ddm_tabs, collapse = " | "), "\n", sep = "")
 ov <- match("ddm_overview", ddm_tabs)
 check("DDM overview anchor in shell", !is.na(ov))
 check(
-  "DDM overview before Growth, D0, Ke, Beta",
-  !is.na(ov) && all(ov < match(c("ddm_growth", "D0", "Ke", "Beta (β)"), ddm_tabs))
+  "DDM overview before Growth, D0, Ke",
+  !is.na(ov) && all(ov < match(c("ddm_growth", "D0", "Ke"), ddm_tabs))
 )
+check("DDM shell has no Beta (β) sub-tab", !("Beta (β)" %in% ddm_tabs))
 check("DDM overview not a body tab", !("ddm_overview" %in% tab_anchors(ddm_body)))
 check("DDM run button is on the shell", grepl("mod_ddm-btn_calc_ddm", ddm_shell, fixed = TRUE))
 check("DDM run button left the body", !grepl("mod_ddm-btn_calc_ddm", ddm_body, fixed = TRUE))
@@ -288,8 +297,15 @@ for (nm in names(rel)) {
   }
 }
 check(
-  "DDM calculation details stay in the body",
-  "DDM Calculation Details" %in% tab_anchors(ddm_body)
+  "DDM discount outputs sit in the D0 shell tab",
+  grepl("mod_ddm-ibx_d0_scraped", ddm_shell, fixed = TRUE) &&
+    grepl("ynow_ddm_d0_discount_block", ddm_shell, fixed = TRUE)
+)
+check(
+  "DDM discount block left the lazy body",
+  !grepl("DIVIDEND DISCOUNT", ddm_body, fixed = TRUE) &&
+    !grepl("mod_ddm-ibx_d0_scraped", ddm_body, fixed = TRUE) &&
+    !("DDM Calculation Details" %in% tab_anchors(ddm_body))
 )
 
 check(

@@ -111,6 +111,9 @@ jobs:
           Rscript app_28.0/tests/test_relative_multiples.R
           Rscript app_28.0/tests/test_market_cache_binary.R
           Rscript app_28.0/tests/test_dcf_two_stage_tab_gate.R
+          Rscript -e 'pkgs <- c("shiny", "shinydashboard", "htmltools", "DT"); missing <- pkgs[!vapply(pkgs, requireNamespace, logical(1), quietly = TRUE)]; if (length(missing)) install.packages(missing, quiet = TRUE)'
+          Rscript app_28.0/tests/test_overview_settings_tabs.R
+          Rscript app_28.0/tests/test_income_beta_pin.R
           python3 app_28.0/tests/test_summary_deadline.py
           python3 app_28.0/tests/test_tw_statement_currency.py
           python3 app_28.0/tests/test_tpex_missing_nonop_pretax.py
