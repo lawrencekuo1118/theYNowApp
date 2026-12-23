@@ -414,7 +414,7 @@ ddm_ke_bridge_settings_ui <- function(width = 6) {
       paste0(
         "DDM discounts at equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
         "When \"Use estimated Ke\" is checked, Ke follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-        "Choose β source on this model's Beta (β) tab."
+        "Choose the β source on the Beta settings bar under Yahoo industry info."
       )
     ),
     tags$div(
@@ -464,20 +464,16 @@ rd_estimate_settings_ui <- function(width = 6) {
 }
 
 #' Canonical + mirrored β-source radio IDs (bidirectional sync in server).
-#' Basic Setup ↔ DCF ↔ DDM ↔ RI. P/B / NAV do not host Beta tabs.
+#' Basic Setup ↔ Income/Cashflow pinned bar. P/B / NAV do not host Beta tabs.
 .BETA_U_APPLY_SOURCE_IDS <- c(
   "beta_u_apply_source",
-  "dcf_beta_u_apply_source",
-  "ddm_beta_u_apply_source",
-  "ri_beta_u_apply_source"
+  "income_beta_u_apply_source"
 )
 
 #' Matching "sync selected β" buttons (same order as .BETA_U_APPLY_SOURCE_IDS).
 .BETA_U_APPLY_BTN_IDS <- c(
   "apply_beta_u_selected",
-  "dcf_apply_beta_u_selected",
-  "ddm_apply_beta_u_selected",
-  "ri_apply_beta_u_selected"
+  "income_apply_beta_u_selected"
 )
 
 #' Shared β source picker (Yahoo / industry / Bottom-Up / Hamada / manual).
@@ -547,8 +543,7 @@ beta_source_picker_ui <- function(input_id,
   )
 }
 
-#' Model Beta tab: shared picker + note (replaces old "moved to Basic Setup" stub).
-#' No outer box/well chrome — controls sit flush in the tab.
+#' Shared β-source picker block (no outer box/well chrome).
 .beta_model_source_section_ui <- function(input_id, apply_btn_id, extra = NULL) {
   fluidRow(
     column(
@@ -557,6 +552,31 @@ beta_source_picker_ui <- function(input_id,
         input_id = input_id,
         apply_btn_id = apply_btn_id,
         extra = extra
+      )
+    )
+  )
+}
+
+#' Income/Cashflow (DCF / DDM / RI): one Beta settings bar under Yahoo industry info.
+#' Shown only while input.sidebar_tabs is one of those model tabs. Lite omits those
+#' tabs; this bar is not a lock surface.
+.ynow_income_beta_settings_bar_ui <- function() {
+  conditionalPanel(
+    condition = paste(
+      "input.sidebar_tabs == 'dcf_calculator' ||",
+      "input.sidebar_tabs == 'ddm_calculator' ||",
+      "input.sidebar_tabs == 'ri_calculator'"
+    ),
+    tags$div(
+      id = "ynow_income_beta_bar",
+      class = "ynow-income-beta-bar",
+      tags$div(
+        class = "ynow-income-beta-bar-title",
+        ui_i18n("income_beta_bar_title")
+      ),
+      .beta_model_source_section_ui(
+        "income_beta_u_apply_source",
+        "income_apply_beta_u_selected"
       )
     )
   )
@@ -4467,14 +4487,6 @@ tabPanel(
                )
              )
            ),
-           tabPanel(
-             "Beta (β)",
-             icon = icon("chart-line"),
-             .beta_model_source_section_ui(
-               "ddm_beta_u_apply_source",
-               "ddm_apply_beta_u_selected"
-             )
-           )
     )
   )
 }
@@ -4679,15 +4691,6 @@ tabPanel(
                              width = 6
                            )
                          )
-                       )
-                     ),
-
-                     tabPanel(
-                       "Beta (β)",
-                       icon = icon("chart-line"),
-                       .beta_model_source_section_ui(
-                         "dcf_beta_u_apply_source",
-                         "dcf_apply_beta_u_selected"
                        )
                      )
               ),
@@ -6074,6 +6077,8 @@ ui <- dashboardPage(
         br()
       )
     ),
+    # Income/Cashflow: pin Beta settings directly under Yahoo industry info.
+    .ynow_income_beta_settings_bar_ui(),
     # Shared ticker typeahead (Ticker/Stock Code + Radar focus); always loaded
     tags$script(HTML("
       (function() {
@@ -7056,7 +7061,7 @@ ui <- dashboardPage(
                   paste0(
                     "Left: enter peers, unlever, then average (Bottom-Up). ",
                     "Right: this firm's Hamada unlever and manual βe. ",
-                    "To write into CAPM: pick the matching β source on Beta Overview or DCF → Beta."
+                    "To write into CAPM: pick the matching β source on Beta Overview or the Income / Cashflow Beta settings bar."
                   )
                 ),
                 beta_unlever_section_ui()

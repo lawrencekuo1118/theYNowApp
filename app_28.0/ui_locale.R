@@ -3240,7 +3240,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     capm_box_title = "CAPM Estimate rₑ",
     ddm_ke_source_capm = "Source: CAPM estimate",
     ddm_ke_source_manual = "Source: manual / rₑ override",
-    ddm_ke_tab_note = "DDM: the discount rate on this page is Ke (CAPM cost of equity). The layout matches DCF → WACC: estimates above, CAPM below. The β source is on the Beta (β) tab.",
+    ddm_ke_tab_note = "DDM: the discount rate on this page is Ke (CAPM cost of equity). The layout matches DCF → WACC: estimates above, CAPM below. The β source is on the Beta settings bar under Yahoo industry info.",
     ibx_ddm_ke_title = "Cost of equity (Ke)",
     ddm_ke_box_title = "Ke Estimate",
     ddm_ke_help = paste0(
@@ -3253,8 +3253,9 @@ locale_for_market <- function(mode = get_market_mode()) {
     ddm_ke_bridge_help = paste0(
       "DDM discounts at r = equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
       "When \"Use estimated Ke\" is checked, r follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-      "Choose β source on this model's Beta (β) tab."
+      "Choose the β source on the Beta settings bar under Yahoo industry info."
     ),
+    income_beta_bar_title = "Beta settings",
     ddm_capm_box_title = "CAPM Estimate Ke",
     btn_calc_ddm_capm = "Estimate Ke (CAPM)",
     sync_gs_beta_label = "Sync with Basic Setup",
@@ -3298,7 +3299,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     gs_peer_unlever_help = paste0(
       "Left: enter peers, unlever, then average (Bottom-Up). ",
       "Right: this firm's Hamada unlever and manual βe. ",
-      "To write into CAPM: pick the matching β source on Beta Overview or DCF → Beta."
+      "To write into CAPM: pick the matching β source on Beta Overview or the Income / Cashflow Beta settings bar."
     ),
     gs_rolling_help = paste0(
       "Use Rolling β to cross-check valuation β (includes sentiment / event noise). ",
@@ -8360,7 +8361,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     capm_box_title = "CAPM 估算 rₑ",
     ddm_ke_source_capm = "來源：CAPM 估算",
     ddm_ke_source_manual = "來源：手動／rₑ 覆寫",
-    ddm_ke_tab_note = "DDM：本頁折現率為 Ke（CAPM 股權成本）。版面節奏對齊 DCF→WACC：上列估算、下列 CAPM；β 來源見 Beta (β) 分頁。",
+    ddm_ke_tab_note = "DDM：本頁折現率為 Ke（CAPM 股權成本）。版面節奏對齊 DCF→WACC：上列估算、下列 CAPM；β 來源見 Yahoo 產業資訊下方的 Beta 設定列。",
     ibx_ddm_ke_title = "股權成本 (Ke)",
     ddm_ke_box_title = "Ke 估算",
     ddm_ke_help = paste0(
@@ -8373,8 +8374,9 @@ locale_for_market <- function(mode = get_market_mode()) {
     ddm_ke_bridge_help = paste0(
       "DDM 折現率 r＝股權成本 Ke，與 DCF→WACC 的 rₑ 同源（central Ke）。",
       "勾選「採用估算 Ke」時跟隨 CAPM；取消後可手動覆寫，並與 WACC 分頁 rₑ 雙向同步。",
-      "β 來源請至同模型的 Beta (β) 分頁選擇。"
+      "β 來源請至 Yahoo 產業資訊下方的 Beta 設定列選擇。"
     ),
+    income_beta_bar_title = "Beta 設定",
     ddm_capm_box_title = "CAPM 估算 Ke",
     btn_calc_ddm_capm = "估算 Ke（CAPM）",
     sync_gs_beta_label = "與基礎設定同步",
@@ -8416,7 +8418,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     gs_peer_unlever_help = paste0(
       "左側先填同業、去槓桿後平均（Bottom-Up）。右側為本公司 Hamada 去槓桿與手動 βe。",
-      "寫入 CAPM：到 Beta Overview 或 DCF → Beta 分頁選對應 β 來源。"
+      "寫入 CAPM：到 Beta Overview 或 Income / Cashflow 的 Beta 設定列選對應 β 來源。"
     ),
     gs_rolling_help = paste0(
       "用 Rolling β 對照估值結果（含情緒／事件噪音）。",

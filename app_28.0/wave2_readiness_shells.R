@@ -75,20 +75,18 @@ ynow_wave2_shell_ids <- function(tab) {
       "wacc_re", "wacc_rd", "wacc_tax", "use_estimated_re",
       "capm_rf", "capm_rm", "capm_beta", "sync_gs_beta",
       "rd_interest_expense", "rd_interest_bearing_debt",
-      "g_growth_method", "custom_g",
-      "dcf_beta_u_apply_source"
+      "g_growth_method", "custom_g"
     ),
     ddm_calculator = c(
       "mod_ddm-d0", "mod_ddm-g", "mod_ddm-ke", "mod_ddm-ddm_mode",
       "mod_ddm-sync_g", "mod_ddm-est_eps", "mod_ddm-g_stage1", "mod_ddm-yr_stage1",
       "ddm_capm_rf", "ddm_capm_rm", "ddm_capm_beta", "ddm_sync_gs_beta",
-      "ddm_use_estimated_re", "ddm_beta_u_apply_source"
+      "ddm_use_estimated_re"
     ),
     ri_calculator = c(
       "mod_ri-b0", "mod_ri-ri_ke", "mod_ri-ri_g", "mod_ri-ri_years",
       "mod_ri-ri_payout", "mod_ri-ri_roe", "mod_ri-roe_method",
-      "mod_ri-roe_terminal", "mod_ri-roe_industry", "mod_ri-roe_custom_txt",
-      "ri_beta_u_apply_source"
+      "mod_ri-roe_terminal", "mod_ri-roe_industry", "mod_ri-roe_custom_txt"
     ),
     pb_calculator = c(
       "mod_pb-basis", "mod_pb-bvps", "mod_pb-tbvps", "mod_pb-navps",

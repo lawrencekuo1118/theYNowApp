@@ -6081,3 +6081,21 @@
           margin: 0;
           padding-left: 20px;
         }
+        /* Income/Cashflow: Beta settings sit directly under Yahoo industry info. */
+        .ynow-income-beta-bar {
+          width: 100%;
+          margin: 0 0 12px 0;
+          padding: 10px 12px 8px 12px;
+          border: 1px solid var(--ynow-line);
+          border-left: 4px solid var(--ynow-ink);
+          background: var(--ynow-wash);
+        }
+        .ynow-income-beta-bar-title {
+          font-size: 13px;
+          font-weight: 700;
+          color: var(--ynow-ink);
+          margin: 0 0 8px 0;
+        }
+        .ynow-income-beta-bar .ynow-beta-source-heading {
+          margin-top: 0;
+        }

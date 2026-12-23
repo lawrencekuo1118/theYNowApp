@@ -356,14 +356,6 @@ ri_module_shell_ui <- function(id) {
           )
         )
       )
-    ),
-    tabPanel(
-      "Beta (β)",
-      icon = icon("chart-line"),
-      .beta_model_source_section_ui(
-        "ri_beta_u_apply_source",
-        "ri_apply_beta_u_selected"
-      )
     )
   )
 }
