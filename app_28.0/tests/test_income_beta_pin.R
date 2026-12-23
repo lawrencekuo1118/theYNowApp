@@ -141,7 +141,9 @@ check(
     grepl("ynow_beta_slot_ri_calculator", js_txt, fixed = TRUE) &&
     grepl("ynow_income_beta_park", js_txt, fixed = TRUE) &&
     grepl("placeBetaAboveSensitivity", js_txt, fixed = TRUE) &&
-    grepl("slot.appendChild(park)", js_txt, fixed = TRUE)
+    grepl("slot.appendChild(park)", js_txt, fixed = TRUE) &&
+    grepl("host.contains(park)", js_txt, fixed = TRUE) &&
+    grepl("schedulePlace()", js_txt, fixed = TRUE)
 )
 check("only one BETA tabBox title remains in UI source", {
   hits <- gregexpr('title = "BETA"', ui_txt, fixed = TRUE)[[1]]

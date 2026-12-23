@@ -6783,7 +6783,13 @@
           }
 
           function parkIfHostInvalidated(name) {
-            if (name && BETA_HOSTS[name]) parkHome();
+            if (!name || !BETA_HOSTS[name]) return;
+            var park = document.getElementById('ynow_income_beta_park');
+            var host = document.getElementById(name);
+            /* Only lift BETA out of the host that is about to rebuild. A late
+               invalidation from a tab just left must not hide the active BETA. */
+            if (park && host && host.contains(park)) parkHome();
+            schedulePlace();
           }
 
           function schedulePlace() {
