@@ -414,7 +414,7 @@ ddm_ke_bridge_settings_ui <- function(width = 6) {
       paste0(
         "DDM discounts at equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
         "When \"Use estimated Ke\" is checked, Ke follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-        "Choose the β source on the Beta settings bar under Yahoo industry info."
+        "Choose the β source on the BETA block under Yahoo industry info."
       )
     ),
     tags$div(
@@ -463,17 +463,15 @@ rd_estimate_settings_ui <- function(width = 6) {
   )
 }
 
-#' Canonical + mirrored β-source radio IDs (bidirectional sync in server).
-#' Basic Setup ↔ Income/Cashflow pinned bar. P/B / NAV do not host Beta tabs.
+#' Canonical β-source radio ID. The Model Dashboard BETA block now lives on
+#' Income/Cashflow and keeps this same input writing into CAPM.
 .BETA_U_APPLY_SOURCE_IDS <- c(
-  "beta_u_apply_source",
-  "income_beta_u_apply_source"
+  "beta_u_apply_source"
 )
 
-#' Matching "sync selected β" buttons (same order as .BETA_U_APPLY_SOURCE_IDS).
+#' Matching "sync selected β" button (same order as .BETA_U_APPLY_SOURCE_IDS).
 .BETA_U_APPLY_BTN_IDS <- c(
-  "apply_beta_u_selected",
-  "income_apply_beta_u_selected"
+  "apply_beta_u_selected"
 )
 
 #' Shared β source picker (Yahoo / industry / Bottom-Up / Hamada / manual).
@@ -543,23 +541,60 @@ beta_source_picker_ui <- function(input_id,
   )
 }
 
-#' Shared β-source picker block (no outer box/well chrome).
-.beta_model_source_section_ui <- function(input_id, apply_btn_id, extra = NULL) {
-  fluidRow(
-    column(
+#' Model Dashboard BETA tabBox, reused as the Income/Cashflow pinned control.
+#' Same input ids write into CAPM. Shown under Yahoo industry info on DCF/DDM/RI.
+.ynow_dashboard_beta_box_ui <- function() {
+  tags$div(
+    `data-ynow-lock` = "section:beta_box",
+    tabBox(
+      title = "BETA",
       width = 12,
-      beta_source_picker_ui(
-        input_id = input_id,
-        apply_btn_id = apply_btn_id,
-        extra = extra
+      tabPanel(
+        "Beta Overview",
+        icon = icon("th-large"),
+        helpText(
+          id = "ynow_gs_beta_overview_help",
+          paste0(
+            "Intrinsic-value path: Summary β is written into CAPM by default; ",
+            "you can switch to industry / Bottom-Up / unlevered / manual. ",
+            "Rolling estimates are for cross-check only and are not written into CAPM."
+          )
+        ),
+        beta_overview_section_ui()
+      ),
+      tabPanel(
+        "Peer Unlever",
+        value = "peer_unlever",
+        icon = icon("users"),
+        helpText(
+          id = "ynow_gs_peer_unlever_help",
+          paste0(
+            "Left: enter peers, unlever, then average (Bottom-Up). ",
+            "Right: this firm's Hamada unlever and manual βe. ",
+            "To write into CAPM: pick the matching β source on Beta Overview."
+          )
+        ),
+        beta_unlever_section_ui()
+      ),
+      tabPanel(
+        "Rolling β",
+        icon = icon("chart-area"),
+        helpText(
+          id = "ynow_gs_rolling_help",
+          paste0(
+            "Use Rolling β to cross-check valuation β (includes sentiment / event noise). ",
+            "It is not written into CAPM; if it diverges sharply from Bottom-Up βᵤ, ",
+            "review peers, capital structure, events, and liquidity."
+          )
+        ),
+        beta_rolling_section_ui()
       )
     )
   )
 }
 
-#' Income/Cashflow (DCF / DDM / RI): one Beta settings bar under Yahoo industry info.
-#' Shown only while input.sidebar_tabs is one of those model tabs. Lite omits those
-#' tabs; this bar is not a lock surface.
+#' Income/Cashflow (DCF / DDM / RI): the former Model Dashboard BETA block,
+#' placed under Yahoo industry info. Lite omits those tabs; this is not a lock surface.
 .ynow_income_beta_settings_bar_ui <- function() {
   conditionalPanel(
     condition = paste(
@@ -570,14 +605,7 @@ beta_source_picker_ui <- function(input_id,
     tags$div(
       id = "ynow_income_beta_bar",
       class = "ynow-income-beta-bar",
-      tags$div(
-        class = "ynow-income-beta-bar-title",
-        ui_i18n("income_beta_bar_title")
-      ),
-      .beta_model_source_section_ui(
-        "income_beta_u_apply_source",
-        "income_apply_beta_u_selected"
-      )
+      .ynow_dashboard_beta_box_ui()
     )
   )
 }
@@ -7028,59 +7056,10 @@ ui <- dashboardPage(
             .model_selector_dimensions_annotation_ui()
           )
         ),
-        # SGR 與 BETA 同層、同 col-sm-12（勿只對 SGR 外包 fluidRow，否則欄寬會不一致）
-        # Order: SGR → BETA → shared Cash/Debt/Shares/Revenue (plain-language shared inputs)
+        # BETA moved to the Income/Cashflow chrome under Yahoo industry info.
+        # Order on Model Dashboard: SGR → shared Cash/Debt/Shares/Revenue.
         fluidRow(
           .dcf_core_params_box()
-        ),
-        fluidRow(
-          tags$div(
-            `data-ynow-lock` = "section:beta_box",
-            tabBox(
-              title = "BETA",
-              width = 12,
-              tabPanel(
-                "Beta Overview",
-                icon = icon("th-large"),
-                helpText(
-                  id = "ynow_gs_beta_overview_help",
-                  paste0(
-                    "Intrinsic-value path: Summary β is written into CAPM by default; ",
-                    "you can switch to industry / Bottom-Up / unlevered / manual. ",
-                    "Rolling estimates are for cross-check only and are not written into CAPM."
-                  )
-                ),
-                beta_overview_section_ui()
-              ),
-              tabPanel(
-                "Peer Unlever",
-                value = "peer_unlever",
-                icon = icon("users"),
-                helpText(
-                  id = "ynow_gs_peer_unlever_help",
-                  paste0(
-                    "Left: enter peers, unlever, then average (Bottom-Up). ",
-                    "Right: this firm's Hamada unlever and manual βe. ",
-                    "To write into CAPM: pick the matching β source on Beta Overview or the Income / Cashflow Beta settings bar."
-                  )
-                ),
-                beta_unlever_section_ui()
-              ),
-              tabPanel(
-                "Rolling β",
-                icon = icon("chart-area"),
-                helpText(
-                  id = "ynow_gs_rolling_help",
-                  paste0(
-                    "Use Rolling β to cross-check valuation β (includes sentiment / event noise). ",
-                    "It is not written into CAPM; if it diverges sharply from Bottom-Up βᵤ, ",
-                    "review peers, capital structure, events, and liquidity."
-                  )
-                ),
-                beta_rolling_section_ui()
-              )
-            )
-          )
         ),
         fluidRow(
           .shared_bridge_box()

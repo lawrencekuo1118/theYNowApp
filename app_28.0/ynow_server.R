@@ -12748,15 +12748,13 @@ server <- function(input, output, session) {
     invisible(TRUE)
   }
   observeEvent(input$apply_beta_u_selected, { .apply_selected_beta_u_to_capm(silent = FALSE, force = TRUE) })
-  # Mirror apply button on the Income/Cashflow pinned Beta bar (Basic Setup remains canonical)
-  observeEvent(input$income_apply_beta_u_selected, { .apply_selected_beta_u_to_capm(silent = FALSE, force = TRUE) })
 
-  # β 來源：Basic Setup ↔ Income/Cashflow 固定 Beta 列雙向同步（防回授）
+  # β 來源：Income/Cashflow 上的 BETA 區塊使用原本的 beta_u_apply_source
   .beta_apply_source_syncing <- reactiveVal(FALSE)
   .beta_u_apply_source_ids <- function() {
     ids <- tryCatch(.BETA_U_APPLY_SOURCE_IDS, error = function(e) NULL)
     if (is.null(ids) || !length(ids)) {
-      ids <- c("beta_u_apply_source", "income_beta_u_apply_source")
+      ids <- c("beta_u_apply_source")
     }
     as.character(ids)
   }

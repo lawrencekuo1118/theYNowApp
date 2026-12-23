@@ -1,5 +1,6 @@
-# Income/Cashflow: Beta (β) sub-tabs are gone; one pinned bar sits under Yahoo industry info.
-# Paths resolve from this script so CI can run from the repo root.
+# Income/Cashflow: Beta (β) sub-tabs are gone; the Model Dashboard BETA block
+# sits under Yahoo industry info. Paths resolve from this script so CI can run
+# from the repo root.
 
 args <- commandArgs(trailingOnly = FALSE)
 file_arg <- sub("^--file=", "", args[grep("^--file=", args)])
@@ -46,6 +47,12 @@ dcf_shell <- .slice_between(ui_txt, "\\.ynow_dcf_shell_ui\\s*<-\\s*function", "\
 ddm_shell <- .slice_between(ui_txt, "\\.ynow_ddm_shell_ui\\s*<-\\s*function", "\\.ynow_page_ui_ddm\\s*<-\\s*function")
 ri_shell <- .slice_between(ri_txt, "ri_module_shell_ui\\s*<-\\s*function", "ri_module_body_ui\\s*<-\\s*function")
 bar_fn <- .slice_between(ui_txt, "\\.ynow_income_beta_settings_bar_ui\\s*<-\\s*function", "beta_overview_section_ui\\s*<-\\s*function")
+beta_box_fn <- .slice_between(ui_txt, "\\.ynow_dashboard_beta_box_ui\\s*<-\\s*function", "\\.ynow_income_beta_settings_bar_ui\\s*<-\\s*function")
+
+gs_matches <- gregexpr('tabName = "get_started"', ui_txt, fixed = TRUE)[[1]]
+gs_start <- if (length(gs_matches) && gs_matches[1] > 0L) gs_matches[length(gs_matches)] else -1L
+gs_end <- if (gs_start > 0L) regexpr('tabName = "snapshot"', substr(ui_txt, gs_start, nchar(ui_txt)), fixed = TRUE)[1] else -1L
+gs_chunk <- if (gs_start > 0L && gs_end > 0L) substr(ui_txt, gs_start, gs_start + gs_end - 1L) else ""
 
 yahoo_pos <- regexpr('id = "ynow_industry_info_yahoo"', ui_txt, fixed = TRUE)[1]
 bar_call_pos <- regexpr(".ynow_income_beta_settings_bar_ui()", ui_txt, fixed = TRUE)[1]
@@ -58,36 +65,44 @@ check("DCF shell has no dcf_beta_u_apply_source", !grepl("dcf_beta_u_apply_sourc
 check("DDM shell has no ddm_beta_u_apply_source", !grepl("ddm_beta_u_apply_source", ddm_shell, fixed = TRUE))
 check("RI shell has no ri_beta_u_apply_source", !grepl("ri_beta_u_apply_source", ri_shell, fixed = TRUE))
 
+check("BETA box helper exists", nzchar(beta_box_fn))
+check("BETA box keeps beta_u_apply_source", grepl("beta_u_apply_source", ui_txt, fixed = TRUE) && grepl("beta_overview_section_ui()", beta_box_fn, fixed = TRUE))
+check("BETA box keeps Peer Unlever", grepl("beta_unlever_section_ui()", beta_box_fn, fixed = TRUE))
+check("BETA box keeps Rolling β", grepl("beta_rolling_section_ui()", beta_box_fn, fixed = TRUE))
+check("BETA box keeps apply_beta_u_selected via overview", grepl("apply_beta_u_selected", ui_txt, fixed = TRUE))
 check("pinned bar helper exists", nzchar(bar_fn))
-check("pinned bar uses income_beta_u_apply_source", grepl("income_beta_u_apply_source", bar_fn, fixed = TRUE))
-check("pinned bar uses income_apply_beta_u_selected", grepl("income_apply_beta_u_selected", bar_fn, fixed = TRUE))
+check("pinned bar hosts the dashboard BETA box", grepl(".ynow_dashboard_beta_box_ui()", bar_fn, fixed = TRUE))
 check(
   "pinned bar is gated to DCF / DDM / RI sidebar tabs",
   grepl("input.sidebar_tabs == 'dcf_calculator'", bar_fn, fixed = TRUE) &&
     grepl("input.sidebar_tabs == 'ddm_calculator'", bar_fn, fixed = TRUE) &&
     grepl("input.sidebar_tabs == 'ri_calculator'", bar_fn, fixed = TRUE)
 )
+bar_condition <- .slice_between(bar_fn, "condition = paste\\(", "\\),")
 check(
   "pinned bar is not gated to other top-level tabs",
-  !grepl("dashboard", bar_fn, fixed = TRUE) &&
-    !grepl("get_started", bar_fn, fixed = TRUE) &&
-    !grepl("smart_analysis", bar_fn, fixed = TRUE) &&
-    !grepl("pb_calculator", bar_fn, fixed = TRUE) &&
-    !grepl("nav_calculator", bar_fn, fixed = TRUE)
+  !grepl("get_started", bar_condition, fixed = TRUE) &&
+    !grepl("smart_analysis", bar_condition, fixed = TRUE) &&
+    !grepl("pb_calculator", bar_condition, fixed = TRUE) &&
+    !grepl("nav_calculator", bar_condition, fixed = TRUE) &&
+    !grepl("sidebar_tabs == 'dashboard'", bar_condition, fixed = TRUE)
 )
 check("Yahoo industry marker is in dashboard UI", yahoo_pos > 0L)
 check("pinned bar is invoked after Yahoo industry info", bar_call_pos > yahoo_pos && yahoo_pos > 0L)
 check("pinned bar sits before ticker typeahead script", typeahead_pos > bar_call_pos && bar_call_pos > 0L)
+check("Model Dashboard no longer hosts section:beta_box", !grepl("section:beta_box", gs_chunk, fixed = TRUE))
+check("Model Dashboard no longer hosts title BETA tabBox", !grepl('title = "BETA"', gs_chunk, fixed = TRUE))
 
-check("server syncs income_beta_u_apply_source", grepl("income_beta_u_apply_source", srv_txt, fixed = TRUE))
-check("server observes income_apply_beta_u_selected", grepl("income_apply_beta_u_selected", srv_txt, fixed = TRUE))
+check("server still reads beta_u_apply_source", grepl("input$beta_u_apply_source", srv_txt, fixed = TRUE))
+check("server observes apply_beta_u_selected", grepl("input$apply_beta_u_selected", srv_txt, fixed = TRUE))
+check("old income beta mirror ids are gone", !grepl("income_beta_u_apply_source|income_apply_beta_u_selected", ui_txt) && !grepl("income_beta_u_apply_source|income_apply_beta_u_selected", srv_txt))
 check("wave2 shells no longer require model Beta radios", !grepl("dcf_beta_u_apply_source|ddm_beta_u_apply_source|ri_beta_u_apply_source", wave_txt))
 
-check("en-US bar title", grepl('income_beta_bar_title = "Beta settings"', loc_txt, fixed = TRUE))
-check("zh-TW bar title", grepl('income_beta_bar_title = "Beta 設定"', loc_txt, fixed = TRUE))
+check("en-US BETA box title", grepl('box_beta = "BETA"', loc_txt, fixed = TRUE))
+check("zh-TW Beta Overview label", grepl('tab_beta_overview = "Beta 總覽"', loc_txt, fixed = TRUE))
 check(
-  "zh-TW DDM help points to the pinned bar",
-  grepl("Yahoo 產業資訊下方的 Beta 設定列", loc_txt, fixed = TRUE)
+  "zh-TW DDM help points to the BETA block",
+  grepl("Yahoo 產業資訊下方的 BETA 區塊", loc_txt, fixed = TRUE)
 )
 
 if (fail > 0L) {
