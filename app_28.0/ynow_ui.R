@@ -414,7 +414,7 @@ ddm_ke_bridge_settings_ui <- function(width = 6) {
       paste0(
         "DDM discounts at equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
         "When \"Use estimated Ke\" is checked, Ke follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-        "Choose the β source on the BETA block under Yahoo industry info."
+        "Choose the β source on the BETA block above SENSITIVITY."
       )
     ),
     tags$div(
@@ -541,8 +541,8 @@ beta_source_picker_ui <- function(input_id,
   )
 }
 
-#' Model Dashboard BETA tabBox, reused as the Income/Cashflow pinned control.
-#' Same input ids write into CAPM. Shown under Yahoo industry info on DCF/DDM/RI.
+#' Model Dashboard BETA tabBox, reused as the Income/Cashflow control.
+#' Same input ids write into CAPM. Shown immediately above SENSITIVITY on DCF/DDM/RI.
 .ynow_dashboard_beta_box_ui <- function() {
   tags$div(
     `data-ynow-lock` = "section:beta_box",
@@ -593,8 +593,19 @@ beta_source_picker_ui <- function(input_id,
   )
 }
 
-#' Income/Cashflow (DCF / DDM / RI): the former Model Dashboard BETA block,
-#' placed under Yahoo industry info. Lite omits those tabs; this is not a lock surface.
+#' Empty host immediately above SENSITIVITY. The single BETA instance is moved here.
+.ynow_beta_above_sensitivity_slot_ui <- function(tab) {
+  tab <- as.character(tab)[1]
+  tags$div(
+    id = paste0("ynow_beta_slot_", tab),
+    class = "ynow-beta-above-sensitivity-slot",
+    `data-ynow-beta-slot` = tab
+  )
+}
+
+#' Income/Cashflow (DCF / DDM / RI): the former Model Dashboard BETA block.
+#' Parked in chrome so the inputs stay eager; JS places it in the tab slot
+#' immediately above SENSITIVITY. Lite omits those tabs; this is not a lock surface.
 .ynow_income_beta_settings_bar_ui <- function() {
   conditionalPanel(
     condition = paste(
@@ -606,6 +617,19 @@ beta_source_picker_ui <- function(input_id,
       id = "ynow_income_beta_bar",
       class = "ynow-income-beta-bar",
       .ynow_dashboard_beta_box_ui()
+    )
+  )
+}
+
+#' Eager parking node for the single BETA instance (unique Shiny input ids).
+.ynow_income_beta_park_ui <- function() {
+  tags$div(
+    id = "ynow_income_beta_park_home",
+    class = "ynow-income-beta-park-home",
+    tags$div(
+      id = "ynow_income_beta_park",
+      class = "ynow-income-beta-park",
+      .ynow_income_beta_settings_bar_ui()
     )
   )
 }
@@ -4496,6 +4520,7 @@ tabPanel(
 #' DDM charts, KPIs, and sensitivity. Omits readiness input ids.
 .ynow_page_ui_ddm <- function() {
   tagList(
+    .ynow_beta_above_sensitivity_slot_ui("ddm_calculator"),
     tabBox(title = "SENSITIVITY", width = "auto",
            fluidRow(
              column(
@@ -4693,6 +4718,7 @@ tabPanel(
               ),
               # FCFF/NOPAT growth chart moved to Overview shell (under Gordon settings).
               # Growth / WACC metric cards live on affiliated shell sub-tabs.
+              .ynow_beta_above_sensitivity_slot_ui("dcf_calculator"),
               tabBox(title = "SENSITIVITY", width = "auto",
                      fluidRow(
                        column(
@@ -6059,8 +6085,8 @@ ui <- dashboardPage(
         br()
       )
     ),
-    # Income/Cashflow: pin Beta settings directly under Yahoo industry info.
-    .ynow_income_beta_settings_bar_ui(),
+    # Income/Cashflow: park the single BETA instance; JS places it above SENSITIVITY.
+    .ynow_income_beta_park_ui(),
     # Shared ticker typeahead (Ticker/Stock Code + Radar focus); always loaded
     tags$script(HTML("
       (function() {
@@ -7008,7 +7034,7 @@ ui <- dashboardPage(
             .model_selector_dimensions_annotation_ui()
           )
         ),
-        # BETA moved to the Income/Cashflow chrome under Yahoo industry info.
+        # BETA moved to Income/Cashflow, immediately above SENSITIVITY.
         # Order on Model Dashboard: SGR → shared Cash/Debt/Shares/Revenue.
         fluidRow(
           .dcf_core_params_box()

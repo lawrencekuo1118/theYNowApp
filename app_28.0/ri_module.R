@@ -367,6 +367,12 @@ ri_module_shell_ui <- function(id) {
 ri_module_body_ui <- function(id) {
   ns <- NS(id)
   tagList(
+    # Slot sits immediately above RI sensitivity; ynow_ui parks the shared BETA block.
+    tags$div(
+      id = "ynow_beta_slot_ri_calculator",
+      class = "ynow-beta-above-sensitivity-slot",
+      `data-ynow-beta-slot` = "ri_calculator"
+    ),
     tabBox(
       title = "RESIDUAL INCOME", width = "auto",
       tabPanel(

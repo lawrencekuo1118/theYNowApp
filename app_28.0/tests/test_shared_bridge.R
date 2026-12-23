@@ -88,7 +88,7 @@ check("one shared bridge editor", grepl("bridge_cash", ui, fixed = TRUE) && grep
 check("models no longer copy each other's fields", !grepl(".watch_bridge", srv, fixed = TRUE))
 
 # Model Dashboard order: SGR → shared Cash/Debt/Shares/Revenue.
-# The BETA block moved to Income/Cashflow chrome under Yahoo industry info.
+# The BETA block moved to Income/Cashflow, immediately above SENSITIVITY.
 gs_matches <- gregexpr('tabName = "get_started"', ui, fixed = TRUE)[[1]]
 gs_start <- if (length(gs_matches) && gs_matches[1] > 0L) gs_matches[length(gs_matches)] else -1L
 gs_end <- if (gs_start > 0L) regexpr('tabName = "snapshot"', substr(ui, gs_start, nchar(ui)), fixed = TRUE)[1] else -1L
