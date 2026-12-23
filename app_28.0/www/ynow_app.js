@@ -1605,7 +1605,6 @@
             setBtText('ynow_rel_param_matrix_title', 'rel_param_matrix_title');
             setBtText('ynow_rel_formula_equity', 'rel_formula_equity');
             setBtText('ynow_rel_multiples_btn_calc', 'rel_multiples_btn_calc');
-            setBtText('ynow_rel_multiples_btn_sync', 'rel_multiples_btn_sync');
             setBtText('ynow_rel_mode_label', 'rel_mode_label');
             setBtText('ynow_rel_mode_help', 'rel_mode_help');
             setBtText('ynow_rel_formula_earnings', 'rel_formula_earnings');
@@ -1631,6 +1630,7 @@
             setBtText('ynow_rel_multiples_ps_help', 'rel_multiples_ps_help');
             setBtText('ynow_rel_multiples_arr_help', 'rel_multiples_arr_help');
             setBtText('ynow_rel_multiples_bridge_help', 'rel_multiples_bridge_help');
+            setBtText('ynow_rel_multiples_pb_help', 'rel_multiples_pb_help');
             setBtText('ynow_sotp_lead_title', 'sotp_lead_title');
             setBtText('ynow_sotp_lead_body', 'sotp_lead_body');
             setBtText('ynow_sotp_box_title', 'sotp_box_title');

@@ -82,7 +82,11 @@ check("RI uses ynow_calc_reset_row", grepl("ynow_calc_reset_row\\(", ri_src))
 check("NAV uses ynow_calc_reset_row", grepl("ynow_calc_reset_row\\(", nav_src))
 check("P/B uses ynow_calc_reset_row", grepl("ynow_calc_reset_row\\(", pb_src))
 check("SOTP uses ynow_calc_reset_row with sync_ui", grepl("ynow_calc_reset_row\\(", sotp_src) && grepl("sync_ui\\s*=", sotp_src))
-check("Multiples .rel_run_row uses ynow_calc_reset_row", grepl("ynow_calc_reset_row\\(", rel_src) && grepl("sync_ui\\s*=", rel_src))
+check(
+  "Multiples .rel_run_row uses ynow_calc_reset_row without a statement-fill button",
+  grepl("ynow_calc_reset_row\\(", rel_src) && !grepl("sync_ui\\s*=", rel_src) &&
+    !grepl("btn_sync_rel", rel_src, fixed = TRUE)
+)
 
 # No leftover bare fluidRow calc/reset pairs without the shared helper class
 # (pair sites should go through ynow_calc_reset_row).

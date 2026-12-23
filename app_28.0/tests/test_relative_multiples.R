@@ -364,6 +364,87 @@ check(
     grepl('.sync_once_on_bind("pe_multiple")', mod_src, fixed = TRUE) &&
     grepl('.sync_once_on_bind("ps_multiple")', mod_src, fixed = TRUE)
 )
+check(
+  "relative multiples source has no Fill-from-statements button or click fill action",
+  !grepl("btn_sync_rel", mod_src, fixed = TRUE) &&
+    !grepl("ynow-rel-sync-lbl", mod_src, fixed = TRUE) &&
+    !grepl("Fill from statements", mod_src, fixed = TRUE) &&
+    !grepl("rel_multiples_synced", mod_src, fixed = TRUE) &&
+    !grepl("observeEvent(input$btn_sync_rel", mod_src, fixed = TRUE)
+)
+# Live-line CI runs this file before shiny/shinydashboard are installed, so
+# prove each sub-tab body from source instead of rendering Shiny UI.
+.rel_body_chunk <- function(src, start_token, end_token) {
+  start <- regexpr(start_token, src, fixed = TRUE)[1]
+  if (start < 1L) return("")
+  rest <- substring(src, start)
+  if (nzchar(end_token)) {
+    end <- regexpr(end_token, rest, fixed = TRUE)[1]
+    if (end > 1L) rest <- substring(rest, 1L, end - 1L)
+  }
+  rest
+}
+rel_body_specs <- list(
+  rel_mult_ev = list(
+    start = "rel_mult_ev = tagList(",
+    end = "rel_multiples_calculator = tagList(",
+    run = '.rel_run_row(ns, "btn_calc_rel_ev", "btn_reset_rel_ev")'
+  ),
+  rel_multiples_calculator = list(
+    start = "rel_multiples_calculator = tagList(",
+    end = "rel_mult_rev = tagList(",
+    run = '.rel_run_row(ns, "btn_calc_rel", "btn_reset_rel")'
+  ),
+  rel_mult_rev = list(
+    start = "rel_mult_rev = tagList(",
+    end = "rel_mult_book = tagList(",
+    run = '.rel_run_row(ns, "btn_calc_rel_rev", "btn_reset_rel_rev")'
+  ),
+  rel_mult_book = list(
+    start = "rel_mult_book = tagList(",
+    end = "# Server",
+    run = '.rel_run_row(ns, "btn_calc_rel_book", "btn_reset_rel_book")'
+  )
+)
+check(
+  "relative run row is calc + reset only",
+  grepl(".rel_run_row <- function(ns, calc_id, reset_id)", mod_src, fixed = TRUE) &&
+    !grepl("sync_id", mod_src, fixed = TRUE) &&
+    !grepl("sync_ui", mod_src, fixed = TRUE)
+)
+for (nm in names(rel_body_specs)) {
+  spec <- rel_body_specs[[nm]]
+  chunk <- .rel_body_chunk(mod_src, spec$start, spec$end)
+  check(
+    paste("Appr. Relative Valuation", nm, "omits Fill from statements"),
+    nzchar(chunk) &&
+      grepl(spec$run, chunk, fixed = TRUE) &&
+      grepl("btn_calc_rel", chunk, fixed = TRUE) &&
+      grepl("btn_reset_rel", chunk, fixed = TRUE) &&
+      !grepl("Fill from statements", chunk, fixed = TRUE) &&
+      !grepl("從財報帶入", chunk, fixed = TRUE) &&
+      !grepl("btn_sync_rel", chunk, fixed = TRUE) &&
+      !grepl("ynow-rel-sync-lbl", chunk, fixed = TRUE)
+  )
+}
+check(
+  "relative fill-button locale keys are gone",
+  identical(ui_str("rel_multiples_btn_sync", "en"), "rel_multiples_btn_sync") &&
+    identical(ui_str("rel_multiples_btn_sync", "zh-TW"), "rel_multiples_btn_sync") &&
+    identical(ui_str("rel_multiples_synced", "en"), "rel_multiples_synced")
+)
+check(
+  "P/S and P/B help no longer tell users to Fill from statements",
+  !grepl("Fill from statements", ui_str("rel_multiples_ps_rev_note", "en"), fixed = TRUE) &&
+    !grepl("從財報帶入", ui_str("rel_multiples_ps_rev_note", "zh-TW"), fixed = TRUE) &&
+    !grepl("Fill from statements", ui_str("rel_multiples_pb_help", "en"), fixed = TRUE) &&
+    !grepl("從財報帶入", ui_str("rel_multiples_pb_help", "zh-TW"), fixed = TRUE)
+)
+check(
+  "SOTP Fill from statements stays on the Meta-Framework tab",
+  grepl("Fill from statements", sotp_src, fixed = TRUE) &&
+    grepl('ns("btn_sync_sotp")', sotp_src, fixed = TRUE)
+)
 source("auth_account.R", local = TRUE)
 check("lite hides relative families via the shared catalog", all(c("rel_multiples_calculator", "rel_mult_ev", "rel_mult_rev", "rel_mult_book") %in% ynow_sidebar_lite_omit_tabs()))
 check("lite hides SOTP via the shared catalog", "sotp_calculator" %in% ynow_sidebar_lite_omit_tabs())

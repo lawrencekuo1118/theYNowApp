@@ -590,19 +590,10 @@ sotp_merge_segment_multiples <- function(new_segs, prior_segs = NULL, default_mu
   )
 }
 
-.rel_run_row <- function(ns, calc_id, reset_id, sync_id) {
+.rel_run_row <- function(ns, calc_id, reset_id) {
   ynow_calc_reset_row(
     ynow_calc_btn(ns(calc_id), label = tags$span(class = "ynow-rel-calc-lbl", "Run multiples")),
-    ynow_reset_defaults_btn(ns(reset_id)),
-    sync_ui = tagList(
-      br(),
-      actionButton(
-        ns(sync_id),
-        label = tags$span(class = "ynow-rel-sync-lbl", "Fill from statements"),
-        icon = icon("sync"), class = "btn-sm",
-        style = "background-color:#1a1a1a;color:white;border:none;padding:8px 15px;font-weight:bold;border-radius:5px;margin-top:5px;width:100%;"
-      )
-    )
+    ynow_reset_defaults_btn(ns(reset_id))
   )
 }
 
@@ -640,7 +631,7 @@ tabBox(
             "ynow_rel_formula_enterprise",
             "Implied EV = Metric × Multiple　｜　Equity = EV + Cash − Debt　｜　Price = Equity ÷ Shares"
           ),
-          .rel_run_row(ns, "btn_calc_rel_ev", "btn_reset_rel_ev", "btn_sync_rel_ev")
+          .rel_run_row(ns, "btn_calc_rel_ev", "btn_reset_rel_ev")
         ),
         tabPanel(
           "Settings",
@@ -712,7 +703,7 @@ div(
             "ynow_rel_formula_equity",
             "Implied Price = EPS × P/E　｜　PEG = P/E ÷ g(%)"
           ),
-          .rel_run_row(ns, "btn_calc_rel", "btn_reset_rel", "btn_sync_rel"),
+          .rel_run_row(ns, "btn_calc_rel", "btn_reset_rel"),
           fluidRow(column(12, uiOutput(ns("ui_rel_result")))),
           uiOutput(ns("ui_rel_param_matrix"))
         ),
@@ -771,7 +762,7 @@ tabBox(
             "ynow_rel_formula_revenue",
             "P/S: Implied Equity = Revenue × P/S　｜　EV/Sales: Equity = EV + Cash − Debt"
           ),
-          .rel_run_row(ns, "btn_calc_rel_rev", "btn_reset_rel_rev", "btn_sync_rel_rev")
+          .rel_run_row(ns, "btn_calc_rel_rev", "btn_reset_rel_rev")
         ),
         tabPanel(
           "Settings",
@@ -786,7 +777,7 @@ tabBox(
             column(4, numericInput(ns("ps_multiple"), tags$span(id = "ynow_rel_lbl_ps_mult", "P/S"), value = APP_DEFAULTS$rel_ps_multiple %||% 3, min = 0.01, step = 0.1))
           ),
           tags$p(id = "ynow_rel_multiples_ps_help", class = "help-block", "Equity-side: Implied Equity = Revenue × P/S; Implied Price = Equity ÷ shares. No Cash−Debt bridge (unlike EV/Sales)."),
-          tags$p(id = "ynow_rel_multiples_ps_rev_note", class = "help-block", "P/S Revenue is filled together with Enterprise Revenue when you Fill from statements; you may override either field."),
+          tags$p(id = "ynow_rel_multiples_ps_rev_note", class = "help-block", "P/S Revenue is filled together with Enterprise Revenue from statements; you may override either field."),
           hr(style = "border-top:1px solid #BDC3C7;"),
           h4(tags$b("EV/Sales & EV/ARR")),
           fluidRow(
@@ -818,7 +809,7 @@ tabBox(
             "ynow_rel_formula_book",
             "Implied Price = BVPS × P/B"
           ),
-          .rel_run_row(ns, "btn_calc_rel_book", "btn_reset_rel_book", "btn_sync_rel_book")
+          .rel_run_row(ns, "btn_calc_rel_book", "btn_reset_rel_book")
         ),
         tabPanel(
           "Settings",
@@ -838,7 +829,7 @@ tabBox(
           ),
           tags$p(
             id = "ynow_rel_multiples_pb_help", class = "help-block",
-            "Fill from statements writes quote-currency BVPS. Justified P/B (ROE, Ke, SGR) stays on Appr. Asset-based."
+            "Statement fill writes quote-currency BVPS. Justified P/B (ROE, Ke, SGR) stays on Appr. Asset-based."
           )
         )
       )
@@ -1036,22 +1027,6 @@ relative_multiples_module_server <- function(id,
     .sync_once_on_bind("pe_multiple")
     .sync_once_on_bind("ps_multiple")
     .sync_once_on_bind("pb_multiple")
-    observeEvent(input$btn_sync_rel, {
-      sync_from_statements()
-      showNotification(.str("rel_multiples_synced"), type = "message")
-    })
-    observeEvent(input$btn_sync_rel_ev, {
-      sync_from_statements()
-      showNotification(.str("rel_multiples_synced"), type = "message")
-    })
-    observeEvent(input$btn_sync_rel_rev, {
-      sync_from_statements()
-      showNotification(.str("rel_multiples_synced"), type = "message")
-    })
-    observeEvent(input$btn_sync_rel_book, {
-      sync_from_statements()
-      showNotification(.str("rel_multiples_synced"), type = "message")
-    })
     observeEvent(input$peg_growth_src, {
       d_is <- tryCatch(d_income_statement(), error = function(e) NULL)
       g_pct <- if (identical(as.character(input$peg_growth_src)[1], "rev_cagr")) {
