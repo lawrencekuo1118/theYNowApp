@@ -63,8 +63,11 @@ check("NAV fair uses flow", grepl("ynow_model_result_num(raw)", nav_src, fixed =
 
 # P/B: fair first; no Overview navps KPI
 pos_fair <- regexpr('valueBoxOutput(ns("vbx_fair")', pb_src, fixed = TRUE)
-pos_bvps <- regexpr('valueBoxOutput(ns("vbx_bvps")', pb_src, fixed = TRUE)
-check("P/B fair leftmost", pos_fair > 0 && pos_bvps > pos_fair)
+pos_metric <- regexpr('valueBoxOutput(ns("vbx_metric")', pb_src, fixed = TRUE)
+check("P/B fair leftmost", pos_fair > 0 && pos_metric > pos_fair)
+check("P/B Overview uses one metric KPI", grepl('valueBoxOutput(ns("vbx_metric")', pb_src, fixed = TRUE))
+check("P/B Overview drops mixed BVPS KPI", !grepl('valueBoxOutput(ns("vbx_bvps")', pb_src, fixed = TRUE))
+check("P/B Overview drops mixed TBVPS KPI", !grepl('valueBoxOutput(ns("vbx_tbvps")', pb_src, fixed = TRUE))
 check("P/B Overview drops navps KPI", !grepl('valueBoxOutput(ns("vbx_navps")', pb_src, fixed = TRUE))
 check("P/B fair uses flow", grepl("ynow_model_result_num(raw)", pb_src, fixed = TRUE))
 
@@ -127,7 +130,11 @@ check(
 )
 
 # i18n keys both locales
-for (k in c("pb_vbx_fair", "ri_vbx_fv", "ri_vbx_b0", "ri_vbx_pv", "ri_vbx_tv")) {
+for (k in c(
+  "pb_vbx_fair", "pb_vbx_fair_bvps", "pb_vbx_fair_tbvps", "pb_vbx_fair_navps",
+  "pb_vbx_fair_adj", "pb_vbx_adj_bvps", "pb_vbx_mkt_bvps", "pb_vbx_mkt_tbvps",
+  "pb_vbx_mkt_navps", "pb_vbx_mkt_adj", "ri_vbx_fv", "ri_vbx_b0", "ri_vbx_pv", "ri_vbx_tv"
+)) {
   check(paste("locale key", k), length(gregexpr(paste0(k, " ="), loc_src, fixed = TRUE)[[1]]) >= 2L)
 }
 
