@@ -49,10 +49,7 @@ if (!exists("ui_str", mode = "function")) {
 icon <- function(...) shiny::tags$i(class = "fa")
 withSpinner <- function(x, ...) x
 plotlyOutput <- function(...) shiny::tags$div(class = "plotly-stub")
-if (!requireNamespace("DT", quietly = TRUE)) {
-  DT <- new.env()
-  DT$dataTableOutput <- function(...) shiny::tags$div()
-}
+if (!requireNamespace("DT", quietly = TRUE)) stop("DT required")
 
 ynow_calc_btn <- function(input_id, label, block = TRUE) {
   shiny::actionButton(input_id, label, class = "ynow-btn-calc")
