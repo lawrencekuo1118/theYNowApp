@@ -92,6 +92,10 @@ check("pinned bar is invoked after Yahoo industry info", bar_call_pos > yahoo_po
 check("pinned bar sits before ticker typeahead script", typeahead_pos > bar_call_pos && bar_call_pos > 0L)
 check("Model Dashboard no longer hosts section:beta_box", !grepl("section:beta_box", gs_chunk, fixed = TRUE))
 check("Model Dashboard no longer hosts title BETA tabBox", !grepl('title = "BETA"', gs_chunk, fixed = TRUE))
+check("BETA block remains on the Income/Cashflow chrome", grepl(".ynow_dashboard_beta_box_ui()", ui_txt, fixed = TRUE))
+ddm_body_slice <- .slice_between(ui_txt, "\\.ynow_page_ui_ddm\\s*<-\\s*function", "\\.ynow_dcf_shell_ui\\s*<-\\s*function")
+check("DDM D0 shell hosts the discount block", grepl("ynow_ddm_d0_discount_block", ddm_shell, fixed = TRUE))
+check("DDM body no longer hosts a standalone DIVIDEND DISCOUNT block", !grepl("DIVIDEND DISCOUNT", ddm_body_slice, fixed = TRUE))
 
 check("server still reads beta_u_apply_source", grepl("input$beta_u_apply_source", srv_txt, fixed = TRUE))
 check("server observes apply_beta_u_selected", grepl("input$apply_beta_u_selected", srv_txt, fixed = TRUE))

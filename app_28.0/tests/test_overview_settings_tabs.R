@@ -297,8 +297,15 @@ for (nm in names(rel)) {
   }
 }
 check(
-  "DDM calculation details stay in the body",
-  "DDM Calculation Details" %in% tab_anchors(ddm_body)
+  "DDM discount outputs sit in the D0 shell tab",
+  grepl("mod_ddm-ibx_d0_scraped", ddm_shell, fixed = TRUE) &&
+    grepl("ynow_ddm_d0_discount_block", ddm_shell, fixed = TRUE)
+)
+check(
+  "DDM discount block left the lazy body",
+  !grepl("DIVIDEND DISCOUNT", ddm_body, fixed = TRUE) &&
+    !grepl("mod_ddm-ibx_d0_scraped", ddm_body, fixed = TRUE) &&
+    !("DDM Calculation Details" %in% tab_anchors(ddm_body))
 )
 
 check(

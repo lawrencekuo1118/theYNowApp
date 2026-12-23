@@ -4435,6 +4435,24 @@ tabPanel(
                  tags$br(),
                  htmlOutput("mod_ddm-txt_d0_avg_res")
                )
+             ),
+             tags$div(
+               id = "ynow_ddm_d0_discount_block",
+               h4(ui_i18n("box_dividend_discount")),
+               fluidRow(
+                 infoBoxOutput("mod_ddm-ibx_d0_scraped", width = 4),
+                 infoBoxOutput("mod_ddm-ibx_d0_eps", width = 4),
+                 infoBoxOutput("mod_ddm-ibx_d0_payout", width = 4)
+               ),
+               fluidRow(
+                 column(
+                   width = 12,
+                   div(
+                     ui_i18n("ddm_details_smooth_note"),
+                     style = "font-size: 15px; font-weight: bold; color: #2C3E50; margin-bottom: 15px; padding: 10px; background-color: #F2F4F4; border-radius: 8px;"
+                   )
+                 )
+               )
              )
            ),
            # Ke ↔ Beta 左右對調：Ke 在前（對齊 DCF 的 WACC → Beta 節奏）
@@ -4522,26 +4540,6 @@ tabPanel(
 #' DDM charts, KPIs, and sensitivity. Omits readiness input ids.
 .ynow_page_ui_ddm <- function() {
   tagList(
-    tabBox(title = "DIVIDEND DISCOUNT", width = "auto",
-           tabPanel(
-             "DDM Calculation Details",
-             fluidRow(
-               infoBoxOutput("mod_ddm-ibx_d0_scraped", width = 4),
-               infoBoxOutput("mod_ddm-ibx_d0_eps", width = 4),
-               infoBoxOutput("mod_ddm-ibx_d0_payout", width = 4)
-             ),
-             fluidRow(
-               column(
-                 width = 12,
-                 div(
-                   ui_i18n("ddm_details_smooth_note"),
-                   style = "font-size: 15px; font-weight: bold; color: #2C3E50; margin-bottom: 15px; padding: 10px; background-color: #F2F4F4; border-radius: 8px;"
-                 )
-               )
-             )
-           )
-    ),
-
     tabBox(title = "SENSITIVITY", width = "auto",
            fluidRow(
              column(
