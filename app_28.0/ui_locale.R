@@ -272,7 +272,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     rel_multiples_bridge_heading = "Capital bridge & shares",
     rel_multiples_ps_rev_note = paste0(
-      "P/S Revenue is filled together with Enterprise Revenue when you Fill from statements; ",
+      "P/S Revenue is filled together with Enterprise Revenue from statements; ",
       "you may override either field."
     ),
     rel_mode_label = "Select capital-claim family:",
@@ -383,7 +383,6 @@ locale_for_market <- function(mode = get_market_mode()) {
       "Conglomerate discount (often 10%–30%) is market narrative only — not applied in this engine."
     ),
     rel_multiples_btn_calc = "Run multiples",
-    rel_multiples_btn_sync = "Fill from statements",
     rel_multiples_pe_heading = "P/E & Forward P/E",
     rel_multiples_peg_heading = "PEG (relative indicator)",
     rel_multiples_ev_heading = "Enterprise multiples",
@@ -412,6 +411,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     rel_multiples_arr_help = "ARR is not in core statements — enter manually or leave blank (N/A).",
     rel_multiples_bridge_help = "Cash, Total Debt, Shares, and total Revenue are set once on Model Dashboard → Shared model parameters. This page shows the applied values.",
+    rel_multiples_pb_help = "Statement fill writes quote-currency BVPS. Justified P/B (ROE, Ke, SGR) stays on Appr. Asset-based.",
     rel_multiples_vbx_pe = "P/E Implied Price",
     rel_multiples_vbx_fpe = "Forward P/E Implied Price",
     rel_multiples_vbx_peg = "PEG",
@@ -450,7 +450,6 @@ locale_for_market <- function(mode = get_market_mode()) {
       "Relative valuation only — do not treat these Implied Prices as Intrinsic Value, ",
       "and do not average them with DCF / DDM / RI / P/B."
     ),
-    rel_multiples_synced = "Filled from statements: EPS, FCFF, EBIT, EBITDA, Revenue, cash, debt, and shares.",
     rel_multiples_shares_fx_block = "Quote currency ≠ statement currency and ADR/FX alignment failed — shares withheld.",
     rel_multiples_shares_basic = "Using Basic / statement shares (not auto-adjusted diluted quote shares).",
     rel_multiples_growth_sgr = "Central terminal SGR",
@@ -5473,7 +5472,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     rel_multiples_bridge_heading = "資本橋接與股數",
     rel_multiples_ps_rev_note = paste0(
-      "按「從財報帶入」時，P/S 營收會與 Enterprise 營收一併帶入；",
+      "載入財報時，P/S 營收會與 Enterprise 營收一併帶入；",
       "之後仍可各自覆寫。"
     ),
     rel_mode_label = "選擇資本請求權家族：",
@@ -5584,7 +5583,6 @@ locale_for_market <- function(mode = get_market_mode()) {
       "控股折價（常見 10%–30%）僅為市場敘事——本引擎不套用。"
     ),
     rel_multiples_btn_calc = "試算倍數",
-    rel_multiples_btn_sync = "從財報帶入",
     rel_multiples_pe_heading = "P/E 與 Forward P/E",
     rel_multiples_peg_heading = "PEG（相對指標）",
     rel_multiples_ev_heading = "企業倍數",
@@ -5613,6 +5611,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     rel_multiples_arr_help = "核心財報無 ARR——請手動輸入，或留空（N/A）。",
     rel_multiples_bridge_help = "Cash、Total Debt、股數與總營收在 Model Dashboard → 模型共用參數設定一次。本頁只顯示套用結果。",
+    rel_multiples_pb_help = "財報帶入會寫入報價幣 BVPS。Justified P/B（ROE、Ke、SGR）仍在 Appr. Asset-based。",
     rel_multiples_vbx_pe = "P/E Implied Price",
     rel_multiples_vbx_fpe = "Forward P/E Implied Price",
     rel_multiples_vbx_peg = "PEG",
@@ -5651,7 +5650,6 @@ locale_for_market <- function(mode = get_market_mode()) {
       "僅為相對估值——請勿將 Implied Price 視為 Intrinsic Value，",
       "亦勿與 DCF／DDM／RI／P/B 直接平均。"
     ),
-    rel_multiples_synced = "已從財報帶入 EPS、FCFF、EBIT、EBITDA、營收、現金、負債與股數。",
     rel_multiples_shares_fx_block = "報價幣≠財報幣且 ADR／FX 無法約當，已拒用股數。",
     rel_multiples_shares_basic = "使用基本／財報股數（非自動約當之稀釋報價股）。",
     rel_multiples_growth_sgr = "中央終值 SGR",

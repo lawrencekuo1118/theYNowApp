@@ -364,6 +364,52 @@ check(
     grepl('.sync_once_on_bind("pe_multiple")', mod_src, fixed = TRUE) &&
     grepl('.sync_once_on_bind("ps_multiple")', mod_src, fixed = TRUE)
 )
+check(
+  "relative multiples source has no Fill-from-statements button or click fill action",
+  !grepl("btn_sync_rel", mod_src, fixed = TRUE) &&
+    !grepl("ynow-rel-sync-lbl", mod_src, fixed = TRUE) &&
+    !grepl("Fill from statements", mod_src, fixed = TRUE) &&
+    !grepl("rel_multiples_synced", mod_src, fixed = TRUE) &&
+    !grepl("observeEvent(input$btn_sync_rel", mod_src, fixed = TRUE)
+)
+if (!requireNamespace("shiny", quietly = TRUE) ||
+    !requireNamespace("shinydashboard", quietly = TRUE) ||
+    !requireNamespace("htmltools", quietly = TRUE)) {
+  stop("shiny, shinydashboard, and htmltools are required to render relative-valuation bodies")
+}
+suppressPackageStartupMessages({
+  library(shiny)
+  library(shinydashboard)
+})
+rel_bodies <- relative_multiples_bodies_ui("mod_rel")
+for (nm in c("rel_mult_ev", "rel_multiples_calculator", "rel_mult_rev", "rel_mult_book")) {
+  html <- paste(as.character(rel_bodies[[nm]]), collapse = "\n")
+  check(
+    paste("Appr. Relative Valuation", nm, "omits Fill from statements"),
+    !grepl("Fill from statements", html, fixed = TRUE) &&
+      !grepl("從財報帶入", html, fixed = TRUE) &&
+      !grepl("btn_sync_rel", html, fixed = TRUE) &&
+      grepl("Run multiples", html, fixed = TRUE)
+  )
+}
+check(
+  "relative fill-button locale keys are gone",
+  identical(ui_str("rel_multiples_btn_sync", "en"), "rel_multiples_btn_sync") &&
+    identical(ui_str("rel_multiples_btn_sync", "zh-TW"), "rel_multiples_btn_sync") &&
+    identical(ui_str("rel_multiples_synced", "en"), "rel_multiples_synced")
+)
+check(
+  "P/S and P/B help no longer tell users to Fill from statements",
+  !grepl("Fill from statements", ui_str("rel_multiples_ps_rev_note", "en"), fixed = TRUE) &&
+    !grepl("從財報帶入", ui_str("rel_multiples_ps_rev_note", "zh-TW"), fixed = TRUE) &&
+    !grepl("Fill from statements", ui_str("rel_multiples_pb_help", "en"), fixed = TRUE) &&
+    !grepl("從財報帶入", ui_str("rel_multiples_pb_help", "zh-TW"), fixed = TRUE)
+)
+check(
+  "SOTP Fill from statements stays on the Meta-Framework tab",
+  grepl("Fill from statements", sotp_src, fixed = TRUE) &&
+    grepl('ns("btn_sync_sotp")', sotp_src, fixed = TRUE)
+)
 source("auth_account.R", local = TRUE)
 check("lite hides relative families via the shared catalog", all(c("rel_multiples_calculator", "rel_mult_ev", "rel_mult_rev", "rel_mult_book") %in% ynow_sidebar_lite_omit_tabs()))
 check("lite hides SOTP via the shared catalog", "sotp_calculator" %in% ynow_sidebar_lite_omit_tabs())
