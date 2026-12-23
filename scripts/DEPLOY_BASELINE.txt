@@ -7,5 +7,5 @@ commit=2339268135a64dd064528d41e40d8e0b5e1eafa1
 short=23392681
 message=chore: record shipped display version v28.87
 captured_at=2026-12-08T17:54:19Z
-display_version=v28.87
+display_version=v28.88
 note=Shipped v28.87 via deploy_app_21.R (cloud tip-ship / Actions). Live status=running; rsconnect bundleId=12920856.
