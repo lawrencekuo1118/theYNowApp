@@ -63,6 +63,13 @@ ynow_calc_reset_row <- function(calc_ui, reset_ui, sync_ui = NULL) {
 lock_numeric_input <- function(ui) ui
 .beta_model_source_section_ui <- function(...) shiny::tags$div(id = "beta-stub")
 .model_param_sensitivity_box <- function(...) shiny::tags$div(class = "param-sens-stub")
+.ynow_beta_above_sensitivity_slot_ui <- function(tab) {
+  shiny::tags$div(
+    id = paste0("ynow_beta_slot_", tab),
+    class = "ynow-beta-above-sensitivity-slot",
+    `data-ynow-beta-slot` = tab
+  )
+}
 .dcf_two_stage_params_box <- function() shiny::tags$div(id = "dcf-two-stage-stub")
 .ddm_two_stage_params_box <- function() shiny::tags$div(id = "ddm-two-stage-stub")
 .ddm_formula_banner <- function() shiny::tags$div(id = "ddm-formula-stub")
@@ -190,6 +197,14 @@ check("RI shell has no Beta (β) sub-tab", !("Beta (β)" %in% tab_anchors(ri_she
 check("RI run button is on the shell overview", grepl("mod_ri-btn_calc_ri", ri_shell, fixed = TRUE))
 check("RI run button left the body", !grepl("mod_ri-btn_calc_ri", ri_body, fixed = TRUE))
 check("RI sensitivity stays in the body", "Sensitivity Analysis" %in% tab_anchors(ri_body))
+check(
+  "RI BETA slot renders immediately before sensitivity",
+  {
+    slot_pos <- regexpr('id="ynow_beta_slot_ri_calculator"', ri_body, fixed = TRUE)[1]
+    sens_pos <- regexpr("Sensitivity Analysis", ri_body, fixed = TRUE)[1]
+    slot_pos > 0L && sens_pos > slot_pos
+  }
+)
 
 nav_shell <- html_of(nav_module_shell_ui("mod_nav"))
 nav_body <- html_of(nav_module_body_ui("mod_nav"))
@@ -236,6 +251,15 @@ check(
   "DCF details stay in the body",
   "DCF Calculation Details" %in% tab_anchors(dcf_body)
 )
+check(
+  "DCF BETA slot renders immediately before SENSITIVITY",
+  {
+    slot_pos <- regexpr('id="ynow_beta_slot_dcf_calculator"', dcf_body, fixed = TRUE)[1]
+    sens_pos <- regexpr("SENSITIVITY", dcf_body, fixed = TRUE)[1]
+    details_pos <- regexpr("DCF Calculation Details", dcf_body, fixed = TRUE)[1]
+    slot_pos > 0L && details_pos > 0L && slot_pos > details_pos && sens_pos > slot_pos
+  }
+)
 # Metric cards restored to affiliated shell sub-tabs (not Overview body clutter).
 check("growth KPIs on FCF Projection shell", grepl("ibx_estimated_g", dcf_shell, fixed = TRUE) &&
   grepl("ibx_sgr", dcf_shell, fixed = TRUE))
@@ -281,6 +305,14 @@ check("DDM shell has no Beta (β) sub-tab", !("Beta (β)" %in% ddm_tabs))
 check("DDM overview not a body tab", !("ddm_overview" %in% tab_anchors(ddm_body)))
 check("DDM run button is on the shell", grepl("mod_ddm-btn_calc_ddm", ddm_shell, fixed = TRUE))
 check("DDM run button left the body", !grepl("mod_ddm-btn_calc_ddm", ddm_body, fixed = TRUE))
+check(
+  "DDM BETA slot renders immediately before SENSITIVITY",
+  {
+    slot_pos <- regexpr('id="ynow_beta_slot_ddm_calculator"', ddm_body, fixed = TRUE)[1]
+    sens_pos <- regexpr("SENSITIVITY", ddm_body, fixed = TRUE)[1]
+    slot_pos > 0L && sens_pos > slot_pos
+  }
+)
 
 rel <- relative_multiples_bodies_ui("mod_rel")
 for (nm in names(rel)) {

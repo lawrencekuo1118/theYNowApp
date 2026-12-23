@@ -6731,3 +6731,110 @@
             document.addEventListener('shiny:idle', function () { sync(); });
           }
         })();
+
+        /* Place the single BETA instance immediately above the active tab SENSITIVITY block. */
+        (function () {
+          var BETA_TABS = {
+            dcf_calculator: 'ynow_beta_slot_dcf_calculator',
+            ddm_calculator: 'ynow_beta_slot_ddm_calculator',
+            ri_calculator: 'ynow_beta_slot_ri_calculator'
+          };
+          var BETA_HOSTS = {
+            ynow_lazy_host_dcf_calculator: true,
+            ynow_lazy_host_ddm_calculator: true,
+            ynow_lazy_host_ri_calculator: true
+          };
+
+          function currentTab() {
+            try {
+              var shinyTab = window.Shiny && Shiny.shinyapp && Shiny.shinyapp.$inputValues
+                ? Shiny.shinyapp.$inputValues.sidebar_tabs
+                : null;
+              if (shinyTab) return String(shinyTab);
+            } catch (eTab) {}
+            var link = document.querySelector('.sidebar-menu li.active > a[data-value]') ||
+                       document.querySelector('.main-sidebar .sidebar-menu a[data-value].active');
+            return link ? (link.getAttribute('data-value') || '') : '';
+          }
+
+          function parkHome() {
+            var home = document.getElementById('ynow_income_beta_park_home');
+            var park = document.getElementById('ynow_income_beta_park');
+            if (!home || !park) return;
+            park.classList.remove('ynow-income-beta-placed');
+            if (park.parentNode !== home) home.appendChild(park);
+          }
+
+          function placeBetaAboveSensitivity() {
+            var park = document.getElementById('ynow_income_beta_park');
+            if (!park) return;
+            var tab = currentTab();
+            var slotId = BETA_TABS[tab];
+            var slot = slotId ? document.getElementById(slotId) : null;
+            if (!slot) {
+              parkHome();
+              return;
+            }
+            if (park.parentNode !== slot) slot.appendChild(park);
+            park.classList.add('ynow-income-beta-placed');
+            try {
+              window.dispatchEvent(new Event('resize'));
+            } catch (eResize) {}
+          }
+
+          function parkIfHostInvalidated(name) {
+            if (!name || !BETA_HOSTS[name]) return;
+            var park = document.getElementById('ynow_income_beta_park');
+            var host = document.getElementById(name);
+            /* Only lift BETA out of the host that is about to rebuild. A late
+               invalidation from a tab just left must not hide the active BETA. */
+            if (park && host && host.contains(park)) parkHome();
+            schedulePlace();
+          }
+
+          function schedulePlace() {
+            placeBetaAboveSensitivity();
+            setTimeout(placeBetaAboveSensitivity, 60);
+            setTimeout(placeBetaAboveSensitivity, 240);
+            setTimeout(placeBetaAboveSensitivity, 800);
+          }
+
+          if (!document.documentElement.getAttribute('data-ynow-beta-above-sens')) {
+            document.documentElement.setAttribute('data-ynow-beta-above-sens', '1');
+            document.addEventListener('shiny:connected', schedulePlace);
+            document.addEventListener('shiny:idle', placeBetaAboveSensitivity);
+            document.addEventListener('shiny:value', function (ev) {
+              var name = ev && (ev.name || (ev.originalEvent && ev.originalEvent.name));
+              if (name && BETA_HOSTS[name]) schedulePlace();
+            });
+            document.addEventListener('shiny:outputinvalidated', function (ev) {
+              var name = ev && (ev.name || (ev.originalEvent && ev.originalEvent.name));
+              if (name) parkIfHostInvalidated(name);
+            });
+            document.addEventListener('shiny:inputchanged', function (ev) {
+              if (ev && ev.name === 'sidebar_tabs') {
+                parkHome();
+                schedulePlace();
+              }
+            });
+            if (window.jQuery) {
+              window.jQuery(document).on('shiny:idle', placeBetaAboveSensitivity);
+              window.jQuery(document).on('shiny:value', function (ev) {
+                if (ev && ev.name && BETA_HOSTS[ev.name]) schedulePlace();
+              });
+              window.jQuery(document).on('shiny:outputinvalidated', function (ev) {
+                if (ev && ev.name) parkIfHostInvalidated(ev.name);
+              });
+              window.jQuery(document).on('shown.bs.tab', schedulePlace);
+            }
+            if (window.MutationObserver) {
+              var obs = new MutationObserver(function () {
+                setTimeout(placeBetaAboveSensitivity, 0);
+              });
+              Object.keys(BETA_HOSTS).forEach(function (hostId) {
+                var host = document.getElementById(hostId);
+                if (host) obs.observe(host, { childList: true, subtree: true });
+              });
+            }
+          }
+        })();

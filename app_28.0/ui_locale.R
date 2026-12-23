@@ -3239,7 +3239,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     capm_box_title = "CAPM Estimate rₑ",
     ddm_ke_source_capm = "Source: CAPM estimate",
     ddm_ke_source_manual = "Source: manual / rₑ override",
-    ddm_ke_tab_note = "DDM: the discount rate on this page is Ke (CAPM cost of equity). The layout matches DCF → WACC: estimates above, CAPM below. The β source is on the BETA block under Yahoo industry info.",
+    ddm_ke_tab_note = "DDM: the discount rate on this page is Ke (CAPM cost of equity). The layout matches DCF → WACC: estimates above, CAPM below. The β source is on the BETA block above SENSITIVITY.",
     ibx_ddm_ke_title = "Cost of equity (Ke)",
     ddm_ke_box_title = "Ke Estimate",
     ddm_ke_help = paste0(
@@ -3252,7 +3252,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ddm_ke_bridge_help = paste0(
       "DDM discounts at r = equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
       "When \"Use estimated Ke\" is checked, r follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-      "Choose the β source on the BETA block under Yahoo industry info."
+      "Choose the β source on the BETA block above SENSITIVITY."
     ),
     ddm_capm_box_title = "CAPM Estimate Ke",
     btn_calc_ddm_capm = "Estimate Ke (CAPM)",
@@ -8846,7 +8846,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     capm_box_title = "CAPM 估算 rₑ",
     ddm_ke_source_capm = "來源：CAPM 估算",
     ddm_ke_source_manual = "來源：手動／rₑ 覆寫",
-    ddm_ke_tab_note = "DDM：本頁折現率為 Ke（CAPM 股權成本）。版面節奏對齊 DCF→WACC：上列估算、下列 CAPM；β 來源見 Yahoo 產業資訊下方的 BETA 區塊。",
+    ddm_ke_tab_note = "DDM：本頁折現率為 Ke（CAPM 股權成本）。版面節奏對齊 DCF→WACC：上列估算、下列 CAPM；β 來源見 SENSITIVITY 區塊上方的 BETA 區塊。",
     ibx_ddm_ke_title = "股權成本 (Ke)",
     ddm_ke_box_title = "Ke 估算",
     ddm_ke_help = paste0(
@@ -8859,7 +8859,7 @@ locale_for_market <- function(mode = get_market_mode()) {
     ddm_ke_bridge_help = paste0(
       "DDM 折現率 r＝股權成本 Ke，與 DCF→WACC 的 rₑ 同源（central Ke）。",
       "勾選「採用估算 Ke」時跟隨 CAPM；取消後可手動覆寫，並與 WACC 分頁 rₑ 雙向同步。",
-      "β 來源請至 Yahoo 產業資訊下方的 BETA 區塊選擇。"
+      "β 來源請至 SENSITIVITY 區塊上方的 BETA 區塊選擇。"
     ),
     ddm_capm_box_title = "CAPM 估算 Ke",
     btn_calc_ddm_capm = "估算 Ke（CAPM）",

@@ -6081,7 +6081,14 @@
           margin: 0;
           padding-left: 20px;
         }
-        /* Income/Cashflow: former Model Dashboard BETA block under Yahoo industry info. */
+        /* Income/Cashflow: former Model Dashboard BETA block, placed above SENSITIVITY. */
+        .ynow-income-beta-park-home:empty,
+        .ynow-beta-above-sensitivity-slot:empty {
+          display: none;
+        }
+        .ynow-income-beta-park:not(.ynow-income-beta-placed) {
+          display: none;
+        }
         .ynow-income-beta-bar {
           width: 100%;
           margin: 0 0 12px 0;
