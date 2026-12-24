@@ -185,6 +185,12 @@ check("ri_ke_tab_note en is RI copy", grepl("^RI:", en_note) && grepl("DDM", en_
 check("ri_ke_tab_note zh-TW is RI copy", grepl("RI：", zh_note, fixed = TRUE) && grepl("DDM", zh_note, fixed = TRUE))
 check("RI bridge title names RI", identical(ui_str("ri_ke_bridge_title", "en"), "Ke and RI"))
 check("RI bridge zh title names RI", grepl("RI", ui_str("ri_ke_bridge_title", "zh-TW"), fixed = TRUE))
+server_txt <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+check(
+  "RI Ke observer ignores delayed CAPM echoes",
+  grepl("ri_ke_push_hist", server_txt, fixed = TRUE) &&
+    grepl("ri_use_estimated_re", server_txt, fixed = TRUE)
+)
 
 if (fail > 0L) {
   cat("FAILED ", fail, " checks\n", sep = "")

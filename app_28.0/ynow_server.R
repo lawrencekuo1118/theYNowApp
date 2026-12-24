@@ -12444,11 +12444,24 @@ server <- function(input, output, session) {
     infoBox("ERP (Rm−Rf)", h3(disp), icon = icon("arrow-up"), color = "purple", fill = TRUE)
   })
 
+  ri_ke_push_hist <- reactiveVal(numeric())
+  observeEvent(central_ke(), {
+    follow <- if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    if (!isTRUE(follow)) return()
+    ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
+    if (!is.finite(ke)) return()
+    hist <- c(ri_ke_push_hist(), round(ke, 2))
+    ri_ke_push_hist(utils::tail(unique(hist), 8L))
+  }, ignoreInit = FALSE)
   observeEvent(input[["mod_ri-ri_ke"]], {
     ke <- suppressWarnings(as.numeric(input[["mod_ri-ri_ke"]])[1])
     if (!is.finite(ke)) return()
+    ke_r <- round(ke, 2)
+    hist <- suppressWarnings(as.numeric(ri_ke_push_hist()))
+    if (length(hist) && any(abs(hist - ke_r) <= 0.02)) return()
     estimated <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
     follow <- if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    if (is.finite(estimated) && abs(ke_r - round(estimated, 2)) <= 0.02) return()
     if (isTRUE(follow) && is.finite(estimated) && abs(ke - estimated) > 0.02) {
       updateCheckboxInput(session, "ri_use_estimated_re", value = FALSE)
     }
