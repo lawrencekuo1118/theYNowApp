@@ -412,9 +412,8 @@ ddm_ke_bridge_settings_ui <- function(width = 6) {
       id = "ynow_ddm_ke_bridge_help",
       style = "margin:0 0 10px 0;color:#666;font-size:12px;line-height:1.55;",
       paste0(
-        "DDM discounts at equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
-        "When \"Use estimated Ke\" is checked, Ke follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-        "Choose the β source on the BETA block above SENSITIVITY."
+        "DDM discounts at equity cost Ke. When \"Use estimated Ke\" is checked, Ke = Rf + β × (Rm − Rf) using the β selected on the BETA block above SENSITIVITY. ",
+        "A manual Ke entry overrides that result."
       )
     ),
     tags$div(
@@ -4490,8 +4489,8 @@ tabPanel(
                    id = "ynow_ddm_ke_help",
                    style = "margin:0 0 8px 0;color:#666;font-size:12px;",
                    paste0(
-                     "Ke = Rf + β × (Rm − Rf). Bidirectionally synced with DCF→WACC \"Use estimated rₑ\" and the rₑ value; ",
-                     "when checked, Ke follows CAPM; uncheck to override manually."
+                     "Ke = Rf + β × (Rm − Rf). When \"Use estimated Ke\" is checked, Ke follows the β selected on the BETA block above SENSITIVITY. ",
+                     "Type a Ke value to override that estimate."
                    )
                  ),
                  actionButton("calc_ddm_ke", "Calculate Ke (CAPM)", class = "btn-primary"),

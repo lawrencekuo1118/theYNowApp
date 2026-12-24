@@ -3237,22 +3237,21 @@ locale_for_market <- function(mode = get_market_mode()) {
     btn_calc_rd = "Estimate rᵈ",
     btn_calc_wacc = "Calculate WACC",
     capm_box_title = "CAPM Estimate rₑ",
-    ddm_ke_source_capm = "Source: CAPM estimate",
-    ddm_ke_source_manual = "Source: manual / rₑ override",
-    ddm_ke_tab_note = "DDM: the discount rate on this page is Ke (CAPM cost of equity). The layout matches DCF → WACC: estimates above, CAPM below. The β source is on the BETA block above SENSITIVITY.",
+    ddm_ke_source_capm = "Source: selected β CAPM estimate",
+    ddm_ke_source_manual = "Source: manual Ke override",
+    ddm_ke_tab_note = "DDM: the discount rate on this page is Ke (CAPM cost of equity). Ke uses the β selected on the BETA block above SENSITIVITY, unless you enter Ke yourself.",
     ibx_ddm_ke_title = "Cost of equity (Ke)",
     ddm_ke_box_title = "Ke Estimate",
     ddm_ke_help = paste0(
-      "Discount rate r = Ke = Rf + β × (Rm − Rf). Bidirectionally synced with DCF→WACC \"Use estimated rₑ\" and the rₑ value; ",
-      "when checked, r follows CAPM; uncheck to override manually."
+      "Discount rate r = Ke = Rf + β × (Rm − Rf). When \"Use estimated Ke\" is checked, Ke follows the β selected on the BETA block above SENSITIVITY. ",
+      "Type a Ke value to override that estimate."
     ),
     ddm_use_estimated_ke_label = "Use estimated Ke (from CAPM)",
     btn_calc_ddm_ke = "Calculate Ke (CAPM)",
     ddm_ke_bridge_title = "Ke and central rₑ",
     ddm_ke_bridge_help = paste0(
-      "DDM discounts at r = equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
-      "When \"Use estimated Ke\" is checked, r follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-      "Choose the β source on the BETA block above SENSITIVITY."
+      "DDM discounts at equity cost Ke. When \"Use estimated Ke\" is checked, Ke = Rf + β × (Rm − Rf) using the β selected on the BETA block above SENSITIVITY. ",
+      "A manual Ke entry overrides that result."
     ),
     ddm_capm_box_title = "CAPM Estimate Ke",
     btn_calc_ddm_capm = "Estimate Ke (CAPM)",
@@ -8844,22 +8843,21 @@ locale_for_market <- function(mode = get_market_mode()) {
     btn_calc_rd = "估算 rᵈ",
     btn_calc_wacc = "計算 WACC",
     capm_box_title = "CAPM 估算 rₑ",
-    ddm_ke_source_capm = "來源：CAPM 估算",
-    ddm_ke_source_manual = "來源：手動／rₑ 覆寫",
-    ddm_ke_tab_note = "DDM：本頁折現率為 Ke（CAPM 股權成本）。版面節奏對齊 DCF→WACC：上列估算、下列 CAPM；β 來源見 SENSITIVITY 區塊上方的 BETA 區塊。",
+    ddm_ke_source_capm = "來源：所選 β 的 CAPM 估算",
+    ddm_ke_source_manual = "來源：手動 Ke 覆寫",
+    ddm_ke_tab_note = "DDM：本頁折現率為 Ke（CAPM 股權成本）。Ke 採用 SENSITIVITY 區塊上方的 BETA 區塊所選的 β；若自行輸入 Ke，則以手動值為準。",
     ibx_ddm_ke_title = "股權成本 (Ke)",
     ddm_ke_box_title = "Ke 估算",
     ddm_ke_help = paste0(
-      "折現率 r = Ke = Rf + β × (Rm − Rf)。與 DCF→WACC「採用估算 rₑ」及 rₑ 數值雙向同步；",
-      "勾選時 r 跟隨 CAPM，取消後可手動覆寫。"
+      "折現率 r = Ke = Rf + β × (Rm − Rf)。勾選「採用估算 Ke」時，Ke 跟隨 SENSITIVITY 區塊上方的 BETA 區塊所選的 β。",
+      "自行輸入 Ke 即覆寫該估算值。"
     ),
     ddm_use_estimated_ke_label = "採用估算 Ke（來自 CAPM）",
     btn_calc_ddm_ke = "計算 Ke（CAPM）",
     ddm_ke_bridge_title = "Ke 與中央 rₑ",
     ddm_ke_bridge_help = paste0(
-      "DDM 折現率 r＝股權成本 Ke，與 DCF→WACC 的 rₑ 同源（central Ke）。",
-      "勾選「採用估算 Ke」時跟隨 CAPM；取消後可手動覆寫，並與 WACC 分頁 rₑ 雙向同步。",
-      "β 來源請至 SENSITIVITY 區塊上方的 BETA 區塊選擇。"
+      "DDM 以股權成本 Ke 折現。勾選「採用估算 Ke」時，Ke = Rf + β × (Rm − Rf)，β 取自 SENSITIVITY 區塊上方的 BETA 區塊。",
+      "手動輸入 Ke 會覆寫該結果。"
     ),
     ddm_capm_box_title = "CAPM 估算 Ke",
     btn_calc_ddm_capm = "估算 Ke（CAPM）",
