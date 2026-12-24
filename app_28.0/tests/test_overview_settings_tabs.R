@@ -192,7 +192,7 @@ expect_shell_order <- function(label, shell_html, body_html, overview, followers
 
 ri_shell <- html_of(ri_module_shell_ui("mod_ri"))
 ri_body <- html_of(ri_module_body_ui("mod_ri"))
-expect_shell_order("RI", ri_shell, ri_body, "ri_overview", "RI Settings")
+expect_shell_order("RI", ri_shell, ri_body, "ri_overview", c("RI Settings", "Ke"))
 check("RI shell has no Beta (β) sub-tab", !("Beta (β)" %in% tab_anchors(ri_shell)))
 check("RI run button is on the shell overview", grepl("mod_ri-btn_calc_ri", ri_shell, fixed = TRUE))
 check("RI run button left the body", !grepl("mod_ri-btn_calc_ri", ri_body, fixed = TRUE))

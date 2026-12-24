@@ -2071,6 +2071,22 @@
             if (syncGsLab && s.sync_gs_beta_label) syncGsLab.textContent = s.sync_gs_beta_label;
             var ddmSyncGsLab = document.getElementById('ynow_ddm_sync_gs_beta_label');
             if (ddmSyncGsLab && s.sync_gs_beta_label) ddmSyncGsLab.textContent = s.sync_gs_beta_label;
+            var riCapmBoxTitle = document.getElementById('ynow_ri_capm_box_title');
+            if (riCapmBoxTitle && s.ri_capm_box_title) riCapmBoxTitle.textContent = s.ri_capm_box_title;
+            var riKeBoxTitle = document.getElementById('ynow_ri_ke_box_title');
+            if (riKeBoxTitle && s.ri_ke_box_title) riKeBoxTitle.textContent = s.ri_ke_box_title;
+            var riKeHelp = document.getElementById('ynow_ri_ke_help');
+            if (riKeHelp && s.ri_ke_help) riKeHelp.textContent = s.ri_ke_help;
+            var riKeBridgeTitle = document.getElementById('ynow_ri_ke_bridge_title');
+            if (riKeBridgeTitle && s.ri_ke_bridge_title) riKeBridgeTitle.textContent = s.ri_ke_bridge_title;
+            var riKeBridgeHelp = document.getElementById('ynow_ri_ke_bridge_help');
+            if (riKeBridgeHelp && s.ri_ke_bridge_help) riKeBridgeHelp.textContent = s.ri_ke_bridge_help;
+            var riUseEstKe = document.getElementById('ynow_ri_use_estimated_ke_label');
+            if (riUseEstKe && s.ri_use_estimated_ke_label) riUseEstKe.textContent = s.ri_use_estimated_ke_label;
+            setBtnLabel('calc_ri_ke', s.btn_calc_ri_ke);
+            setBtnLabel('calc_ri_capm', s.btn_calc_ri_capm);
+            var riSyncGsLab = document.getElementById('ynow_ri_sync_gs_beta_label');
+            if (riSyncGsLab && s.sync_gs_beta_label) riSyncGsLab.textContent = s.sync_gs_beta_label;
             document.querySelectorAll('.ynow-beta-source-heading').forEach(function (el) {
               if (s.beta_source_heading) el.textContent = s.beta_source_heading;
             });
@@ -2087,8 +2103,10 @@
             document.querySelectorAll('.ynow-btn-calc-capm').forEach(function (el) {
               if (!s.btn_calc_capm) return;
               var ic = el.querySelector('i');
-              /* Keep DDM CAPM button on its own key when present */
-              var lab = (el.id === 'calc_ddm_capm' && s.btn_calc_ddm_capm) ? s.btn_calc_ddm_capm : s.btn_calc_capm;
+              /* Keep DDM / RI CAPM buttons on their own keys when present */
+              var lab = s.btn_calc_capm;
+              if (el.id === 'calc_ddm_capm' && s.btn_calc_ddm_capm) lab = s.btn_calc_ddm_capm;
+              if (el.id === 'calc_ri_capm' && s.btn_calc_ri_capm) lab = s.btn_calc_ri_capm;
               el.innerHTML = (ic ? ic.outerHTML + ' ' : '') + lab;
             });
             var rfLab = document.querySelector('label[for="capm_rf"]');
@@ -2099,6 +2117,12 @@
             if (ddmRfLab && s.capm_rf_label) ddmRfLab.textContent = s.capm_rf_label;
             var ddmRmLab = document.querySelector('label[for="ddm_capm_rm"]');
             if (ddmRmLab && s.capm_rm_label) ddmRmLab.textContent = s.capm_rm_label;
+            var riRfLab = document.querySelector('label[for="ri_capm_rf"]');
+            if (riRfLab && s.capm_rf_label) riRfLab.textContent = s.capm_rf_label;
+            var riRmLab = document.querySelector('label[for="ri_capm_rm"]');
+            if (riRmLab && s.capm_rm_label) riRmLab.textContent = s.capm_rm_label;
+            var riKeFormula = document.getElementById('ynow_ri_ke_formula_banner');
+            if (riKeFormula) riKeFormula.textContent = 'Ke = Rf + β × (Rm − Rf)';
             var useEstRe = document.getElementById('ynow_use_estimated_re_label');
             if (useEstRe && s.use_estimated_re_label) useEstRe.textContent = s.use_estimated_re_label;
             var explainCoreTitle = document.getElementById('ynow_explain_core_callout_title');

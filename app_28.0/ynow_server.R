@@ -4808,6 +4808,8 @@ server <- function(input, output, session) {
       updateNumericInput(session, "capm_rm", label = ui_str("capm_rm_label", loc))
       updateNumericInput(session, "ddm_capm_rf", label = ui_str("capm_rf_label", loc))
       updateNumericInput(session, "ddm_capm_rm", label = ui_str("capm_rm_label", loc))
+      updateNumericInput(session, "ri_capm_rf", label = ui_str("capm_rf_label", loc))
+      updateNumericInput(session, "ri_capm_rm", label = ui_str("capm_rm_label", loc))
     }, error = function(e) NULL)
     tryCatch({
       updateCheckboxInput(
@@ -4819,6 +4821,12 @@ server <- function(input, output, session) {
       updateCheckboxInput(
         session, "ddm_use_estimated_re",
         label = ui_str("ddm_use_estimated_ke_label", loc)
+      )
+    }, error = function(e) NULL)
+    tryCatch({
+      updateCheckboxInput(
+        session, "ri_use_estimated_re",
+        label = ui_str("ri_use_estimated_ke_label", loc)
       )
     }, error = function(e) NULL)
     # Rolling lookback choices + Bottom-Up aggregation
@@ -7490,6 +7498,7 @@ server <- function(input, output, session) {
   }
   output$capm_rf_source_note <- renderUI({ .capm_rf_source_note_ui() })
   output$ddm_capm_rf_source_note <- renderUI({ .capm_rf_source_note_ui() })
+  output$ri_capm_rf_source_note <- renderUI({ .capm_rf_source_note_ui() })
 
   output$wacc_tax_source_note <- renderUI({
     mode <- tryCatch(normalize_market_mode(market_mode()), error = function(e) "US")
@@ -10886,6 +10895,9 @@ server <- function(input, output, session) {
     capm_beta = reactive(suppressWarnings(as.numeric(input$capm_beta)[1])),
     capm_rm = reactive(suppressWarnings(as.numeric(input$capm_rm)[1])),
     use_estimated_re = reactive(isTRUE(input$use_estimated_re)),
+    ri_use_estimated_ke = reactive({
+      if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    }),
     auto_calc_pulse = reactive(auto_calc_ri_pulse()),
     ui_locale = ui_locale
   )
@@ -12165,6 +12177,7 @@ server <- function(input, output, session) {
     lab <- .capm_beta_label_html(beta)
     updateNumericInput(session, "capm_beta", label = lab)
     updateNumericInput(session, "ddm_capm_beta", label = lab)
+    updateNumericInput(session, "ri_capm_beta", label = lab)
   }, ignoreInit = FALSE)
 
   # ---------- DDM「採用估算 Ke」↔ WACC「採用估算 rₑ」同步 ----------
@@ -12233,17 +12246,33 @@ server <- function(input, output, session) {
       }
     }
   }
-  observeEvent(input$capm_rf, { .sync_capm_pair("capm_rf", "ddm_capm_rf") }, ignoreInit = FALSE)
+  observeEvent(input$capm_rf, {
+    .sync_capm_pair("capm_rf", "ddm_capm_rf")
+    .sync_capm_pair("capm_rf", "ri_capm_rf")
+  }, ignoreInit = FALSE)
   observeEvent(input$ddm_capm_rf, { .sync_capm_pair("ddm_capm_rf", "capm_rf") }, ignoreInit = TRUE)
-  observeEvent(input$capm_rm, { .sync_capm_pair("capm_rm", "ddm_capm_rm") }, ignoreInit = FALSE)
+  observeEvent(input$ri_capm_rf, { .sync_capm_pair("ri_capm_rf", "capm_rf") }, ignoreInit = TRUE)
+  observeEvent(input$capm_rm, {
+    .sync_capm_pair("capm_rm", "ddm_capm_rm")
+    .sync_capm_pair("capm_rm", "ri_capm_rm")
+  }, ignoreInit = FALSE)
   observeEvent(input$ddm_capm_rm, { .sync_capm_pair("ddm_capm_rm", "capm_rm") }, ignoreInit = TRUE)
-  observeEvent(input$capm_beta, { .sync_capm_pair("capm_beta", "ddm_capm_beta") }, ignoreInit = FALSE)
+  observeEvent(input$ri_capm_rm, { .sync_capm_pair("ri_capm_rm", "capm_rm") }, ignoreInit = TRUE)
+  observeEvent(input$capm_beta, {
+    .sync_capm_pair("capm_beta", "ddm_capm_beta")
+    .sync_capm_pair("capm_beta", "ri_capm_beta")
+  }, ignoreInit = FALSE)
   observeEvent(input$ddm_capm_beta, { .sync_capm_pair("ddm_capm_beta", "capm_beta") }, ignoreInit = TRUE)
+  observeEvent(input$ri_capm_beta, { .sync_capm_pair("ri_capm_beta", "capm_beta") }, ignoreInit = TRUE)
   observeEvent(input$sync_gs_beta, {
     .sync_capm_pair("sync_gs_beta", "ddm_sync_gs_beta", is_checkbox = TRUE)
+    .sync_capm_pair("sync_gs_beta", "ri_sync_gs_beta", is_checkbox = TRUE)
   }, ignoreInit = FALSE)
   observeEvent(input$ddm_sync_gs_beta, {
     .sync_capm_pair("ddm_sync_gs_beta", "sync_gs_beta", is_checkbox = TRUE)
+  }, ignoreInit = TRUE)
+  observeEvent(input$ri_sync_gs_beta, {
+    .sync_capm_pair("ri_sync_gs_beta", "sync_gs_beta", is_checkbox = TRUE)
   }, ignoreInit = TRUE)
 
   .capm_result_html <- function() {
@@ -12262,6 +12291,7 @@ server <- function(input, output, session) {
   }
   output$capm_result <- renderUI({ .capm_result_html() })
   output$ddm_capm_result <- renderUI({ .capm_result_html() })
+  output$ri_capm_result <- renderUI({ .capm_result_html() })
   output$ddm_beta_ke_status <- renderUI({
     ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
     b <- suppressWarnings(as.numeric(input$capm_beta)[1])
@@ -12335,6 +12365,103 @@ server <- function(input, output, session) {
     disp <- if (is.finite(erp)) paste0(round(erp, 2), " %") else "N/A"
     infoBox("ERP (Rm−Rf)", h3(disp), icon = icon("arrow-up"), color = "purple", fill = TRUE)
   })
+
+  output$ri_beta_ke_status <- renderUI({
+    ke <- suppressWarnings(as.numeric(input[["mod_ri-ri_ke"]])[1])
+    if (!is.finite(ke)) ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
+    b <- suppressWarnings(as.numeric(input$capm_beta)[1])
+    src_lab <- if (isTRUE(input$ri_use_estimated_re) || is.null(input$ri_use_estimated_re)) {
+      .loc_txt("CAPM estimate", "CAPM 估算")
+    } else {
+      .loc_txt("Manual Ke override", "手動 Ke 覆寫")
+    }
+    HTML(glue::glue(
+      "<div style='padding:8px;border-left:4px solid #222222;background:#f5f5f5;font-size:13px;line-height:1.6;'>
+         <b>{htmltools::htmlEscape(.loc_txt('Current CAPM β', '目前 CAPM β'))}</b>: {if (is.finite(b)) sprintf('%.3f', b) else 'N/A'}<br/>
+         <b>{htmltools::htmlEscape(.loc_txt('Current Ke (for RI)', '目前 Ke（供 RI）'))}</b>: {if (is.finite(ke)) sprintf('%.2f%%', ke) else 'N/A'}<br/>
+         <span style='color:#666;font-size:12px;'>{htmltools::htmlEscape(.loc_txt('Source', '來源'))}: {htmltools::htmlEscape(src_lab)}</span>
+       </div>"
+    ))
+  })
+  output$ri_ke_bridge_status <- renderUI({
+    rf <- suppressWarnings(as.numeric(input$capm_rf)[1])
+    rm <- suppressWarnings(as.numeric(input$capm_rm)[1])
+    b <- suppressWarnings(as.numeric(input$capm_beta)[1])
+    erp <- if (is.finite(rf) && is.finite(rm)) rm - rf else NA_real_
+    ke <- suppressWarnings(as.numeric(input[["mod_ri-ri_ke"]])[1])
+    if (!is.finite(ke)) ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
+    HTML(glue::glue(
+      "<div style='font-size:13px;line-height:1.55;'>
+         <b>Rf</b>：{if (is.finite(rf)) sprintf('%.2f%%', rf) else 'N/A'}　
+         <b>Rm</b>：{if (is.finite(rm)) sprintf('%.2f%%', rm) else 'N/A'}　
+         <b>ERP</b>：{if (is.finite(erp)) sprintf('%.2f%%', erp) else 'N/A'}<br/>
+         <b>β</b>：{if (is.finite(b)) sprintf('%.3f', b) else 'N/A'}　
+         <b>Ke</b>：{if (is.finite(ke)) sprintf('%.2f%%', ke) else 'N/A'}
+       </div>"
+    ))
+  })
+  output$ri_ke_erp_summary <- renderUI({
+    rf <- suppressWarnings(as.numeric(input$capm_rf)[1])
+    rm <- suppressWarnings(as.numeric(input$capm_rm)[1])
+    erp <- if (is.finite(rf) && is.finite(rm)) rm - rf else NA_real_
+    tags$span(
+      style = "color:#555;font-size:13px;",
+      if (is.finite(erp)) sprintf("ERP (Rm−Rf)＝%.2f%%", erp) else "ERP (Rm−Rf)＝—"
+    )
+  })
+  output$ri_ke_source_chip <- renderUI({
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    estimated <- if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    tags$span(
+      style = "color:#555;font-size:13px;",
+      ui_str(if (estimated) "ri_ke_source_capm" else "ri_ke_source_manual", loc)
+    )
+  })
+  output$ri_ke_tab_note <- renderUI({
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    tags$div(
+      style = "background:#f5f5f5; border-left:4px solid #222222; padding:10px 12px; margin-bottom:12px; font-size:13px;",
+      ui_str("ri_ke_tab_note", loc)
+    )
+  })
+  output$ibx_ri_ke <- renderInfoBox({
+    ke <- suppressWarnings(as.numeric(input[["mod_ri-ri_ke"]])[1])
+    if (!is.finite(ke)) ke <- tryCatch(central_ke() * 100, error = function(e) APP_DEFAULTS$ddm_ke)
+    if (!is.finite(ke)) ke <- APP_DEFAULTS$ddm_ke
+    loc <- tryCatch(ui_locale(), error = function(e) "en")
+    infoBox(ui_str("ibx_ri_ke_title", loc), h3(paste0(round(ke, 2), " %")), icon = icon("percent"), color = "teal", fill = TRUE)
+  })
+  output$ibx_ri_beta <- renderInfoBox({
+    b <- suppressWarnings(as.numeric(input$capm_beta)[1])
+    disp <- if (is.finite(b)) sprintf("%.3f", b) else "N/A"
+    infoBox("CAPM β", h3(disp), icon = icon("chart-line"), color = "aqua", fill = TRUE)
+  })
+  output$ibx_ri_erp <- renderInfoBox({
+    rf <- suppressWarnings(as.numeric(input$capm_rf)[1])
+    rm <- suppressWarnings(as.numeric(input$capm_rm)[1])
+    erp <- if (is.finite(rf) && is.finite(rm)) rm - rf else NA_real_
+    disp <- if (is.finite(erp)) paste0(round(erp, 2), " %") else "N/A"
+    infoBox("ERP (Rm−Rf)", h3(disp), icon = icon("arrow-up"), color = "purple", fill = TRUE)
+  })
+
+  observeEvent(input[["mod_ri-ri_ke"]], {
+    ke <- suppressWarnings(as.numeric(input[["mod_ri-ri_ke"]])[1])
+    if (!is.finite(ke)) return()
+    estimated <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
+    follow <- if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    if (isTRUE(follow) && is.finite(estimated) && abs(ke - estimated) > 0.02) {
+      updateCheckboxInput(session, "ri_use_estimated_re", value = FALSE)
+    }
+  }, ignoreInit = TRUE)
+  observeEvent(input$ri_use_estimated_re, {
+    if (!isTRUE(input$ri_use_estimated_re)) return()
+    ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
+    if (!is.finite(ke)) return()
+    cur <- suppressWarnings(as.numeric(input[["mod_ri-ri_ke"]])[1])
+    if (!is.finite(cur) || abs(cur - ke) > 1e-4) {
+      updateNumericInput(session, "mod_ri-ri_ke", value = round(ke, 2))
+    }
+  }, ignoreInit = TRUE)
 
   # ---------- 基礎設定：Rolling／Unlevered Beta 預估 ----------
   beta_est_result <- reactiveVal(NULL)  # list(beta, n_obs, method, rs, rm, dates, bench, lookback)
@@ -14269,6 +14396,12 @@ server <- function(input, output, session) {
     .auto_recalc_capm_wacc(notify = TRUE, wacc_too = FALSE)
   })
   observeEvent(input$calc_ddm_ke, {
+    .auto_recalc_capm_wacc(notify = TRUE, wacc_too = FALSE)
+  })
+  observeEvent(input$calc_ri_capm, {
+    .auto_recalc_capm_wacc(notify = TRUE, wacc_too = FALSE)
+  })
+  observeEvent(input$calc_ri_ke, {
     .auto_recalc_capm_wacc(notify = TRUE, wacc_too = FALSE)
   })
   
