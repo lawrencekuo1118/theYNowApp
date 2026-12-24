@@ -643,6 +643,14 @@ server <- function(input, output, session) {
     param_audit_baseline_ticker(NULL)
     param_audit_capture_token(isolate(param_audit_capture_token()) + 1L)
     current_ticker(tk)
+    # Compare with the company whose Ke is on screen. current_ticker can
+    # already be the new symbol before Search runs, and a tab refresh
+    # re-searches the same symbol.
+    bound_tk <- toupper(trimws(as.character(isolate(ddm_ke_bound_ticker()) %||% "")[1]))
+    if (!identical(bound_tk, toupper(tk))) {
+      ddm_ke_bound_ticker(toupper(tk))
+      tryCatch(.reset_ddm_ke_manual_for_ticker(), error = function(e) NULL)
+    }
     # A real Search wins over a focus discard that has not flushed yet.
     ticker_search_discard_gen(NA_integer_)
     ticker_search_gen(isolate(ticker_search_gen()) + 1L)
@@ -8106,7 +8114,7 @@ server <- function(input, output, session) {
       "mod_sotp-debt"="debt", "mod_sotp-shares"="outstanding",
       "bridge_cash"="cash", "bridge_debt"="debt", "bridge_shares"="outstanding",
       "bridge_other_claims"="other_claims")
-    fact <- unname(map[[id]])
+    fact <- if (nzchar(id) && id %in% names(map)) unname(map[[id]]) else ""
     period <- model_fiscal_period()
     if (!nzchar(fact %||% "") || !is.finite(value) || is.na(period)) return()
     share_facts <- c("outstanding")
@@ -10151,7 +10159,10 @@ server <- function(input, output, session) {
 
   ddm_ke_manual <- reactiveVal(FALSE)
   ddm_ke_manual_value <- reactiveVal(NA_real_)
+  ddm_ke_await_estimate <- reactiveVal(FALSE)
+  ddm_ke_bound_ticker <- reactiveVal("")
   .ddm_use_estimated_ke <- function() {
+    if (isTRUE(ddm_ke_await_estimate())) return(TRUE)
     if (isTRUE(ddm_ke_manual())) return(FALSE)
     if (!is.null(input$ddm_use_estimated_re)) return(isTRUE(input$ddm_use_estimated_re))
     isTRUE(input$use_estimated_re)
@@ -12214,39 +12225,200 @@ server <- function(input, output, session) {
     if (isTRUE(ke_syncing())) return()
     ke_syncing(TRUE)
     on.exit(ke_syncing(FALSE), add = TRUE)
-    ddm_ke_manual(!isTRUE(input$use_estimated_re))
-    if (isTRUE(input$use_estimated_re)) ddm_ke_manual_value(NA_real_)
+    if (!isTRUE(input$use_estimated_re)) ddm_ke_ignore_est_echo(FALSE)
+    if (isTRUE(ddm_ke_ignore_est_echo()) && isTRUE(input$use_estimated_re) &&
+        is.finite(suppressWarnings(as.numeric(ddm_ke_manual_value())[1]))) {
+      updateCheckboxInput(session, "use_estimated_re", value = FALSE)
+      updateCheckboxInput(session, "ddm_use_estimated_re", value = FALSE)
+      ddm_ke_manual(TRUE)
+      return()
+    }
+    if (isTRUE(ddm_ke_await_estimate())) {
+      ddm_ke_manual(FALSE)
+      ddm_ke_manual_value(NA_real_)
+    } else {
+      ddm_ke_manual(!isTRUE(input$use_estimated_re))
+      if (isTRUE(input$use_estimated_re)) ddm_ke_manual_value(NA_real_)
+    }
     if (!identical(isTRUE(input$ddm_use_estimated_re), isTRUE(input$use_estimated_re))) {
       updateCheckboxInput(session, "ddm_use_estimated_re", value = isTRUE(input$use_estimated_re))
     }
+    .finish_ddm_ke_ticker_reset()
   }, ignoreInit = FALSE)
   observeEvent(input$ddm_use_estimated_re, {
     if (isTRUE(ke_syncing())) return()
     ke_syncing(TRUE)
     on.exit(ke_syncing(FALSE), add = TRUE)
-    ddm_ke_manual(!isTRUE(input$ddm_use_estimated_re))
-    if (isTRUE(input$ddm_use_estimated_re)) ddm_ke_manual_value(NA_real_)
+    if (!isTRUE(input$ddm_use_estimated_re)) ddm_ke_ignore_est_echo(FALSE)
+    if (isTRUE(ddm_ke_ignore_est_echo()) && isTRUE(input$ddm_use_estimated_re) &&
+        is.finite(suppressWarnings(as.numeric(ddm_ke_manual_value())[1]))) {
+      updateCheckboxInput(session, "ddm_use_estimated_re", value = FALSE)
+      updateCheckboxInput(session, "use_estimated_re", value = FALSE)
+      ddm_ke_manual(TRUE)
+      return()
+    }
+    if (isTRUE(ddm_ke_await_estimate())) {
+      ddm_ke_manual(FALSE)
+      ddm_ke_manual_value(NA_real_)
+    } else {
+      ddm_ke_manual(!isTRUE(input$ddm_use_estimated_re))
+      if (isTRUE(input$ddm_use_estimated_re)) ddm_ke_manual_value(NA_real_)
+    }
+    if (isTRUE(input$ddm_use_estimated_re) && !isTRUE(ddm_ke_manual())) {
+      ke_now <- tryCatch(ddm_ke_pct(), error = function(e) NA_real_)
+      if (is.finite(ke_now)) .set_ddm_ke_input(ke_now, force = TRUE)
+    }
     if (!identical(isTRUE(input$use_estimated_re), isTRUE(input$ddm_use_estimated_re))) {
       updateCheckboxInput(session, "use_estimated_re", value = isTRUE(input$ddm_use_estimated_re))
     }
+    .finish_ddm_ke_ticker_reset()
   }, ignoreInit = TRUE)
 
   # ---------- DDM Ke ↔ WACC rₑ 數值雙向同步（手動覆寫時同源） ----------
   ke_re_num_syncing <- reactiveVal(FALSE)
   ddm_ke_updating <- reactiveVal(FALSE)
   ddm_ke_last_push <- reactiveVal(NA_real_)
+  ddm_ke_echo_pending <- reactiveVal(FALSE)
+  ddm_ke_user_gesture <- reactiveVal(FALSE)
+  ddm_ke_ticker_resetting <- reactiveVal(FALSE)
+  ddm_ke_gesture_wait <- reactiveVal(0L)
+  ddm_ke_ignore_est_echo <- reactiveVal(FALSE)
+  .accept_ddm_manual_ke <- function(ke) {
+    ke <- suppressWarnings(as.numeric(ke)[1])
+    if (!is.finite(ke)) return(invisible(FALSE))
+    already <- isTRUE(isolate(ddm_ke_manual())) &&
+      .ddm_ke_same(isolate(ddm_ke_manual_value()), ke)
+    ddm_ke_gesture_wait(isolate(ddm_ke_gesture_wait()) + 1L)
+    ddm_ke_user_gesture(FALSE)
+    ddm_ke_manual(TRUE)
+    ddm_ke_manual_value(round(ke, 2))
+    ddm_ke_ignore_est_echo(TRUE)
+    ddm_ke_echo_pending(FALSE)
+    if (isTRUE(already)) return(invisible(TRUE))
+    updateCheckboxInput(session, "ddm_use_estimated_re", value = FALSE)
+    updateCheckboxInput(session, "use_estimated_re", value = FALSE)
+    # Do not rewrite Ke here. Echoing the typed value back into the input
+    # re-enters this observer and keeps forcing the stored manual Ke.
+    session$sendCustomMessage(
+      "ynow_ddm_ke_apply",
+      list(estimated = FALSE)
+    )
+    invisible(TRUE)
+  }
+  observeEvent(input$ddm_ke_user_gesture, {
+    ddm_ke_user_gesture(TRUE)
+    ddm_ke_echo_pending(FALSE)
+    # Cancel a restore that started because the typed value arrived first.
+    ddm_ke_gesture_wait(isolate(ddm_ke_gesture_wait()) + 1L)
+    # The number input can reach Shiny before this gesture flag.
+    ke <- suppressWarnings(as.numeric(input[["mod_ddm-ke"]])[1])
+    derived <- tryCatch(ddm_ke_pct(), error = function(e) NA_real_)
+    if (!is.finite(ke)) return()
+    # Keydown arrives before the digit is in the box. While a manual Ke is
+    # already stored, that first gesture still shows the old value. Accepting
+    # it would clear the gesture, and the later retyped estimate would be
+    # treated as an echo and snapped back.
+    if (isTRUE(ddm_ke_manual())) {
+      stored <- suppressWarnings(as.numeric(ddm_ke_manual_value())[1])
+      if (is.finite(stored) && .ddm_ke_same(ke, stored)) return()
+      .accept_ddm_manual_ke(ke)
+      return()
+    }
+    # A real edit wins even if a ticker refresh is still holding estimated mode.
+    if (is.finite(derived) && !.ddm_ke_same(ke, derived)) {
+      ddm_ke_await_estimate(FALSE)
+      ddm_ke_ticker_resetting(FALSE)
+      .accept_ddm_manual_ke(ke)
+    } else if (isTRUE(ddm_ke_await_estimate())) {
+      return()
+    } else if (!.ddm_use_estimated_ke()) {
+      .accept_ddm_manual_ke(ke)
+    }
+  }, ignoreInit = TRUE)
+  # Ke input step is 0.01, so only an exact programmatic echo is ignored.
+  .ddm_ke_same <- function(a, b) {
+    a <- suppressWarnings(as.numeric(a)[1])
+    b <- suppressWarnings(as.numeric(b)[1])
+    is.finite(a) && is.finite(b) && abs(a - b) < 0.005
+  }
   .set_ddm_ke_input <- function(ke_pct, force = FALSE) {
     ke_pct <- suppressWarnings(as.numeric(ke_pct)[1])
     if (!is.finite(ke_pct)) return(invisible(FALSE))
     if (!isTRUE(force) && !.ddm_use_estimated_ke()) return(invisible(FALSE))
+    # Do not rewrite Ke while the field is focused. A Beta refresh during
+    # typing was landing on the same value the user had just entered and
+    # then snapping the box back to the estimate.
+    if (!isTRUE(force) && isTRUE(input$ddm_ke_editing)) return(invisible(FALSE))
     ke_pct <- round(ke_pct, 2)
-    ddm_ke_last_push(ke_pct)
     cur <- suppressWarnings(as.numeric(input[["mod_ddm-ke"]])[1])
+    last <- suppressWarnings(as.numeric(ddm_ke_last_push())[1])
+    # A Beta / Rf refresh must not overwrite a Ke the user has already moved
+    # off the last estimate. The Ke observer decides whether that edit sticks.
+    if (!isTRUE(force) && is.finite(cur) && is.finite(last) &&
+        !.ddm_ke_same(cur, last) && !.ddm_ke_same(cur, ke_pct)) {
+      return(invisible(FALSE))
+    }
+    ddm_ke_last_push(ke_pct)
     if (is.finite(cur) && abs(cur - ke_pct) < 1e-4) return(invisible(FALSE))
     ddm_ke_updating(TRUE)
+    ddm_ke_echo_pending(TRUE)
     updateNumericInput(session, "mod_ddm-ke", value = ke_pct)
     invisible(TRUE)
   }
+  .reset_ddm_ke_manual_for_ticker <- function() {
+    # Hold estimated mode until the new ticker's Ke lands. A late manual
+    # decision from the previous ticker must not re-lock the old typed Ke.
+    ddm_ke_await_estimate(TRUE)
+    ddm_ke_ticker_resetting(TRUE)
+    ddm_ke_ignore_est_echo(FALSE)
+    ddm_ke_manual(FALSE)
+    ddm_ke_manual_value(NA_real_)
+    ddm_ke_echo_pending(FALSE)
+    ddm_ke_user_gesture(FALSE)
+    ddm_ke_gesture_wait(isolate(ddm_ke_gesture_wait()) + 1L)
+    if (!isTRUE(input$ddm_use_estimated_re)) {
+      updateCheckboxInput(session, "ddm_use_estimated_re", value = TRUE)
+    }
+    if (!isTRUE(input$use_estimated_re)) {
+      updateCheckboxInput(session, "use_estimated_re", value = TRUE)
+    }
+    ke <- tryCatch(ddm_ke_pct(), error = function(e) NA_real_)
+    if (is.finite(ke)) .set_ddm_ke_input(ke, force = TRUE)
+    session$sendCustomMessage(
+      "ynow_ddm_ke_apply",
+      list(ke = if (is.finite(ke)) ke else NULL, estimated = TRUE)
+    )
+    invisible(TRUE)
+  }
+  .finish_ddm_ke_ticker_reset <- function() {
+    if (!isTRUE(ddm_ke_await_estimate())) return(invisible(FALSE))
+    ke <- tryCatch(ddm_ke_pct(), error = function(e) NA_real_)
+    cur <- suppressWarnings(as.numeric(input[["mod_ddm-ke"]])[1])
+    if (is.finite(ke) && is.finite(cur) && .ddm_ke_same(cur, ke) &&
+        isTRUE(input$ddm_use_estimated_re)) {
+      ddm_ke_await_estimate(FALSE)
+      ddm_ke_ticker_resetting(FALSE)
+      return(invisible(TRUE))
+    }
+    if (is.finite(ke)) .set_ddm_ke_input(ke, force = TRUE)
+    invisible(FALSE)
+  }
+  observeEvent(current_ticker(), {
+    tk <- tryCatch(as.character(current_ticker() %||% "")[1], error = function(e) "")
+    if (!nzchar(tk)) return()
+    prev <- toupper(trimws(as.character(isolate(ddm_ke_bound_ticker()) %||% "")[1]))
+    ddm_ke_bound_ticker(toupper(tk))
+    # A brief ticker clear can return to the same company. Keep a Ke the
+    # user already typed for that company.
+    if (identical(prev, toupper(tk))) return()
+    .reset_ddm_ke_manual_for_ticker()
+  }, ignoreInit = TRUE)
+  observeEvent(list(
+    input$ddm_use_estimated_re, input[["mod_ddm-ke"]],
+    input$capm_rf, input$capm_rm, input$beta_u_apply_source, summary_data()
+  ), {
+    .finish_ddm_ke_ticker_reset()
+  }, ignoreInit = TRUE)
 
   observeEvent(input$wacc_re, {
     if (isTRUE(ke_re_num_syncing())) return()
@@ -12268,23 +12440,89 @@ server <- function(input, output, session) {
     derived <- tryCatch(ddm_ke_pct(), error = function(e) NA_real_)
     if (isTRUE(ddm_ke_updating())) ddm_ke_updating(FALSE)
     stored <- suppressWarnings(as.numeric(ddm_ke_manual_value())[1])
-    if (isTRUE(ddm_ke_manual()) && is.finite(stored) && abs(ke - stored) > 0.02) {
-      if (is.finite(last) && abs(ke - last) <= 0.02) {
-        .set_ddm_ke_input(stored, force = TRUE)
+    pending <- isTRUE(ddm_ke_echo_pending())
+    .defer_ddm_ke_decision <- function() {
+      # The typed value can arrive before the key gesture. Wait before
+      # treating a 0.01 change as either a user edit or a stale echo.
+      wait_id <- isolate(ddm_ke_gesture_wait()) + 1L
+      ddm_ke_gesture_wait(wait_id)
+      later::later(ynow_session_callback(session, function() {
+        if (!identical(isolate(ddm_ke_gesture_wait()), wait_id)) return()
+        cur <- suppressWarnings(as.numeric(isolate(input[["mod_ddm-ke"]]))[1])
+        derived_now <- tryCatch(isolate(ddm_ke_pct()), error = function(e) NA_real_)
+        stored_now <- suppressWarnings(as.numeric(isolate(ddm_ke_manual_value()))[1])
+        if (isTRUE(isolate(ddm_ke_user_gesture())) && is.finite(cur)) {
+          if (isTRUE(isolate(ddm_ke_manual())) ||
+              (is.finite(derived_now) && !.ddm_ke_same(cur, derived_now))) {
+            isolate(ddm_ke_await_estimate(FALSE))
+            isolate(ddm_ke_ticker_resetting(FALSE))
+            .accept_ddm_manual_ke(cur)
+            return()
+          }
+        }
+        if (isTRUE(isolate(ddm_ke_manual())) && is.finite(stored_now) &&
+            is.finite(cur) && !.ddm_ke_same(cur, stored_now)) {
+          .set_ddm_ke_input(stored_now, force = TRUE)
+          return()
+        }
+        if (!isTRUE(isolate(ddm_ke_manual())) && is.finite(derived_now) &&
+            is.finite(cur) && !.ddm_ke_same(cur, derived_now)) {
+          .set_ddm_ke_input(derived_now, force = TRUE)
+        }
+      }), delay = 1.5)
+    }
+    if (pending && .ddm_ke_same(ke, last) && !isTRUE(ddm_ke_user_gesture())) {
+      # Retyping the previous estimate can look like that estimate's echo.
+      # Keep the typed value only if the edit gesture arrives.
+      if (isTRUE(ddm_ke_manual()) && is.finite(stored) && !.ddm_ke_same(ke, stored)) {
+        .defer_ddm_ke_decision()
         return()
       }
-      ddm_ke_manual_value(round(ke, 2))
-    } else if (is.finite(last) && abs(ke - last) <= 0.02) {
+      ddm_ke_echo_pending(FALSE)
       return()
-    } else if (.ddm_use_estimated_ke() && is.finite(derived) && abs(ke - derived) <= 0.02) {
+    }
+    if (pending && !.ddm_ke_same(ke, last)) {
+      # User typed before the programmatic echo arrived; keep the echo guard.
+    } else {
+      ddm_ke_echo_pending(FALSE)
+    }
+    if (.ddm_use_estimated_ke() && .ddm_ke_same(ke, derived)) {
+      ddm_ke_user_gesture(FALSE)
+      .finish_ddm_ke_ticker_reset()
       return()
-    } else if (.ddm_use_estimated_ke() && (!is.finite(derived) || abs(ke - derived) > 0.02)) {
-      ddm_ke_manual(TRUE)
-      ddm_ke_manual_value(round(ke, 2))
-      updateCheckboxInput(session, "ddm_use_estimated_re", value = FALSE)
-      updateCheckboxInput(session, "use_estimated_re", value = FALSE)
+    }
+    if (isTRUE(ddm_ke_await_estimate())) {
+      if (isTRUE(ddm_ke_user_gesture()) && is.finite(derived) && !.ddm_ke_same(ke, derived)) {
+        ddm_ke_await_estimate(FALSE)
+        ddm_ke_ticker_resetting(FALSE)
+        .accept_ddm_manual_ke(ke)
+        return()
+      }
+      if (is.finite(derived) && !.ddm_ke_same(ke, derived) && !isTRUE(ddm_ke_user_gesture())) {
+        .defer_ddm_ke_decision()
+        return()
+      }
+      ddm_ke_manual(FALSE)
+      ddm_ke_user_gesture(FALSE)
+      if (is.finite(derived)) .set_ddm_ke_input(derived, force = TRUE)
+      return()
+    }
+    if (.ddm_use_estimated_ke() && !.ddm_ke_same(ke, derived)) {
+      if (!isTRUE(ddm_ke_user_gesture())) {
+        .defer_ddm_ke_decision()
+        return()
+      }
+      .accept_ddm_manual_ke(ke)
     } else if (!.ddm_use_estimated_ke()) {
-      ddm_ke_manual_value(round(ke, 2))
+      # A ticker reset clears manual before the estimated checkbox catches up.
+      # Do not treat that gap, or an app write, as a new manual Ke.
+      if (!isTRUE(ddm_ke_user_gesture())) {
+        # A second edit, including retyping the previous estimate, can reach
+        # Shiny before the key gesture. Wait before restoring the stored Ke.
+        .defer_ddm_ke_decision()
+        return()
+      }
+      .accept_ddm_manual_ke(ke)
     }
     if (.ddm_use_estimated_ke()) return()
     ke_re_num_syncing(TRUE)

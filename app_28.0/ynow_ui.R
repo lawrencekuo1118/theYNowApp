@@ -4494,7 +4494,10 @@ tabPanel(
                    )
                  ),
                  actionButton("calc_ddm_ke", "Calculate Ke (CAPM)", class = "btn-primary"),
-                 tags$br(), htmlOutput("ddm_beta_ke_status")
+                 tags$br(), htmlOutput("ddm_beta_ke_status"),
+                 tags$script(HTML(
+                   "(function(){if(window.__ynowDdmKeGesture)return;window.__ynowDdmKeGesture=true;function mark(ev){var t=ev.target;if(!t||t.id!=='mod_ddm-ke')return;if(window.Shiny&&Shiny.setInputValue){Shiny.setInputValue('ddm_ke_user_gesture',Date.now(),{priority:'event'});}}function editing(on){if(window.Shiny&&Shiny.setInputValue)Shiny.setInputValue('ddm_ke_editing',!!on,{priority:'event'});}document.addEventListener('keydown',mark,true);document.addEventListener('paste',mark,true);document.addEventListener('input',mark,true);document.addEventListener('focusin',function(ev){if(ev.target&&ev.target.id==='mod_ddm-ke')editing(true);},true);document.addEventListener('focusout',function(ev){if(ev.target&&ev.target.id==='mod_ddm-ke')editing(false);},true);document.addEventListener('change',function(ev){var t=ev.target;if(!t||!window.Shiny||!Shiny.setInputValue)return;if(t.id==='ddm_use_estimated_re'||t.id==='use_estimated_re')Shiny.setInputValue(t.id,!!t.checked,{priority:'event'});},true);function apply(msg){var el=document.getElementById('mod_ddm-ke');if(el&&msg&&msg.ke!=null&&isFinite(Number(msg.ke))){el.value=Number(msg.ke).toFixed(2);if(window.Shiny)Shiny.setInputValue('mod_ddm-ke',Number(msg.ke),{priority:'event'});}var estimated=!(msg&&msg.estimated===false);['ddm_use_estimated_re','use_estimated_re'].forEach(function(id){var cb=document.getElementById(id);if(!cb)return;cb.checked=estimated;if(window.Shiny)Shiny.setInputValue(id,estimated,{priority:'event'});});}function reg(){if(!window.Shiny||!Shiny.addCustomMessageHandler){setTimeout(reg,50);return;}Shiny.addCustomMessageHandler('ynow_ddm_ke_apply',apply);}reg();})();"
+                 ))
                )
              ),
              fluidRow(

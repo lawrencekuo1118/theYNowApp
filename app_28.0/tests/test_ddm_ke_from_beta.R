@@ -68,6 +68,29 @@ check("CAPM recalc accepts beta_override", grepl("beta_override", srv, fixed = T
 check("selected Beta apply passes beta_override", grepl(".auto_recalc_capm_wacc\\([^)]*beta_override", srv, perl = TRUE))
 check("manual DDM Ke is not overwritten by wacc_re", grepl("use_estimated_re", srv, fixed = TRUE) &&
   grepl("mod_ddm-ke", srv, fixed = TRUE))
+check("typed Ke uses a tolerance below the 0.01 input step", grepl(".ddm_ke_same", srv, fixed = TRUE) &&
+  !grepl("abs(ke - derived) <= 0.02", srv, fixed = TRUE))
+check("new ticker clears manual DDM Ke", grepl(".reset_ddm_ke_manual_for_ticker", srv, fixed = TRUE) &&
+  grepl("observeEvent(current_ticker()", srv, fixed = TRUE) &&
+  grepl("ddm_ke_await_estimate", srv, fixed = TRUE))
+fire_at <- regexpr(".ynow_fire_ticker_search <- function", srv, fixed = TRUE)[1]
+search_at <- regexpr("observeEvent(input$search", srv, fixed = TRUE)[1]
+fire_src <- if (fire_at > 0 && search_at > fire_at) substring(srv, fire_at, search_at - 1L) else ""
+check("Search clears manual DDM Ke when the ticker changes",
+  grepl(".reset_ddm_ke_manual_for_ticker", fire_src, fixed = TRUE) &&
+    grepl("ddm_ke_bound_ticker", fire_src, fixed = TRUE))
+check("stale Ke echo is gated by a pending flag", grepl("ddm_ke_echo_pending", srv, fixed = TRUE))
+check("manual Ke requires a user edit gesture", grepl("ddm_ke_user_gesture", srv, fixed = TRUE) &&
+  grepl("ddm_ke_gesture_wait", srv, fixed = TRUE))
+check("new ticker forces the Ke input back to the estimate", grepl("ynow_ddm_ke_apply", srv, fixed = TRUE))
+check("manual Ke unchecks estimated Ke in the page", grepl("estimated = FALSE", srv, fixed = TRUE))
+check("retyping the previous estimate does not clear the edit gesture",
+  grepl("if (is.finite(stored) && .ddm_ke_same(ke, stored)) return()", srv, fixed = TRUE))
+check("manual Ke apply does not echo the typed value back",
+  grepl("list(estimated = FALSE)", srv, fixed = TRUE) &&
+    !grepl("list(ke = round(ke, 2), estimated = FALSE)", srv, fixed = TRUE))
+check("estimate refresh does not overwrite an in-progress Ke edit",
+  grepl("!.ddm_ke_same(cur, last)", srv, fixed = TRUE))
 
 if (fail > 0L) {
   cat("FAILED ", fail, " checks\n", sep = "")
