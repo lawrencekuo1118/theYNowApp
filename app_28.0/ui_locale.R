@@ -3255,6 +3255,26 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     ddm_capm_box_title = "CAPM Estimate Ke",
     btn_calc_ddm_capm = "Estimate Ke (CAPM)",
+    ri_ke_source_capm = "Source: CAPM estimate",
+    ri_ke_source_manual = "Source: manual Ke override",
+    ri_ke_source_wacc = "Source: manual / rₑ override",
+    ri_ke_tab_note = "RI: the discount rate on this page is Ke (CAPM cost of equity). The layout matches DDM → Ke: estimates above, CAPM below. The β source is on the BETA block above SENSITIVITY.",
+    ibx_ri_ke_title = "Cost of equity (Ke)",
+    ri_ke_box_title = "Ke Estimate",
+    ri_ke_help = paste0(
+      "Ke = Rf + β × (Rm − Rf). When \"Use estimated Ke\" is checked, Ke follows CAPM; ",
+      "uncheck to override manually."
+    ),
+    ri_use_estimated_ke_label = "Use estimated Ke (from CAPM)",
+    btn_calc_ri_ke = "Calculate Ke (CAPM)",
+    ri_ke_bridge_title = "Ke and RI",
+    ri_ke_bridge_help = paste0(
+      "RI discounts residual income at equity cost Ke. ",
+      "When \"Use estimated Ke\" is checked, Ke follows CAPM; uncheck to type a Ke override. ",
+      "Choose the β source on the BETA block above SENSITIVITY."
+    ),
+    ri_capm_box_title = "CAPM Estimate Ke",
+    btn_calc_ri_capm = "Estimate Ke (CAPM)",
     sync_gs_beta_label = "Sync with Basic Setup",
     beta_source_heading = "Beta source (default writes into CAPM)",
     beta_rolling_help = "Rolling estimates are for cross-check only and are not written into CAPM (hence omitted above).",
@@ -8861,6 +8881,26 @@ locale_for_market <- function(mode = get_market_mode()) {
     ),
     ddm_capm_box_title = "CAPM 估算 Ke",
     btn_calc_ddm_capm = "估算 Ke（CAPM）",
+    ri_ke_source_capm = "來源：CAPM 估算",
+    ri_ke_source_manual = "來源：手動 Ke 覆寫",
+    ri_ke_source_wacc = "來源：手動／rₑ 覆寫",
+    ri_ke_tab_note = "RI：本頁折現率為 Ke（CAPM 股權成本）。版面節奏對齊 DDM→Ke：上列估算、下列 CAPM；β 來源見 SENSITIVITY 區塊上方的 BETA 區塊。",
+    ibx_ri_ke_title = "股權成本 (Ke)",
+    ri_ke_box_title = "Ke 估算",
+    ri_ke_help = paste0(
+      "Ke = Rf + β × (Rm − Rf)。勾選「採用估算 Ke」時，Ke 跟隨 CAPM；",
+      "取消勾選後可手動覆寫。"
+    ),
+    ri_use_estimated_ke_label = "採用估算 Ke（來自 CAPM）",
+    btn_calc_ri_ke = "計算 Ke（CAPM）",
+    ri_ke_bridge_title = "Ke 與 RI",
+    ri_ke_bridge_help = paste0(
+      "RI 以股權成本 Ke 折現剩餘盈餘。",
+      "勾選「採用估算 Ke」時跟隨 CAPM；取消後可手動覆寫 Ke。",
+      "β 來源請至 SENSITIVITY 區塊上方的 BETA 區塊選擇。"
+    ),
+    ri_capm_box_title = "CAPM 估算 Ke",
+    btn_calc_ri_capm = "估算 Ke（CAPM）",
     sync_gs_beta_label = "與基礎設定同步",
     beta_source_heading = "β 來源（預設寫入 CAPM）",
     beta_rolling_help = "Rolling 估計僅供對照，不寫入 CAPM（故不列於上列選項）。",
