@@ -195,6 +195,39 @@ compute_ri_valuation <- function(b0,
 # ==========================================
 # UI
 # ==========================================
+
+#' Left companion on RI → Ke. Same role as DDM → Ke bridge box.
+ri_ke_bridge_settings_ui <- function(width = 6) {
+  box(
+    width = width,
+    h4("Ke and RI", id = "ynow_ri_ke_bridge_title"),
+    tags$p(
+      id = "ynow_ri_ke_bridge_help",
+      style = "margin:0 0 10px 0;color:#666;font-size:12px;line-height:1.55;",
+      paste0(
+        "RI discounts residual income at equity cost Ke. ",
+        "When \"Use estimated Ke\" is checked, Ke follows CAPM; uncheck to type a Ke override. ",
+        "Choose the β source on the BETA block above SENSITIVITY."
+      )
+    ),
+    tags$div(
+      style = "padding:8px;border-left:4px solid #222222;background:#f5f5f5;font-size:13px;margin-bottom:10px;",
+      tags$b("CAPM："), " Ke = Rf + β × (Rm − Rf)",
+      tags$br(),
+      tags$span(style = "color:#666;font-size:12px;", "ERP = Rm − Rf (equity risk premium)")
+    ),
+    htmlOutput("ri_ke_bridge_status")
+  )
+}
+
+.ri_capm_beta_settings_ui <- function(...) {
+  if (exists("capm_beta_settings_ui", mode = "function", inherits = TRUE)) {
+    capm_beta_settings_ui(...)
+  } else {
+    tags$div(id = "ri_capm_settings_missing")
+  }
+}
+
 ri_module_shell_ui <- function(id) {
   ns <- NS(id)
   roe0 <- APP_DEFAULTS$ri_roe %||% 15
@@ -290,7 +323,6 @@ ri_module_shell_ui <- function(id) {
       h4(tags$b(ui_i18n("ri_params_title"))),
       fluidRow(
         column(4, numericInput(ns("ri_years"), ui_i18n("ri_years_label"), value = n0, min = 1, max = 15, step = 1)),
-        column(4, numericInput(ns("ri_ke"), ui_i18n("ri_ke_label"), value = APP_DEFAULTS$ddm_ke %||% 8.0, step = 0.1)),
         column(4, numericInput(ns("ri_g"), ui_i18n("ri_g_label"), value = APP_DEFAULTS$sgr %||% 2.0, step = 0.1))
       ),
       fluidRow(
@@ -360,6 +392,82 @@ ri_module_shell_ui <- function(id) {
           )
         )
       )
+    ),
+    tabPanel(
+      "Ke",
+      icon = icon("balance-scale"),
+      uiOutput("ri_ke_tab_note"),
+      fluidRow(
+        infoBoxOutput("ibx_ri_ke", width = 4),
+        infoBoxOutput("ibx_ri_beta", width = 4),
+        infoBoxOutput("ibx_ri_erp", width = 4)
+      ),
+      div(
+        id = "ynow_ri_ke_formula_banner",
+        "Ke = Rf + β × (Rm − Rf)",
+        style = "font-size: 18px; font-weight: bold; color: #2C3E50; text-align: center; margin-bottom: 15px; padding: 10px; background-color: #F2F4F4; border-radius: 8px;"
+      ),
+      fluidRow(
+        box(
+          width = 12,
+          h4("Ke Estimate", id = "ynow_ri_ke_box_title"),
+          fluidRow(
+            column(
+              4,
+              numericInput(
+                ns("ri_ke"), ui_i18n("ri_ke_label"),
+                value = APP_DEFAULTS$ddm_ke %||% 8.0, min = 0, step = 0.01
+              )
+            ),
+            column(
+              4,
+              tags$div(
+                style = "margin-top: 25px;",
+                htmlOutput("ri_ke_erp_summary")
+              )
+            ),
+            column(
+              4,
+              tags$div(
+                style = "margin-top: 25px;",
+                htmlOutput("ri_ke_source_chip")
+              )
+            )
+          ),
+          checkboxInput(
+            "ri_use_estimated_re",
+            tags$span(
+              id = "ynow_ri_use_estimated_ke_label",
+              "Use estimated Ke (from CAPM)"
+            ),
+            value = isTRUE(APP_DEFAULTS$use_est_re)
+          ),
+          tags$p(
+            id = "ynow_ri_ke_help",
+            style = "margin:0 0 8px 0;color:#666;font-size:12px;",
+            paste0(
+              "Ke = Rf + β × (Rm − Rf). When \"Use estimated Ke\" is checked, Ke follows CAPM; ",
+              "uncheck to override manually."
+            )
+          ),
+          actionButton("calc_ri_ke", "Calculate Ke (CAPM)", class = "btn-primary"),
+          tags$br(), htmlOutput("ri_beta_ke_status")
+        )
+      ),
+      fluidRow(
+        ri_ke_bridge_settings_ui(width = 6),
+        .ri_capm_beta_settings_ui(
+          title = "CAPM Estimate Ke",
+          calc_id = "calc_ri_capm",
+          result_id = "ri_capm_result",
+          width = 6,
+          id_prefix = "ri_",
+          box_title_id = "ynow_ri_capm_box_title",
+          sync_label_id = "ynow_ri_sync_gs_beta_label",
+          rf_note_id = "ri_capm_rf_source_note",
+          btn_label = "Estimate Ke (CAPM)"
+        )
+      )
     )
   )
 }
@@ -422,6 +530,7 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
                              capm_beta = reactive(NA),
                              capm_rm = reactive(NA),
                              use_estimated_re = reactive(FALSE),
+                             ri_use_estimated_ke = reactive(TRUE),
                              auto_calc_pulse = reactive(0L),
                              ui_locale = reactive("zh-TW"), integrity_ready = reactive(TRUE)) {
   moduleServer(id, function(input, output, session) {
@@ -662,6 +771,8 @@ ri_module_server <- function(id, d_income_statement, d_balance_sheet, d_cash_flo
 
     observeEvent(global_re(), {
       req(global_re())
+      follow <- tryCatch(ri_use_estimated_ke(), error = function(e) TRUE)
+      if (!isTRUE(follow)) return()
       updateNumericInput(session, "ri_ke", value = round(global_re() * 100, 2))
     })
 

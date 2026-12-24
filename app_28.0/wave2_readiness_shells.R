@@ -86,7 +86,9 @@ ynow_wave2_shell_ids <- function(tab) {
     ri_calculator = c(
       "mod_ri-b0", "mod_ri-ri_ke", "mod_ri-ri_g", "mod_ri-ri_years",
       "mod_ri-ri_payout", "mod_ri-ri_roe", "mod_ri-roe_method",
-      "mod_ri-roe_terminal", "mod_ri-roe_industry", "mod_ri-roe_custom_txt"
+      "mod_ri-roe_terminal", "mod_ri-roe_industry", "mod_ri-roe_custom_txt",
+      "ri_capm_rf", "ri_capm_rm", "ri_capm_beta", "ri_sync_gs_beta",
+      "ri_use_estimated_re"
     ),
     pb_calculator = c(
       "mod_pb-basis", "mod_pb-bvps", "mod_pb-tbvps", "mod_pb-navps",

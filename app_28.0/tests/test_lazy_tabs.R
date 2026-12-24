@@ -181,6 +181,12 @@ testthat::test_that("wave2 shell ids stay out of lazy bodies", {
     "\\.ynow_dcf_shell_ui\\s*<-\\s*function"
   )
   testthat::expect_true(grepl('id_prefix = "ddm_"', ddm_shell, fixed = TRUE))
+  ri_shell_src <- .slice_between(
+    paste(readLines("ri_module.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n"),
+    "ri_module_shell_ui\\s*<-\\s*function",
+    "ri_module_body_ui\\s*<-\\s*function"
+  )
+  testthat::expect_true(grepl('id_prefix = "ri_"', ri_shell_src, fixed = TRUE))
   testthat::expect_false(grepl('id_prefix = "ddm_"', ddm_body, fixed = TRUE))
   testthat::expect_false(grepl("capm_beta_settings_ui", ddm_body, fixed = TRUE))
   testthat::expect_true(grepl(".ddm_two_stage_params_box()", ddm_shell, fixed = TRUE))
@@ -310,6 +316,7 @@ testthat::test_that("wave2 shell ids stay out of lazy bodies", {
     shell <- .slice_between(src, spec$shell, spec$body)
     body <- .slice_between(src, spec$body, spec$stop)
     for (id in ynow_wave2_shell_ids(tabs[[key]])) {
+      if (identical(key, "ri") && grepl("^ri_capm_|^ri_sync_gs_beta$", id)) next
       token <- if (startsWith(id, spec$prefix)) {
         sprintf('ns("%s")', substring(id, nchar(spec$prefix) + 1L))
       } else {
