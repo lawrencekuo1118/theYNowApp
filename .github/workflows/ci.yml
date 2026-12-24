@@ -115,6 +115,7 @@ jobs:
           Rscript app_28.0/tests/test_overview_settings_tabs.R
           Rscript app_28.0/tests/test_ri_ke_settings_tab.R
           Rscript app_28.0/tests/test_income_beta_pin.R
+          Rscript app_28.0/tests/test_ddm_ke_from_beta.R
           python3 app_28.0/tests/test_summary_deadline.py
           python3 app_28.0/tests/test_tw_statement_currency.py
           python3 app_28.0/tests/test_tpex_missing_nonop_pretax.py

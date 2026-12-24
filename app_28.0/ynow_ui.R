@@ -412,9 +412,8 @@ ddm_ke_bridge_settings_ui <- function(width = 6) {
       id = "ynow_ddm_ke_bridge_help",
       style = "margin:0 0 10px 0;color:#666;font-size:12px;line-height:1.55;",
       paste0(
-        "DDM discounts at equity cost Ke, the same central Ke as DCF→WACC rₑ. ",
-        "When \"Use estimated Ke\" is checked, Ke follows CAPM; uncheck to override and keep bidirectional sync with WACC rₑ. ",
-        "Choose the β source on the BETA block above SENSITIVITY."
+        "DDM discounts at equity cost Ke. When \"Use estimated Ke\" is checked, Ke = Rf + β × (Rm − Rf) using the β selected on the BETA block above SENSITIVITY. ",
+        "A manual Ke entry overrides that result."
       )
     ),
     tags$div(
@@ -4490,12 +4489,15 @@ tabPanel(
                    id = "ynow_ddm_ke_help",
                    style = "margin:0 0 8px 0;color:#666;font-size:12px;",
                    paste0(
-                     "Ke = Rf + β × (Rm − Rf). Bidirectionally synced with DCF→WACC \"Use estimated rₑ\" and the rₑ value; ",
-                     "when checked, Ke follows CAPM; uncheck to override manually."
+                     "Ke = Rf + β × (Rm − Rf). When \"Use estimated Ke\" is checked, Ke follows the β selected on the BETA block above SENSITIVITY. ",
+                     "Type a Ke value to override that estimate."
                    )
                  ),
                  actionButton("calc_ddm_ke", "Calculate Ke (CAPM)", class = "btn-primary"),
-                 tags$br(), htmlOutput("ddm_beta_ke_status")
+                 tags$br(), htmlOutput("ddm_beta_ke_status"),
+                 tags$script(HTML(
+                   "(function(){if(window.__ynowDdmKeGesture)return;window.__ynowDdmKeGesture=true;function mark(ev){var t=ev.target;if(!t||t.id!=='mod_ddm-ke')return;if(window.Shiny&&Shiny.setInputValue){Shiny.setInputValue('ddm_ke_user_gesture',Date.now(),{priority:'event'});}}function editing(on){if(window.Shiny&&Shiny.setInputValue)Shiny.setInputValue('ddm_ke_editing',!!on,{priority:'event'});}document.addEventListener('keydown',mark,true);document.addEventListener('paste',mark,true);document.addEventListener('input',mark,true);document.addEventListener('focusin',function(ev){if(ev.target&&ev.target.id==='mod_ddm-ke')editing(true);},true);document.addEventListener('focusout',function(ev){if(ev.target&&ev.target.id==='mod_ddm-ke')editing(false);},true);document.addEventListener('change',function(ev){var t=ev.target;if(!t||!window.Shiny||!Shiny.setInputValue)return;if(t.id==='ddm_use_estimated_re'||t.id==='use_estimated_re')Shiny.setInputValue(t.id,!!t.checked,{priority:'event'});},true);function apply(msg){var el=document.getElementById('mod_ddm-ke');if(el&&msg&&msg.ke!=null&&isFinite(Number(msg.ke))){el.value=Number(msg.ke).toFixed(2);if(window.Shiny)Shiny.setInputValue('mod_ddm-ke',Number(msg.ke),{priority:'event'});}var estimated=!(msg&&msg.estimated===false);['ddm_use_estimated_re','use_estimated_re'].forEach(function(id){var cb=document.getElementById(id);if(!cb)return;cb.checked=estimated;if(window.Shiny)Shiny.setInputValue(id,estimated,{priority:'event'});});}function reg(){if(!window.Shiny||!Shiny.addCustomMessageHandler){setTimeout(reg,50);return;}Shiny.addCustomMessageHandler('ynow_ddm_ke_apply',apply);}reg();})();"
+                 ))
                )
              ),
              fluidRow(

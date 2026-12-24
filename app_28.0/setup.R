@@ -876,6 +876,18 @@ dcf_gordon_tv_pv <- function(last_cf, g, r, discount_factor_n) {
   rf_pct + beta * (rm_pct - rf_pct)
 }
 
+#' DDM Ke (%): selected Beta CAPM, unless the user entered Ke manually.
+.ddm_ke_choice_pct <- function(use_estimated, rf_pct, selected_beta, rm_pct,
+                               manual_ke_pct = NA_real_, fallback_beta = NA_real_) {
+  if (!isTRUE(use_estimated)) {
+    man <- suppressWarnings(as.numeric(manual_ke_pct)[1])
+    if (is.finite(man)) return(man)
+  }
+  b <- suppressWarnings(as.numeric(selected_beta)[1])
+  if (!is.finite(b)) b <- suppressWarnings(as.numeric(fallback_beta)[1])
+  .capm_ke_pct(rf_pct, b, rm_pct)
+}
+
 #' Elasticity rows for CAPM inputs that feed Ke (DDM / RI). `p_at_ke_pct(ke_pct)` returns value.
 .param_sensitivity_capm_ke_rows <- function(v0, p_at_ke_pct, rf0, beta0, rm0,
                                             shock = PARAM_SENSITIVITY_SHOCK,
