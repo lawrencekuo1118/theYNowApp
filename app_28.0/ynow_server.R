@@ -12370,10 +12370,13 @@ server <- function(input, output, session) {
     ke <- suppressWarnings(as.numeric(input[["mod_ri-ri_ke"]])[1])
     if (!is.finite(ke)) ke <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
     b <- suppressWarnings(as.numeric(input$capm_beta)[1])
-    src_lab <- if (isTRUE(input$ri_use_estimated_re) || is.null(input$ri_use_estimated_re)) {
+    follow <- isTRUE(input$ri_use_estimated_re) || is.null(input$ri_use_estimated_re)
+    src_lab <- if (!isTRUE(follow)) {
+      .loc_txt("Manual Ke override", "手動 Ke 覆寫")
+    } else if (isTRUE(input$use_estimated_re)) {
       .loc_txt("CAPM estimate", "CAPM 估算")
     } else {
-      .loc_txt("Manual Ke override", "手動 Ke 覆寫")
+      .loc_txt("Manual / WACC-tab rₑ override", "手動／WACC 分頁 rₑ 覆寫")
     }
     HTML(glue::glue(
       "<div style='padding:8px;border-left:4px solid #222222;background:#f5f5f5;font-size:13px;line-height:1.6;'>
@@ -12411,10 +12414,17 @@ server <- function(input, output, session) {
   })
   output$ri_ke_source_chip <- renderUI({
     loc <- tryCatch(ui_locale(), error = function(e) "en")
-    estimated <- if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    follow <- if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    src_key <- if (!isTRUE(follow)) {
+      "ri_ke_source_manual"
+    } else if (isTRUE(input$use_estimated_re)) {
+      "ri_ke_source_capm"
+    } else {
+      "ri_ke_source_wacc"
+    }
     tags$span(
       style = "color:#555;font-size:13px;",
-      ui_str(if (estimated) "ri_ke_source_capm" else "ri_ke_source_manual", loc)
+      ui_str(src_key, loc)
     )
   })
   output$ri_ke_tab_note <- renderUI({
@@ -12458,13 +12468,24 @@ server <- function(input, output, session) {
     if (!is.finite(ke)) return()
     ke_r <- round(ke, 2)
     hist <- suppressWarnings(as.numeric(ri_ke_push_hist()))
-    if (length(hist) && any(abs(hist - ke_r) <= 0.02)) return()
     estimated <- tryCatch(central_ke() * 100, error = function(e) NA_real_)
     follow <- if (is.null(input$ri_use_estimated_re)) isTRUE(APP_DEFAULTS$use_est_re) else isTRUE(input$ri_use_estimated_re)
+    if (length(hist) && any(abs(hist - ke_r) <= 0.02)) {
+      if (isTRUE(follow) && is.finite(estimated) && abs(ke_r - round(estimated, 2)) > 0.02) {
+        updateNumericInput(session, "mod_ri-ri_ke", value = round(estimated, 2))
+      }
+      return()
+    }
     if (is.finite(estimated) && abs(ke_r - round(estimated, 2)) <= 0.02) return()
     if (isTRUE(follow) && is.finite(estimated) && abs(ke - estimated) > 0.02) {
       updateCheckboxInput(session, "ri_use_estimated_re", value = FALSE)
     }
+  }, ignoreInit = TRUE)
+  observeEvent(input[["mod_ri-btn_reset_ri_params"]], {
+    updateCheckboxInput(
+      session, "ri_use_estimated_re",
+      value = isTRUE(APP_DEFAULTS$use_est_re)
+    )
   }, ignoreInit = TRUE)
   observeEvent(input$ri_use_estimated_re, {
     if (!isTRUE(input$ri_use_estimated_re)) return()

@@ -191,6 +191,17 @@ check(
   grepl("ri_ke_push_hist", server_txt, fixed = TRUE) &&
     grepl("ri_use_estimated_re", server_txt, fixed = TRUE)
 )
+check(
+  "stale CAPM echo restores the current followed RI Ke",
+  grepl("updateNumericInput(session, \"mod_ri-ri_ke\", value = round(estimated, 2))", server_txt, fixed = TRUE)
+)
+check(
+  "RI reset restores Use estimated Ke",
+  grepl("mod_ri-btn_reset_ri_params", server_txt, fixed = TRUE) &&
+    grepl("ri_use_estimated_re", server_txt, fixed = TRUE)
+)
+check("RI followed WACC override source en", identical(ui_str("ri_ke_source_wacc", "en"), "Source: manual / rₑ override"))
+check("RI followed WACC override source zh-TW", grepl("rₑ", ui_str("ri_ke_source_wacc", "zh-TW"), fixed = TRUE))
 
 if (fail > 0L) {
   cat("FAILED ", fail, " checks\n", sep = "")
