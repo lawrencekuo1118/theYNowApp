@@ -81,12 +81,36 @@ en_yahoo <- ynow_statement_basis_text(yahoo_basis, "en")
 zh_yahoo <- ynow_statement_basis_text(yahoo_basis, "zh-TW")
 check("en Yahoo label has Annual", grepl("Annual", en_yahoo, fixed = TRUE))
 check("en Yahoo label has Currency USD", grepl("Currency USD", en_yahoo, fixed = TRUE))
+check("en Yahoo label shows rendered unit USD", grepl("Unit USD", en_yahoo, fixed = TRUE))
 check("en Yahoo label has Source Yahoo", grepl("Source Yahoo", en_yahoo, fixed = TRUE))
+check("en Yahoo label omits unstated consolidation", !grepl("Consolidation unstated", en_yahoo, fixed = TRUE))
 check("zh-TW Yahoo label has 年報", grepl("年報", zh_yahoo, fixed = TRUE))
 check("zh-TW Yahoo label has 幣別", grepl("幣別", zh_yahoo, fixed = TRUE))
+check("zh-TW Yahoo label shows rendered unit USD", grepl("單位 USD", zh_yahoo, fixed = TRUE))
 check("zh-TW Yahoo label has 來源", grepl("來源", zh_yahoo, fixed = TRUE))
-check("zh-TW Yahoo label has 合併或個體未標示", grepl("合併或個體未標示", zh_yahoo, fixed = TRUE))
+check("zh-TW Yahoo label omits 合併或個體未標示", !grepl("合併或個體未標示", zh_yahoo, fixed = TRUE))
 check("zh-TW label does not use 口徑", !grepl("口徑", zh_yahoo, fixed = TRUE))
+
+tw_yahoo_basis <- ynow_statement_basis(
+  "company_income",
+  scraped = yahoo,
+  collapsed = yahoo_is,
+  currency = "TWD",
+  market_mode = "TW"
+)
+check("TW Company IS unit thousands", identical(tw_yahoo_basis$unit, "thousands"))
+zh_tw_yahoo <- ynow_statement_basis_text(tw_yahoo_basis, "zh-TW")
+en_tw_yahoo <- ynow_statement_basis_text(tw_yahoo_basis, "en")
+check("zh-TW TW Company label folds thousands caption", grepl("單位 TWD 仟元", zh_tw_yahoo, fixed = TRUE))
+check(
+  "zh-TW TW Company label keeps EPS/shares/tax-rate exception",
+  grepl("每股盈餘、股數、稅率等除外", zh_tw_yahoo, fixed = TRUE)
+)
+check("en TW Company label folds thousands caption", grepl("Unit TWD thousands", en_tw_yahoo, fixed = TRUE))
+check(
+  "en TW Company label keeps EPS/shares/tax-rate exception",
+  grepl("except EPS, share counts, tax rates", en_tw_yahoo, fixed = TRUE)
+)
 
 tpex_is <- data.frame(
   Breakdown = c("Total Revenue", "Net Income", "Basic EPS"),
@@ -122,8 +146,16 @@ check("TPEx-filled Company IS unit thousands", identical(tpex_is_basis$unit, "th
 en_tpex <- ynow_statement_basis_text(tpex_is_basis, "en")
 zh_tpex <- ynow_statement_basis_text(tpex_is_basis, "zh-TW")
 check("en TPEx label has Cumulative", grepl("Cumulative", en_tpex, fixed = TRUE))
+check("en TPEx label has Source TPEx summary", grepl("Source TPEx summary", en_tpex, fixed = TRUE))
+check("en TPEx Company label shows thousands unit", grepl("Unit TWD thousands", en_tpex, fixed = TRUE))
 check("zh-TW TPEx label has 累計", grepl("累計", zh_tpex, fixed = TRUE))
+check("zh-TW TPEx label has 來源 櫃買財務資料簡報", grepl("櫃買財務資料簡報", zh_tpex, fixed = TRUE))
 check("zh-TW TPEx label has 仟元", grepl("仟元", zh_tpex, fixed = TRUE))
+check(
+  "zh-TW TPEx label keeps EPS/shares/tax-rate exception",
+  grepl("每股盈餘、股數、稅率等除外", zh_tpex, fixed = TRUE)
+)
+check("zh-TW TPEx label omits 合併或個體未標示", !grepl("合併或個體未標示", zh_tpex, fixed = TRUE))
 
 src <- ynow_statement_source(tpex, "current_cache", "7772.TWO", "TWD")
 ctx <- list(ticker = "7772.TWO", financial_currency = "TWD", quote_currency = "TWD")
@@ -143,9 +175,19 @@ check("YNOW excludes TPEx interim (not cumulative)", !identical(ynow_tpex$period
 check("YNOW TPEx-only interim sets interim_excluded", isTRUE(ynow_tpex$interim_excluded))
 check("YNOW with no annual facts is unknown", identical(ynow_tpex$period_kind, "unknown"))
 check("YNOW does not claim tpex_summary when interim unused", !identical(ynow_tpex$source, "tpex_summary"))
+check("YNOW TPEx-only unit is full session currency", identical(ynow_tpex$unit, "full"))
 en_ynow <- ynow_statement_basis_text(ynow_tpex, "en")
+zh_ynow <- ynow_statement_basis_text(ynow_tpex, "zh-TW")
 check("YNOW en label does not say Cumulative", !grepl("Cumulative", en_ynow, fixed = TRUE))
+check("YNOW en label says Period unknown", grepl("Period unknown", en_ynow, fixed = TRUE))
 check("YNOW en label notes interim excluded", grepl("Interim cumulative excluded", en_ynow, fixed = TRUE))
+check("YNOW en label shows rendered unit TWD", grepl("Unit TWD", en_ynow, fixed = TRUE))
+check("YNOW en label does not claim thousands", !grepl("thousands", en_ynow, fixed = TRUE))
+check("YNOW zh-TW label has 期間未知", grepl("期間未知", zh_ynow, fixed = TRUE))
+check("YNOW zh-TW label notes 已排除累計期中資料", grepl("已排除累計期中資料", zh_ynow, fixed = TRUE))
+check("YNOW zh-TW label shows 單位 TWD", grepl("單位 TWD", zh_ynow, fixed = TRUE))
+check("YNOW zh-TW label does not claim 仟元", !grepl("仟元", zh_ynow, fixed = TRUE))
+check("YNOW zh-TW label omits 合併或個體未標示", !grepl("合併或個體未標示", zh_ynow, fixed = TRUE))
 
 yahoo_src <- ynow_statement_source(yahoo, "current_cache", "AAPL", "USD")
 yahoo_ctx <- list(ticker = "AAPL", financial_currency = "USD", quote_currency = "USD")
@@ -164,6 +206,24 @@ ynow_yahoo <- ynow_statement_basis(
 check("YNOW Yahoo annual period_kind annual", identical(ynow_yahoo$period_kind, "annual"))
 check("YNOW Yahoo annual source yahoo", identical(ynow_yahoo$source, "yahoo"))
 check("YNOW Yahoo interim_excluded FALSE", isFALSE(ynow_yahoo$interim_excluded))
+check("YNOW Yahoo unit full", identical(ynow_yahoo$unit, "full"))
+en_ynow_yahoo <- ynow_statement_basis_text(ynow_yahoo, "en")
+check("YNOW Yahoo en label shows rendered unit USD", grepl("Unit USD", en_ynow_yahoo, fixed = TRUE))
+check("YNOW Yahoo en label omits unstated consolidation", !grepl("Consolidation unstated", en_ynow_yahoo, fixed = TRUE))
+
+ynow_tw_yahoo <- ynow_statement_basis(
+  "ynow",
+  scraped = yahoo,
+  ynow_is = y_is,
+  ynow_bs = y_bs,
+  ynow_cf = y_cf,
+  currency = "TWD",
+  market_mode = "TW"
+)
+check("YNOW TW Yahoo unit stays full", identical(ynow_tw_yahoo$unit, "full"))
+zh_ynow_tw <- ynow_statement_basis_text(ynow_tw_yahoo, "zh-TW")
+check("YNOW TW zh label shows 單位 TWD", grepl("單位 TWD", zh_ynow_tw, fixed = TRUE))
+check("YNOW TW zh label does not claim 仟元", !grepl("仟元", zh_ynow_tw, fixed = TRUE))
 
 mixed <- yahoo
 mixed[["Income Statement"]] <- list(collapsed = tpex_is, expanded = tpex_is)
@@ -197,6 +257,14 @@ confirmed_basis <- ynow_statement_basis(
   market_mode = "US"
 )
 check("confirming attr can set consolidated", identical(confirmed_basis$consolidation, "consolidated"))
+check(
+  "confirmed consolidated appears on the label",
+  grepl("Consolidated", ynow_statement_basis_text(confirmed_basis, "en"), fixed = TRUE)
+)
+check(
+  "unstated Yahoo label omits Consolidated",
+  !grepl("Consolidated", en_yahoo, fixed = TRUE)
+)
 
 ui_node <- ynow_statement_basis_ui(yahoo_basis, "en", "ynow_fs_basis_income")
 ui_html <- as.character(ui_node)
@@ -223,6 +291,10 @@ check(
   "basis labels wait for scraped statements",
   grepl("req\\(scraped_financials\\(\\)\\)", srv_src) &&
     grepl('output\\$ynow_fs_basis_income_ui <- renderUI\\(\\{\\n    session_currency\\(\\); ui_locale\\(\\); market_mode\\(\\); req\\(scraped_financials\\(\\)\\)', srv_src)
+)
+check(
+  "Company DT tables no longer repeat the thousands caption",
+  !grepl("caption = if \\(!is\\.null\\(prep\\$caption\\)\\)", srv_src)
 )
 
 if (fail > 0L) {

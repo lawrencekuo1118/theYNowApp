@@ -97,10 +97,16 @@ if (!exists("%||%", mode = "function")) {
   "unstated"
 }
 
-.ynow_basis_unit <- function(unit = NULL, market_mode = NULL) {
+.ynow_basis_unit <- function(unit = NULL, market_mode = NULL, surface = NULL) {
   u <- tolower(.ynow_basis_chr(unit))
   if (u %in% c("full", "thousands")) return(u)
-  if (exists("should_scale_fs_thousands", mode = "function") &&
+  # Thousands scaling is a Company table display rule. YNOW reads full
+  # session-currency frames and does not divide by 1,000.
+  company_surface <- .ynow_basis_chr(surface) %in% c(
+    "company_income", "company_balance", "company_cashflow"
+  )
+  if (isTRUE(company_surface) &&
+      exists("should_scale_fs_thousands", mode = "function") &&
       isTRUE(should_scale_fs_thousands(mode = market_mode))) {
     return("thousands")
   }
@@ -143,7 +149,7 @@ ynow_statement_basis <- function(surface,
   if (!surface %in% .YNOW_STATEMENT_BASIS_SURFACES) {
     stop("Unknown statement basis surface: ", surface)
   }
-  unit <- .ynow_basis_unit(unit, market_mode)
+  unit <- .ynow_basis_unit(unit, market_mode, surface)
   currency <- .ynow_basis_currency(currency)
   filled <- .ynow_basis_tpex_filled(scraped)
 
@@ -220,22 +226,11 @@ ynow_statement_basis_text <- function(basis, locale = "en") {
     cumulative = "fs_basis_period_cumulative",
     "fs_basis_period_unknown"
   )
-  unit_key <- if (identical(.ynow_basis_chr(basis$unit), "thousands")) {
-    "fs_basis_unit_thousands"
-  } else {
-    "fs_basis_unit_full"
-  }
   source_key <- switch(
     .ynow_basis_chr(basis$source, "unknown"),
     yahoo = "fs_basis_source_yahoo",
     tpex_summary = "fs_basis_source_tpex",
     "fs_basis_source_unknown"
-  )
-  consol_key <- switch(
-    .ynow_basis_chr(basis$consolidation, "unstated"),
-    consolidated = "fs_basis_consol_consolidated",
-    standalone = "fs_basis_consol_standalone",
-    "fs_basis_consol_unstated"
   )
   ccy <- .ynow_basis_currency(basis$currency)
   ccy_txt <- if (nzchar(ccy)) {
@@ -243,13 +238,31 @@ ynow_statement_basis_text <- function(basis, locale = "en") {
   } else {
     .ynow_basis_ui_str("fs_basis_currency_unknown", loc)
   }
+  thousands <- identical(.ynow_basis_chr(basis$unit), "thousands")
+  unit_txt <- if (!nzchar(ccy)) {
+    .ynow_basis_ui_str("fs_basis_unit_unknown", loc)
+  } else if (isTRUE(thousands)) {
+    paste0(
+      .ynow_basis_ui_str("fs_basis_unit", loc), " ",
+      ccy, " ",
+      .ynow_basis_ui_str("fs_basis_unit_thousands", loc),
+      .ynow_basis_ui_str("fs_basis_unit_except", loc)
+    )
+  } else {
+    paste(.ynow_basis_ui_str("fs_basis_unit", loc), ccy)
+  }
   parts <- c(
     .ynow_basis_ui_str(period_key, loc),
     ccy_txt,
-    paste(.ynow_basis_ui_str("fs_basis_unit", loc), .ynow_basis_ui_str(unit_key, loc)),
-    paste(.ynow_basis_ui_str("fs_basis_source", loc), .ynow_basis_ui_str(source_key, loc)),
-    .ynow_basis_ui_str(consol_key, loc)
+    unit_txt,
+    paste(.ynow_basis_ui_str("fs_basis_source", loc), .ynow_basis_ui_str(source_key, loc))
   )
+  consol <- .ynow_basis_chr(basis$consolidation, "unstated")
+  if (identical(consol, "consolidated")) {
+    parts <- c(parts, .ynow_basis_ui_str("fs_basis_consol_consolidated", loc))
+  } else if (identical(consol, "standalone")) {
+    parts <- c(parts, .ynow_basis_ui_str("fs_basis_consol_standalone", loc))
+  }
   if (isTRUE(basis$interim_excluded)) {
     parts <- c(parts, .ynow_basis_ui_str("fs_basis_interim_excluded", loc))
   }

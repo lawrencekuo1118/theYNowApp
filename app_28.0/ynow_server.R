@@ -9565,7 +9565,7 @@ server <- function(input, output, session) {
     prep <- .prep_fs_statement_display(raw)
     DT::datatable(
       trim_financial_table(prep$df, "Tax Effect of Unusual Items"),
-      caption = if (!is.null(prep$caption)) htmltools::tags$caption(style = "caption-side: top; text-align: left; color: #555;", prep$caption) else NULL,
+      caption = NULL,
       rownames = FALSE,
       options = .ynow_fs_dt_options
     )
@@ -9580,7 +9580,7 @@ server <- function(input, output, session) {
     prep <- .prep_fs_statement_display(raw)
     DT::datatable(
       trim_financial_table(prep$df, "Treasury Shares Number"),
-      caption = if (!is.null(prep$caption)) htmltools::tags$caption(style = "caption-side: top; text-align: left; color: #555;", prep$caption) else NULL,
+      caption = NULL,
       rownames = FALSE,
       options = .ynow_fs_dt_options
     )
@@ -9595,7 +9595,7 @@ server <- function(input, output, session) {
     prep <- .prep_fs_statement_display(raw)
     DT::datatable(
       trim_financial_table(prep$df, "Free Cash Flow"),
-      caption = if (!is.null(prep$caption)) htmltools::tags$caption(style = "caption-side: top; text-align: left; color: #555;", prep$caption) else NULL,
+      caption = NULL,
       rownames = FALSE,
       options = .ynow_fs_dt_options
     )
