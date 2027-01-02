@@ -104,7 +104,8 @@ decision_ui <- function(id) {
             "The risk matrix is a composite overview. ",
             "Dynamic industry bubble and weight concentration sit at the bottom of Macro & Market Trends."
           )
-        )
+        ),
+        uiOutput("ynow_fs_basis_ynow_ui")
       ),
 
       fluidRow(

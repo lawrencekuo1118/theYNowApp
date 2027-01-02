@@ -9499,6 +9499,82 @@ server <- function(input, output, session) {
     language = list(processing = "…")
   )
 
+  .ynow_company_basis <- function(surface, table) {
+    scraped <- tryCatch(scraped_financials(), error = function(e) NULL)
+    collapsed <- NULL
+    if (!is.null(scraped)) {
+      collapsed <- tryCatch(scraped[[table]]$collapsed, error = function(e) NULL)
+    }
+    rendered <- tryCatch(
+      scale_financial_df_money(
+        collapsed, statement_currency(), session_currency(), fx_usd_twd()
+      ),
+      error = function(e) collapsed
+    )
+    ynow_statement_basis(
+      surface = surface,
+      scraped = scraped,
+      collapsed = collapsed,
+      currency = ynow_basis_rendered_currency(
+        rendered,
+        fallback = tryCatch(session_currency(), error = function(e) "")
+      ),
+      market_mode = tryCatch(market_mode(), error = function(e) NULL)
+    )
+  }
+
+  output$ynow_fs_basis_income_ui <- renderUI({
+    session_currency(); statement_currency(); fx_usd_twd(); ui_locale(); market_mode(); req(scraped_financials())
+    ynow_statement_basis_ui(
+      .ynow_company_basis("company_income", "Income Statement"),
+      ui_locale(),
+      "ynow_fs_basis_income"
+    )
+  })
+  output$ynow_fs_basis_balance_ui <- renderUI({
+    session_currency(); statement_currency(); fx_usd_twd(); ui_locale(); market_mode(); req(scraped_financials())
+    ynow_statement_basis_ui(
+      .ynow_company_basis("company_balance", "Balance Sheet"),
+      ui_locale(),
+      "ynow_fs_basis_balance"
+    )
+  })
+  output$ynow_fs_basis_cashflow_ui <- renderUI({
+    session_currency(); statement_currency(); fx_usd_twd(); ui_locale(); market_mode(); req(scraped_financials())
+    ynow_statement_basis_ui(
+      .ynow_company_basis("company_cashflow", "Cash Flow"),
+      ui_locale(),
+      "ynow_fs_basis_cashflow"
+    )
+  })
+  output$ynow_fs_basis_ynow_ui <- renderUI({
+    session_currency(); statement_currency(); fx_usd_twd(); ui_locale(); market_mode(); req(scraped_financials())
+    scraped <- tryCatch(scraped_financials(), error = function(e) NULL)
+    ynow_is <- tryCatch(d_income_statement(), error = function(e) NULL)
+    ynow_bs <- tryCatch(d_balance_sheet(), error = function(e) NULL)
+    ynow_cf <- tryCatch(d_cash_flow(), error = function(e) NULL)
+    rendered_ccy <- ynow_basis_rendered_currency(
+      ynow_is,
+      fallback = ynow_basis_rendered_currency(
+        ynow_bs,
+        fallback = ynow_basis_rendered_currency(
+          ynow_cf,
+          fallback = tryCatch(session_currency(), error = function(e) "")
+        )
+      )
+    )
+    basis <- ynow_statement_basis(
+      surface = "ynow",
+      scraped = scraped,
+      ynow_is = ynow_is,
+      ynow_bs = ynow_bs,
+      ynow_cf = ynow_cf,
+      currency = rendered_ccy,
+      market_mode = tryCatch(market_mode(), error = function(e) NULL)
+    )
+    ynow_statement_basis_ui(basis, ui_locale(), "ynow_fs_basis_ynow")
+  })
+
   output$tbIncomeStatement <- DT::renderDT({
     req(identical(.ynow_sidebar_tab(), "dashboard"))
     req(identical(as.character(input$dashboard_fin_report %||% "")[1], "Income Statement"))
@@ -9508,7 +9584,7 @@ server <- function(input, output, session) {
     prep <- .prep_fs_statement_display(raw)
     DT::datatable(
       trim_financial_table(prep$df, "Tax Effect of Unusual Items"),
-      caption = if (!is.null(prep$caption)) htmltools::tags$caption(style = "caption-side: top; text-align: left; color: #555;", prep$caption) else NULL,
+      caption = NULL,
       rownames = FALSE,
       options = .ynow_fs_dt_options
     )
@@ -9523,7 +9599,7 @@ server <- function(input, output, session) {
     prep <- .prep_fs_statement_display(raw)
     DT::datatable(
       trim_financial_table(prep$df, "Treasury Shares Number"),
-      caption = if (!is.null(prep$caption)) htmltools::tags$caption(style = "caption-side: top; text-align: left; color: #555;", prep$caption) else NULL,
+      caption = NULL,
       rownames = FALSE,
       options = .ynow_fs_dt_options
     )
@@ -9538,7 +9614,7 @@ server <- function(input, output, session) {
     prep <- .prep_fs_statement_display(raw)
     DT::datatable(
       trim_financial_table(prep$df, "Free Cash Flow"),
-      caption = if (!is.null(prep$caption)) htmltools::tags$caption(style = "caption-side: top; text-align: left; color: #555;", prep$caption) else NULL,
+      caption = NULL,
       rownames = FALSE,
       options = .ynow_fs_dt_options
     )

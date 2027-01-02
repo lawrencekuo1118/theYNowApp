@@ -1,3 +1,8 @@
+## [Unreleased]
+
+- zh-TW：Company 損益表／資產負債表／現金流量表與 YNOW 頁首新增一行財報基準標示，可一眼看出年報或累計、幣別、實際顯示單位與來源。台股 Company 表把原仟元說明併入此標示，並保留每股盈餘、股數、稅率等除外。合併或個體僅在來源確認時顯示。YNOW 仍只用年報、單位為完整金額；僅在確實丟掉累計期中欄時註明已排除。幣別跟畫面實際留下的幣別走，匯率換算失敗時不改標成顯示幣。
+- en-US: Company Income Statement, Balance Sheet, and Cash Flow tables, plus the YNOW masthead, now show a one-line statement-basis label for annual vs cumulative, currency, the unit actually rendered, and source. TW Company tables fold the former thousands caption into that label and keep the EPS, share-count, and tax-rate exception. Consolidation appears only when the source confirms it. YNOW remains annual-only at full currency units and notes excluded interim columns only when those columns were actually dropped. Labels follow the currency left on the rendered figures when FX conversion cannot run.
+
 ## [v28.90] — 2026-12-23 · English UI without Chinese copy
 
 - zh-TW：英文模式不再顯示中文介面文案，含台股財報科目、金額單位、About、YNOW 與報表；台股公司名稱改用英文法定名稱或常用英文名。顯示版號 v28.90、bundle 12980869（#876）。

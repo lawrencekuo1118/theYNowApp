@@ -3578,7 +3578,7 @@ beta_rolling_section_ui <- function() {
                          plotlyOutput("is_plot")
                        ),
                        tags$hr(),
-                       
+                       uiOutput("ynow_fs_basis_income_ui"),
                        DT::dataTableOutput("tbIncomeStatement"), 
                        downloadButton('IS_download', "Download Income Statement")
                      ),
@@ -3587,6 +3587,7 @@ beta_rolling_section_ui <- function() {
                               p("This section imports Balance Sheets from Yahoo Finance"),
                               uiOutput("bs_equity_charts_ui"),
                               tags$hr(),
+                              uiOutput("ynow_fs_basis_balance_ui"),
                               DT::dataTableOutput("tbBalanceSheet"),
                               downloadButton('BS_download', "Download Balance Sheet")
                      ),
@@ -3605,6 +3606,7 @@ beta_rolling_section_ui <- function() {
                          plotlyOutput("cf_plot", height = "460px") %>% withSpinner()
                        ),
                        tags$hr(),
+                       uiOutput("ynow_fs_basis_cashflow_ui"),
                        DT::dataTableOutput("tbCashFlow"),
                        downloadButton('CF_download', "Download Cash Flow Data")
                      ),
