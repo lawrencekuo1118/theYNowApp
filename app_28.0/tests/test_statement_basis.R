@@ -246,6 +246,72 @@ check("YNOW mixed sets interim_excluded", isTRUE(ynow_mixed$interim_excluded))
 check("YNOW mixed source yahoo", identical(ynow_mixed$source, "yahoo"))
 check("YNOW mixed is not cumulative", !identical(ynow_mixed$period_kind, "cumulative"))
 
+tpex_ye_bs <- data.frame(
+  Breakdown = c("Total Assets", "Stockholders Equity"),
+  `12/31/2025` = c(5000, 2000),
+  check.names = FALSE,
+  stringsAsFactors = FALSE
+)
+tpex_ye <- list(
+  "Income Statement" = list(collapsed = empty_cf, expanded = empty_cf),
+  "Balance Sheet" = list(collapsed = tpex_ye_bs, expanded = tpex_ye_bs),
+  "Cash Flow" = list(collapsed = empty_cf, expanded = empty_cf)
+)
+attr(tpex_ye, "tpex_filled") <- "Balance Sheet"
+attr(tpex_ye, "financialCurrency") <- "TWD"
+ye_src <- ynow_statement_source(tpex_ye, "current_cache", "7772.TWO", "TWD")
+ye_is <- ynow_fiscal_history_frame(list(ye_src), "Income Statement", ctx, allow_interim = FALSE)
+ye_bs <- ynow_fiscal_history_frame(list(ye_src), "Balance Sheet", ctx, allow_interim = FALSE)
+ye_cf <- ynow_fiscal_history_frame(list(ye_src), "Cash Flow", ctx, allow_interim = FALSE)
+ynow_ye <- ynow_statement_basis(
+  "ynow",
+  scraped = tpex_ye,
+  ynow_is = ye_is,
+  ynow_bs = ye_bs,
+  ynow_cf = ye_cf,
+  currency = "TWD",
+  market_mode = "TW"
+)
+check("YNOW keeps TPEx year-end BS stock", isTRUE(.ynow_basis_frame_has_facts(ye_bs)))
+check("YNOW year-end TPEx BS does not claim interim excluded", isFALSE(ynow_ye$interim_excluded))
+check("YNOW year-end TPEx-only BS source tpex_summary", identical(ynow_ye$source, "tpex_summary"))
+check(
+  "YNOW year-end TPEx label omits interim excluded",
+  !grepl("Interim cumulative excluded", ynow_statement_basis_text(ynow_ye, "en"), fixed = TRUE)
+)
+
+yahoo_plus_tpex_bs <- yahoo
+yahoo_plus_tpex_bs[["Balance Sheet"]] <- list(collapsed = tpex_ye_bs, expanded = tpex_ye_bs)
+attr(yahoo_plus_tpex_bs, "tpex_filled") <- "Balance Sheet"
+attr(yahoo_plus_tpex_bs, "financialCurrency") <- "USD"
+mix_ye_src <- ynow_statement_source(yahoo_plus_tpex_bs, "current_cache", "AAPL", "USD")
+mix_ye_is <- ynow_fiscal_history_frame(list(mix_ye_src), "Income Statement", yahoo_ctx, allow_interim = FALSE)
+mix_ye_bs <- ynow_fiscal_history_frame(list(mix_ye_src), "Balance Sheet", yahoo_ctx, allow_interim = FALSE)
+mix_ye_cf <- ynow_fiscal_history_frame(list(mix_ye_src), "Cash Flow", yahoo_ctx, allow_interim = FALSE)
+ynow_mix_ye <- ynow_statement_basis(
+  "ynow",
+  scraped = yahoo_plus_tpex_bs,
+  ynow_is = mix_ye_is,
+  ynow_bs = mix_ye_bs,
+  ynow_cf = mix_ye_cf,
+  currency = "USD",
+  market_mode = "US"
+)
+check("YNOW Yahoo annual plus TPEx year-end BS source yahoo", identical(ynow_mix_ye$source, "yahoo"))
+check("YNOW Yahoo annual plus TPEx year-end BS not interim excluded", isFALSE(ynow_mix_ye$interim_excluded))
+
+fx_fail <- scale_financial_df_money(yahoo_is, "TWD", "USD", usd_twd = NA_real_)
+check("failed FX keeps statement currency tag", identical(attr(fx_fail, "money_ccy"), "TWD"))
+check(
+  "rendered currency follows failed FX tag",
+  identical(ynow_basis_rendered_currency(fx_fail, fallback = "USD"), "TWD")
+)
+fx_ok <- scale_financial_df_money(yahoo_is, "TWD", "USD", usd_twd = 32)
+check(
+  "rendered currency follows successful FX tag",
+  identical(ynow_basis_rendered_currency(fx_ok, fallback = "TWD"), "USD")
+)
+
 check("consolidation stays unstated without confirming attr", identical(yahoo_basis$consolidation, "unstated"))
 confirmed <- yahoo
 attr(confirmed, "consolidation") <- "consolidated"
@@ -290,7 +356,11 @@ srv_src <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), c
 check(
   "basis labels wait for scraped statements",
   grepl("req\\(scraped_financials\\(\\)\\)", srv_src) &&
-    grepl('output\\$ynow_fs_basis_income_ui <- renderUI\\(\\{\\n    session_currency\\(\\); ui_locale\\(\\); market_mode\\(\\); req\\(scraped_financials\\(\\)\\)', srv_src)
+    grepl('output\\$ynow_fs_basis_income_ui <- renderUI\\(\\{\\n    session_currency\\(\\); statement_currency\\(\\); fx_usd_twd\\(\\); ui_locale\\(\\); market_mode\\(\\); req\\(scraped_financials\\(\\)\\)', srv_src)
+)
+check(
+  "basis labels use rendered money currency",
+  grepl("ynow_basis_rendered_currency", srv_src, fixed = TRUE)
 )
 check(
   "Company DT tables no longer repeat the thousands caption",

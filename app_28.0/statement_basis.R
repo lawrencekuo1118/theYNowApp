@@ -119,6 +119,68 @@ if (!exists("%||%", mode = "function")) {
   ccy
 }
 
+#' Currency actually left on a scaled statement frame.
+#' Failed FX keeps the statement currency on `money_ccy`.
+ynow_basis_rendered_currency <- function(df, fallback = "") {
+  tagged <- .ynow_basis_currency(attr(df, "money_ccy", exact = TRUE))
+  if (nzchar(tagged)) return(tagged)
+  tagged <- .ynow_basis_currency(attr(df, "financialCurrency", exact = TRUE))
+  if (nzchar(tagged)) return(tagged)
+  .ynow_basis_currency(fallback)
+}
+
+.ynow_basis_period_keys <- function(df) {
+  if (!is.data.frame(df) || ncol(df) < 2L) return(character(0))
+  cols <- names(df)[-1]
+  if (exists("ynow_fiscal_key", mode = "function")) {
+    keys <- ynow_fiscal_key(cols)
+    keys[!is.na(keys) & nzchar(keys)]
+  } else {
+    cols[nzchar(cols)]
+  }
+}
+
+# YNOW valuation history keeps annual columns and a TPEx calendar year-end
+# balance-sheet stock. Interim flow columns and non-year-end stocks are dropped.
+.ynow_basis_ynow_keeps_tpex_column <- function(table, key) {
+  identical(table, "Balance Sheet") && isTRUE(grepl("-12-31$", key))
+}
+
+.ynow_basis_interim_excluded <- function(scraped, frames) {
+  filled <- .ynow_basis_tpex_filled(scraped)
+  if (!length(filled)) return(FALSE)
+  for (tbl in intersect(filled, names(frames))) {
+    company_keys <- .ynow_basis_period_keys(.ynow_basis_collapsed(scraped, tbl))
+    if (!length(company_keys)) next
+    dropped <- vapply(
+      company_keys,
+      function(k) !isTRUE(.ynow_basis_ynow_keeps_tpex_column(tbl, k)),
+      logical(1)
+    )
+    if (any(dropped)) return(TRUE)
+  }
+  FALSE
+}
+
+.ynow_basis_ynow_source <- function(scraped, frames) {
+  filled <- .ynow_basis_tpex_filled(scraped)
+  yahoo_facts <- FALSE
+  tpex_facts <- FALSE
+  for (tbl in names(frames)) {
+    if (!isTRUE(.ynow_basis_frame_has_facts(frames[[tbl]]))) next
+    if (tbl %in% filled && identical(tbl, "Balance Sheet")) {
+      tpex_facts <- TRUE
+    } else {
+      # TPEx income / cash-flow fills are non-annual, so surviving YNOW facts
+      # on those tables come from Yahoo (or another annual source).
+      yahoo_facts <- TRUE
+    }
+  }
+  if (isTRUE(yahoo_facts)) return("yahoo")
+  if (isTRUE(tpex_facts)) return("tpex_summary")
+  "unknown"
+}
+
 .ynow_basis_record <- function(period_kind, currency, unit, source, consolidation,
                                interim_excluded, surface) {
   list(
@@ -160,22 +222,9 @@ ynow_statement_basis <- function(surface,
       "Cash Flow" = ynow_cf
     )
     has_annual <- any(vapply(frames, .ynow_basis_frame_has_facts, logical(1)))
-    used_tpex <- FALSE
-    for (tbl in names(frames)) {
-      if (tbl %in% filled && isTRUE(.ynow_basis_frame_has_facts(frames[[tbl]]))) {
-        used_tpex <- TRUE
-      }
-    }
-    interim_tables <- intersect(filled, c("Income Statement", "Balance Sheet", "Cash Flow"))
-    interim_excluded <- length(interim_tables) > 0L
+    interim_excluded <- .ynow_basis_interim_excluded(scraped, frames)
     period_kind <- if (isTRUE(has_annual)) "annual" else "unknown"
-    source <- if (isTRUE(used_tpex)) {
-      "tpex_summary"
-    } else if (isTRUE(has_annual)) {
-      "yahoo"
-    } else {
-      "unknown"
-    }
+    source <- .ynow_basis_ynow_source(scraped, frames)
     consol <- .ynow_basis_confirm_consolidation(scraped, ynow_is, ynow_bs, ynow_cf)
     return(.ynow_basis_record(
       period_kind, currency, unit, source, consol, interim_excluded, surface
