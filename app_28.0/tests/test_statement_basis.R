@@ -218,6 +218,12 @@ check("Company BS UI mounts basis output", grepl('uiOutput("ynow_fs_basis_balanc
 check("Company CF UI mounts basis output", grepl('uiOutput("ynow_fs_basis_cashflow_ui")', ui_src, fixed = TRUE))
 dec_src <- paste(readLines("investment_decision_module.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
 check("YNOW masthead mounts basis output", grepl('uiOutput("ynow_fs_basis_ynow_ui")', dec_src, fixed = TRUE))
+srv_src <- paste(readLines("ynow_server.R", warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+check(
+  "basis labels wait for scraped statements",
+  grepl("req\\(scraped_financials\\(\\)\\)", srv_src) &&
+    grepl('output\\$ynow_fs_basis_income_ui <- renderUI\\(\\{\\n    session_currency\\(\\); ui_locale\\(\\); market_mode\\(\\); req\\(scraped_financials\\(\\)\\)', srv_src)
+)
 
 if (fail > 0L) {
   cat("FAILED:", fail, "check(s)\n")

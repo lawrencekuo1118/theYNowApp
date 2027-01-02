@@ -9515,7 +9515,7 @@ server <- function(input, output, session) {
   }
 
   output$ynow_fs_basis_income_ui <- renderUI({
-    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    session_currency(); ui_locale(); market_mode(); req(scraped_financials())
     ynow_statement_basis_ui(
       .ynow_company_basis("company_income", "Income Statement"),
       ui_locale(),
@@ -9523,7 +9523,7 @@ server <- function(input, output, session) {
     )
   })
   output$ynow_fs_basis_balance_ui <- renderUI({
-    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    session_currency(); ui_locale(); market_mode(); req(scraped_financials())
     ynow_statement_basis_ui(
       .ynow_company_basis("company_balance", "Balance Sheet"),
       ui_locale(),
@@ -9531,7 +9531,7 @@ server <- function(input, output, session) {
     )
   })
   output$ynow_fs_basis_cashflow_ui <- renderUI({
-    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    session_currency(); ui_locale(); market_mode(); req(scraped_financials())
     ynow_statement_basis_ui(
       .ynow_company_basis("company_cashflow", "Cash Flow"),
       ui_locale(),
@@ -9539,7 +9539,7 @@ server <- function(input, output, session) {
     )
   })
   output$ynow_fs_basis_ynow_ui <- renderUI({
-    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    session_currency(); ui_locale(); market_mode(); req(scraped_financials())
     scraped <- tryCatch(scraped_financials(), error = function(e) NULL)
     ynow_is <- tryCatch(d_income_statement(), error = function(e) NULL)
     ynow_bs <- tryCatch(d_balance_sheet(), error = function(e) NULL)
