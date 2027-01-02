@@ -190,6 +190,7 @@ source("parameter_completeness.R", local = TRUE, encoding = "UTF-8")
 source("price_alert.R", local = TRUE, encoding = "UTF-8")
 source("stock_screener.R", local = TRUE, encoding = "UTF-8")
 source("fs_locale_zh_tw.R", local = TRUE, encoding = "UTF-8")
+source("statement_basis.R", local = TRUE, encoding = "UTF-8")
 source("company_overview_locale.R", local = TRUE, encoding = "UTF-8")
 # Local multisession workers each get their own tempdir(), so a session-only
 # cache_disk is invisible to ExtendedTask jobs. Pin one host-local root before

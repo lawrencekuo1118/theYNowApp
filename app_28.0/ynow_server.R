@@ -9499,6 +9499,63 @@ server <- function(input, output, session) {
     language = list(processing = "…")
   )
 
+  .ynow_company_basis <- function(surface, table) {
+    scraped <- tryCatch(scraped_financials(), error = function(e) NULL)
+    collapsed <- NULL
+    if (!is.null(scraped)) {
+      collapsed <- tryCatch(scraped[[table]]$collapsed, error = function(e) NULL)
+    }
+    ynow_statement_basis(
+      surface = surface,
+      scraped = scraped,
+      collapsed = collapsed,
+      currency = tryCatch(session_currency(), error = function(e) ""),
+      market_mode = tryCatch(market_mode(), error = function(e) NULL)
+    )
+  }
+
+  output$ynow_fs_basis_income_ui <- renderUI({
+    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    ynow_statement_basis_ui(
+      .ynow_company_basis("company_income", "Income Statement"),
+      ui_locale(),
+      "ynow_fs_basis_income"
+    )
+  })
+  output$ynow_fs_basis_balance_ui <- renderUI({
+    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    ynow_statement_basis_ui(
+      .ynow_company_basis("company_balance", "Balance Sheet"),
+      ui_locale(),
+      "ynow_fs_basis_balance"
+    )
+  })
+  output$ynow_fs_basis_cashflow_ui <- renderUI({
+    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    ynow_statement_basis_ui(
+      .ynow_company_basis("company_cashflow", "Cash Flow"),
+      ui_locale(),
+      "ynow_fs_basis_cashflow"
+    )
+  })
+  output$ynow_fs_basis_ynow_ui <- renderUI({
+    session_currency(); ui_locale(); market_mode(); scraped_financials()
+    scraped <- tryCatch(scraped_financials(), error = function(e) NULL)
+    ynow_is <- tryCatch(d_income_statement(), error = function(e) NULL)
+    ynow_bs <- tryCatch(d_balance_sheet(), error = function(e) NULL)
+    ynow_cf <- tryCatch(d_cash_flow(), error = function(e) NULL)
+    basis <- ynow_statement_basis(
+      surface = "ynow",
+      scraped = scraped,
+      ynow_is = ynow_is,
+      ynow_bs = ynow_bs,
+      ynow_cf = ynow_cf,
+      currency = tryCatch(session_currency(), error = function(e) ""),
+      market_mode = tryCatch(market_mode(), error = function(e) NULL)
+    )
+    ynow_statement_basis_ui(basis, ui_locale(), "ynow_fs_basis_ynow")
+  })
+
   output$tbIncomeStatement <- DT::renderDT({
     req(identical(.ynow_sidebar_tab(), "dashboard"))
     req(identical(as.character(input$dashboard_fin_report %||% "")[1], "Income Statement"))
